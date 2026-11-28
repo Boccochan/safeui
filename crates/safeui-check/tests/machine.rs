@@ -512,9 +512,12 @@ fn wrapping_is_greedy_and_validated() {
     let wide = screen("article")
         .replace("Release notes", "x")
         .replace("This release adds", "注文確認 adds");
-    assert!(check_source("a.ts", &wide, &rules)
-        .iter()
-        .any(|x| x.code == "SUI0115"));
+    assert!(
+        check_source("a.ts", &wide, &rules)
+            .iter()
+            .all(|x| x.code != "SUI0115"),
+        "wide characters now wrap between characters"
+    );
 }
 
 fn tiny(view: &str) -> String {
@@ -670,4 +673,23 @@ fn base_content_wider_than_viewport_is_reported() {
         "{:?}",
         run(&fixed)
     );
+}
+
+#[test]
+fn wide_character_text_wraps_between_characters() {
+    // SUI-SPEC-M-WRAP
+    use safeui_check::machine_check::wrap_lines;
+    // 28 cols = 14 wide chars per line
+    assert_eq!(wrap_lines("あいうえおかきくけこさしすせ", 28.0), Ok(1));
+    assert_eq!(wrap_lines("あいうえおかきくけこさしすせそ", 28.0), Ok(2));
+    assert_eq!(wrap_lines("ab あいう", 6.0), Ok(2));
+    assert!(wrap_lines("あ", 1.0).is_err());
+    assert_eq!(
+        wrap_lines("hello world", 8.0),
+        Ok(2),
+        "Latin keeps word wrap"
+    );
+    assert!(run(&read("examples/screens/japanese.ts"))
+        .iter()
+        .all(|x| x.code != "SUI0115"));
 }

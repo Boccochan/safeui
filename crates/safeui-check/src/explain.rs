@@ -152,7 +152,7 @@ pub const ALL: &[Explanation] = &[
     Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
-        why: "Wrapped text needs a `cols` box of at most 30 columns, no word wider than the box, and no wide characters, otherwise the line count (and layout) is not predictable.",
+        why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
         bad: "text({ id: 't', content: 'long copy', wrap: true })  // no cols",
         good: "text({ id: 't', content: 'long copy', cols: 20, wrap: true })",
     },
