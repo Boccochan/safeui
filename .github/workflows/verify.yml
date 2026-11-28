@@ -1,0 +1,44 @@
+name: verify
+on: [push, pull_request]
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with: { components: "rustfmt, clippy" }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix packages/ui ci
+      - run: cargo verify
+
+  safeui-check:
+    # Dogfood: the checker gates the repo's own examples and uploads SARIF to code scanning.
+    runs-on: ubuntu-latest
+    permissions: { security-events: write, contents: read }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo run --quiet -p safeui-cli -- check --rules safeui.rules.yaml --format sarif examples/clean examples/dynamic-ok examples/dynamic-cjk > safeui.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with: { sarif_file: safeui.sarif }
+
+  oracle:
+    # Compares predicted layout with a real browser. Pinned browser build comes from playwright-core.
+    runs-on: ubuntu-latest
+    env: { SAFEUI_BROWSER: chromium }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix tools/oracle ci
+      - run: npx --prefix tools/oracle playwright-core install --with-deps chromium
+      - run: cargo xtask oracle
+
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: EmbarkStudios/cargo-deny-action@v2

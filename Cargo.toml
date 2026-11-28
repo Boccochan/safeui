@@ -1,0 +1,14 @@
+[workspace]
+resolver = "2"
+members = ["crates/safeui-diag", "crates/safeui-rules", "crates/safeui-check", "crates/safeui-cli", "xtask"]
+
+[workspace.package]
+edition = "2021"
+license = "MIT"
+version = "0.0.0"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "deny", priority = -1 }

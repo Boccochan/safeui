@@ -1,0 +1,13 @@
+name: mutation
+on:
+  schedule: [{ cron: "0 3 * * 1" }]
+  workflow_dispatch:
+jobs:
+  mutants:
+    # Checks that the tests actually fail when the code is broken (anti-cheating for AI-written tests).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo install cargo-mutants --locked
+      - run: cargo mutants --workspace --exclude xtask --timeout 60

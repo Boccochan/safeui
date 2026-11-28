@@ -1,0 +1,57 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { button, color, duplicateIds, machine, reachable, renderToHtml, space, stack, text, transition } from "./index.ts";
+
+const tree = stack({
+  id: "root",
+  gap: space(2),
+  children: [text({ id: "t", content: "a<b", color: color("primary") }), button({ id: "b", label: "Go", onPress: "go" })],
+});
+
+test("SUI-SPEC-UI-VIEW: duplicate ids are reported sorted", () => {
+  assert.deepEqual(duplicateIds(tree), []);
+  const dup = stack({ id: "x", gap: space(0), children: [text({ id: "x", content: "" })] });
+  assert.deepEqual(duplicateIds(dup), ["x"]);
+});
+
+const m = machine<"idle" | "open" | "orphan", "go" | "close">({
+  id: "m",
+  initial: "idle",
+  states: {
+    idle: { view: tree, on: { go: "open" } },
+    open: { view: tree, on: { close: "idle" } },
+    orphan: { view: tree, on: {} },
+  },
+});
+
+test("SUI-SPEC-UI-MACHINE: transitions are pure and unknown events are no-ops", () => {
+  assert.equal(transition(m, "idle", "go"), "open");
+  assert.equal(transition(m, "idle", "close"), "idle");
+});
+
+test("SUI-SPEC-UI-MACHINE: unreachable states are detectable", () => {
+  assert.deepEqual(reachable(m), ["idle", "open"]);
+});
+
+test("SUI-SPEC-UI-RENDER: output is deterministic, escaped and carries stable ids", () => {
+  const html = renderToHtml(tree);
+  assert.equal(html, renderToHtml(tree));
+  assert.match(html, /data-safeui-id="root"/);
+  assert.match(html, /a&lt;b/);
+  assert.match(html, /gap:8px/);
+});
+
+test("SUI-SPEC-UI-RENDER: layers render with a layer name and fixed placement", async () => {
+  const { layer } = await import("./index.ts");
+  const l = layer({ id: "n", layer: "toast", place: "bottom-end", width: 200, height: 60, children: [] });
+  const html = renderToHtml(l);
+  assert.match(html, /data-safeui-layer="toast"/);
+  assert.match(html, /bottom:16px;right:16px/);
+  assert.deepEqual(duplicateIds(l), []);
+});
+
+test("SUI-SPEC-M-LAYOUT: wide characters occupy two cells", async () => {
+  const { cells } = await import("./render.ts");
+  assert.equal(cells("Order"), 5);
+  assert.equal(cells("注文"), 4);
+});

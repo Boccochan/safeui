@@ -1,0 +1,17 @@
+[package]
+name = "safeui-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+safeui-diag = { path = "../safeui-diag" }
+safeui-rules = { path = "../safeui-rules" }
+oxc_allocator = "=0.152.0"
+oxc_ast = "=0.152.0"
+oxc_ast_visit = "=0.152.0"
+oxc_parser = "=0.152.0"
+oxc_span = "=0.152.0"

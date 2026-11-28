@@ -1,0 +1,1 @@
+Run `safeui check --rules safeui.rules.yaml --format json .` and summarize: fix every error using each diagnostic's `help`, rerun until exit code 0. Report any `needs_review` items to the user instead of approving them yourself.

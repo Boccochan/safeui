@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "safeui": { "command": "safeui", "args": ["mcp", "--rules", "safeui.rules.yaml"] }
+  }
+}

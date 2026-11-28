@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "safeui rules.yaml",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "palette", "space_steps", "forbidden_apis", "forbidden_props"],
+  "properties": {
+    "version": { "const": 1 },
+    "palette": { "type": "array", "items": { "type": "string" }, "description": "Allowed names for color(\"...\")." },
+    "space_steps": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "description": "Allowed steps for space(n); one step = 4px." },
+    "forbidden_apis": { "type": "array", "items": { "type": "string" }, "description": "Identifiers that must not appear (effects, timers, DOM globals)." },
+    "forbidden_props": { "type": "array", "items": { "type": "string" }, "description": "Object property names that must not appear (raw styling)." },
+    "layers": { "type": "array", "items": { "type": "string" }, "description": "Allowed layer names, lowest to highest. Empty = any." },
+    "viewport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["width", "height"],
+      "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } }
+    }
+  }
+}

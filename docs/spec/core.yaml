@@ -1,0 +1,65 @@
+# Source of truth for behaviour. Every `id` must be referenced by at least one
+# test (a comment `// SUI-SPEC-...` inside a test), and every SUI-SPEC id used in
+# code must be declared here. Enforced by `cargo verify`.
+- id: SUI-SPEC-DIAG-EXIT
+  summary: Exit code is 0 for pass, 1 if any error, 2 if only needs_review items remain.
+- id: SUI-SPEC-DIAG-ORDER
+  summary: Diagnostics are sorted canonically so output is byte-identical across runs and thread counts.
+- id: SUI-SPEC-DIAG-JSON
+  summary: The JSON report is versioned via schema_version and is the contract consumed by MCP, hooks and CI.
+- id: SUI-SPEC-UI-TOKENS
+  summary: Style props accept only branded token types; raw CSS strings are not representable.
+- id: SUI-SPEC-RULES-SCHEMA
+  summary: rules.yaml has version 1, palette, space_steps, forbidden_apis, forbidden_props; unknown fields and other versions are rejected.
+- id: SUI-SPEC-CHECK-COLOR
+  summary: "SUI0001 (error): color(\"x\") with a literal not in the palette. help lists allowed names."
+- id: SUI-SPEC-CHECK-SPACE
+  summary: "SUI0002 (error): space(n) with a literal not in space_steps. help lists allowed steps."
+- id: SUI-SPEC-CHECK-API
+  summary: "SUI0003 (error): any identifier listed in forbidden_apis (effects, timers, DOM globals) is referenced."
+- id: SUI-SPEC-CHECK-PROP
+  summary: "SUI0004 (error): an object property named in forbidden_props (raw style/className) is used."
+- id: SUI-SPEC-CHECK-SYNTAX
+  summary: "SUI0000 (error): file does not parse; one diagnostic per parser error."
+- id: SUI-SPEC-CLI-CHECK
+  summary: "`safeui check --rules <file> [--format human|json] <paths...>` walks .ts/.tsx files in sorted order and exits with the diagnostics exit code."
+- id: SUI-SPEC-UI-VIEW
+  summary: A view is a plain data tree of stack/text/button nodes; every node declares a stable id, unique within the tree.
+- id: SUI-SPEC-UI-MACHINE
+  summary: UI state is a statechart declared as data; transitions are pure; undeclared events are no-ops; unreachable states are detectable.
+- id: SUI-SPEC-UI-RENDER
+  summary: renderToHtml is deterministic, escapes content, emits data-safeui-id on every node, and is the only producer of raw CSS.
+- id: SUI-SPEC-CLI-EXPLAIN
+  summary: "`safeui explain <CODE>` prints title, why, bad and good examples; every emitted code has an explanation."
+- id: SUI-SPEC-CLI-RULES
+  summary: "`safeui rules --rules <file>` prints the parsed rules as JSON; `safeui components` prints the component spec as JSON."
+- id: SUI-SPEC-MCP
+  summary: "`safeui mcp --rules <file>` serves MCP over stdio with tools check, explain, get_rules, get_component_spec; tool results are the same JSON the CLI prints."
+- id: SUI-SPEC-EVALS
+  summary: "Each evals task has a broken fixture that yields its expected codes and a reference fix that passes."
+- id: SUI-SPEC-CLI-HOOK
+  summary: "`safeui hook --rules <file>` reads a Claude Code PostToolUse JSON from stdin; for edited .ts/.tsx files it checks them, printing the human report to stderr and exiting 2 on errors, otherwise exit 0 silently."
+- id: SUI-SPEC-PLUGIN
+  summary: "plugin/ ships a Claude Code plugin: hook running `safeui hook`, MCP server `safeui mcp`, repair skill and /safeui-check command."
+- id: SUI-SPEC-RULES-VIEWPORT
+  summary: rules.yaml may set `layers` (ordered layer names, default empty = any) and `viewport` {width,height} (default 360x640).
+- id: SUI-SPEC-M-EXTRACT
+  summary: "machine({...}) calls are extracted statically from TS source by evaluating literals and the constructors stack/text/button/layer/space/color. Anything not statically evaluable yields SUI0105 (needs_review) naming the offending expression, and that machine is skipped."
+- id: SUI-SPEC-M-STATE
+  summary: "SUI0101 state unreachable from initial; SUI0102 initial or transition target is not a declared state; SUI0103 duplicate node id inside one state's view; SUI0104 layer name not in rules.layers."
+- id: SUI-SPEC-M-LAYOUT
+  summary: "Deterministic layout with fixed metrics: text w=8*cells,h=20; button w=8*cells+32,h=40 (cells: wide East Asian chars and emoji count 2, others 1; kept identical in Rust and TS); stack is a column (w=max child, h=sum+gaps); a layer is placed in the viewport by `place` (top-start|top-end|bottom-start|bottom-end|center) with 16px margin and its declared width/height."
+- id: SUI-SPEC-M-OCCLUSION
+  summary: "SUI0100 (error): in some reachable state a layer's rect intersects a button in the base view and the layer does not list that id in mayCover. The diagnostic carries a shortest repro_path of events from the initial state. SUI0106 (error): a layer rect is not fully inside the viewport."
+- id: SUI-SPEC-ORACLE
+  summary: "`safeui layout --rules <file> <paths>` prints the predicted rectangles per machine/state as JSON; `cargo xtask oracle` renders the same states in a real browser and fails if any rectangle differs by more than 0.5px."
+- id: SUI-SPEC-M-CONST
+  summary: "Identifiers inside machine() resolve to top-level `const`/`export const` declarations whose initializers are statically evaluable (transitively, depth-limited, cycles rejected). `let`, function results and imports remain SUI0105 (needs_review)."
+- id: SUI-SPEC-DIFF
+  summary: "`safeui diff <before.json> <after.json> [--all]` compares two `safeui layout` outputs keyed by (machine,state,node id), ignoring file paths. Changes: added, removed, moved, resized, moved_resized, sorted deterministically. A node that only moved by the same delta as its (unresized) parent is derived and hidden unless --all. Exit 0 when identical, else 1."
+- id: SUI-SPEC-DIAG-SARIF
+  summary: "`safeui check --format sarif` emits SARIF 2.1.0; error -> level error, needs_review/warning -> level warning (needsReview property true for needs_review); repro path kept in properties."
+- id: SUI-SPEC-RULES-LINT
+  summary: "`safeui rules-check --rules <file>` parses rules.yaml and prints contradictions as JSON (empty palette/steps, duplicates, library constructors listed as forbidden, zero viewport); exit 1 if any. schema/rules.schema.json documents the fields for AI authors."
+- id: SUI-SPEC-REVIEW
+  summary: "`cargo xtask review <before-path> <after-path> --out <dir>` renders every changed machine state of both revisions in a real browser and writes <dir>/index.html: before/after screenshots side by side, changed nodes framed (added green, removed red, moved blue, resized orange, derived dashed), the structural change list and any needs_review diagnostics. Frames come from the structural diff, never from pixel comparison."
