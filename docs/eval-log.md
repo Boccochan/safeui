@@ -138,3 +138,6 @@ Findings while rewriting (both fixed here): (1) a guard sees the context before 
 ## 2026-11-29 live eval tasks for the new vocabulary (issue #8, not run yet)
 `evals/live/` now has 20 tasks: the 10 original ones plus 10 that need the vocabulary added since (countdown-timer, quiz-score, cart-total, tab-switcher, calendar-picker, thermostat-int, chat-pinned, inbox-read, photo-grid, password-validation). The runner prompt lists the new globals (toggle, select, progress, image, icon, int, choice, val, radius). Nothing was run: `cargo xtask evals --yes` costs real money (about $0.16 per task last time, so roughly $3-4 for 20 tasks x 1 run with the $1 per-task cap).
 Also: the guide (docs/guide.md) and README now describe the whole vocabulary; guard conditions narrow the source range in the SUI0127 invariant check (a guard `secs >= 2` makes `secs - 1` provably stay in `[1, 9]`); a test keeps safeui.rules.yaml and examples/rules.yaml identical.
+
+## 2026-11-29 renderers and TypeScript annotations
+The live eval agents write ordinary TypeScript (`(n: number) =>`). `safeui check` accepts that, but the gallery, oracle and review scripts ran the file as plain JavaScript and died with `SyntaxError: Unexpected token ':'`, so no screenshot was produced for typed screens. They now strip type annotations first (`node:module` `stripTypeScriptTypes`, Node >= 22.13).
