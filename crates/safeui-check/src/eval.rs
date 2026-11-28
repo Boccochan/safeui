@@ -531,6 +531,11 @@ fn eval_call(
                 return eval_array_from(c, sc, depth);
             }
         }
+        if let (Expression::Identifier(o), name) = (&m.object, m.property.name.as_str()) {
+            if o.name == "Math" {
+                return eval_math(name, c, sc, depth);
+            }
+        }
         return match m.property.name.as_str() {
             "map" | "filter" => eval_map(c, &m.object, sc, depth, m.property.name == "filter"),
             "join" => {
@@ -588,6 +593,15 @@ fn eval_call(
     };
     let arg = eval(arg_expr(arg, at)?, sc, depth + 1)?;
     match (name, arg) {
+        ("String", v) => Ok(Value::Str(as_text(&v, at)?)),
+        ("Boolean", v) => Ok(Value::Bool(truthy(&v))),
+        ("Number", Value::Num(n)) => Ok(Value::Num(n)),
+        ("Number", Value::Str(s)) => s
+            .trim()
+            .parse::<f64>()
+            .map(Value::Num)
+            .or_else(|_| unsupported(at, &format!("`Number(\"{s}\")` is not a number"))),
+        ("Number", Value::Bool(b)) => Ok(Value::Num(if b { 1.0 } else { 0.0 })),
         ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         (
@@ -599,6 +613,41 @@ fn eval_call(
             Ok(Value::Obj(oat, map))
         }
         _ => unsupported(at, &format!("call to `{name}`")),
+    }
+}
+
+/// `Math.floor|ceil|round|trunc|abs|min|max` over statically known numbers (SUI-SPEC-M-EVAL-BUILTINS).
+fn eval_math(
+    name: &str,
+    c: &CallExpression<'_>,
+    sc: &Scope<'_, '_, '_>,
+    depth: u32,
+) -> Result<Value, Unsupported> {
+    let at = c.span.start;
+    let mut nums = Vec::new();
+    for a in &c.arguments {
+        match eval(arg_expr(a, at)?, sc, depth + 1)? {
+            Value::Num(n) => nums.push(n),
+            _ => return unsupported(at, &format!("`Math.{name}` needs statically known numbers")),
+        }
+    }
+    let one = |f: fn(f64) -> f64| match nums.as_slice() {
+        [x] => Ok(Value::Num(f(*x))),
+        _ => unsupported(at, &format!("`Math.{name}` takes one number")),
+    };
+    match name {
+        "floor" => one(f64::floor),
+        "ceil" => one(f64::ceil),
+        // JavaScript rounds half up (towards +infinity), unlike Rust's `round`
+        "round" => one(|x| (x + 0.5).floor()),
+        "trunc" => one(f64::trunc),
+        "abs" => one(f64::abs),
+        "min" if !nums.is_empty() => Ok(Value::Num(nums.iter().cloned().fold(f64::INFINITY, f64::min))),
+        "max" if !nums.is_empty() => Ok(Value::Num(nums.iter().cloned().fold(f64::NEG_INFINITY, f64::max))),
+        _ => unsupported(
+            at,
+            "supported: Math.floor, ceil, round, trunc, abs, min, max (and String, Number, Boolean)",
+        ),
     }
 }
 

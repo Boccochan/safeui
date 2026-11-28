@@ -1281,7 +1281,11 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     Severity::Error,
                     t.offset,
                     format!("text `{}` cannot be checked in state `{name}`: {p}", t.id),
-                    "give `cols`, reference only int keys with integer `times`/`plus`, and drop `wrap`".into(),
+                    if p.contains("is not an int or choice") {
+                        "declare the key in `context` as choice({ value, options: [...] }) (an enum, shown as the option) or int({ value, min, max }); a plain string has unbounded values, so its width cannot be checked".into()
+                    } else {
+                        "give `cols`, reference only int/choice keys with integer `times`/`plus`, and drop `wrap`".into()
+                    },
                     vec![],
                 );
             }
