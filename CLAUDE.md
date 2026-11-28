@@ -27,3 +27,9 @@ Spec changes, snapshot changes, `needs_review` items, new dependencies, security
 ## Commands
 - `cargo verify` — full gate (fmt, clippy, tests, TS typecheck/tests, traceability, anti-cheat)
 - `npm --prefix packages/ui install` — once, before verify
+
+## More commands
+- `cargo xtask oracle` — compare predicted layout with a real browser (needs Edge/Chromium; not part of verify)
+- `cargo xtask review <before-path> <after-path> --out <dir>` — side-by-side screenshot review page with framed changes
+- `safeui check|explain|rules|rules-check|components|layout|diff|hook|mcp` — see docs/spec/core.yaml for each contract
+- `cargo deny check` — dependency policy (CI runs it)
