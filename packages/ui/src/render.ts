@@ -73,10 +73,17 @@ export function renderToHtml(
       const color = v.color ? `;color:${col(v.color)}` : "";
       const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
       const box = v.wrap
-        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden`
+        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden${[...v.content].length !== cells(v.content) ? ";line-break:anywhere;word-break:break-all" : ""}`
         : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
       const css = `display:block;box-sizing:border-box;${box};${font}${color}`;
-      return `<span ${id} style="${css}">${esc(v.content)}</span>`;
+      const wideWrap = v.wrap && [...v.content].length !== cells(v.content);
+      // Fallback CJK fonts are not 2 cells wide, so each wide character gets an explicit 2-cell box.
+      const body = wideWrap
+        ? [...v.content]
+            .map((ch) => (cells(ch) > 1 ? `<span style="display:inline-block;width:${2 * t.cell}px">${esc(ch)}</span>` : esc(ch)))
+            .join("")
+        : esc(v.content);
+      return `<span ${id} style="${css}">${body}</span>`;
     }
     case "button": {
       const bg = v.background ? col(v.background) : "#e8e8e8";

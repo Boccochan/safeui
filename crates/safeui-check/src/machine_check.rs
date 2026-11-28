@@ -61,6 +61,9 @@ pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
 
 /// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
 pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    if has_wide(s) {
+        return wrap_lines_chars(s, cols);
+    }
     let (mut lines, mut cur) = (1usize, 0.0f64);
     let mut any = false;
     for word in s.split_whitespace() {
@@ -81,6 +84,36 @@ pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
         }
     }
     Ok(if any { lines } else { 1 })
+}
+
+fn has_wide(s: &str) -> bool {
+    s.chars().any(|c| cells(&c.to_string()) > 1.0)
+}
+
+/// Text with wide (East Asian) characters wraps between any two characters (SUI-SPEC-M-WRAP);
+/// whitespace runs collapse to one space and a space that does not fit hangs at the line end.
+fn wrap_lines_chars(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let norm = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    for ch in norm.chars() {
+        let w = cells(&ch.to_string());
+        if w > cols {
+            return Err(format!(
+                "character `{ch}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if ch == ' ' {
+            if cur + w <= cols {
+                cur += w;
+            }
+        } else if cur + w > cols {
+            lines += 1;
+            cur = w;
+        } else {
+            cur += w;
+        }
+    }
+    Ok(lines)
 }
 
 fn text_size(n: &Node) -> (f64, f64) {
@@ -427,10 +460,6 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     Some(c) if c > 30.0 => {
                         Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
                     }
-                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
-                        "wrapping text with wide (East Asian) characters is not supported"
-                            .to_string(),
-                    ),
                     Some(c) => wrap_lines(&t.label, c).err(),
                 };
                 if let Some(p) = problem {
@@ -439,7 +468,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         Severity::Error,
                         t.offset,
                         format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
-                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        "give `cols` (at most 30) and keep Latin words within it, or remove `wrap`"
+                            .into(),
                         vec![],
                     );
                 }
