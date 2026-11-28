@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ delete ! in run
+@@ -111,17 +111,17 @@
+                 return Err("usage: safeui diff <before.json> <after.json> [--all]".into());
+             };
+             let read = |p: &&String| -> Result<serde_json::Value, String> {
+                 let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
+                 serde_json::from_str(&t).map_err(|e| format!("{p} is not valid JSON: {e}"))
+             };
+             let changes = diff::diff(&read(a)?, &read(b)?, all)?;
+             println!("{}", serde_json::json!({ "changes": changes }));
+-            Ok(u8::from(!changes.is_empty()))
++            Ok(u8::from( /* ~ changed by cargo-mutants ~ */changes.is_empty()))
+         }
+         "hook" => hook(&opts),
+         "mcp" => {
+             let rules = load_rules(&rules_path()?)?;
+             mcp::serve(&rules).map_err(|e| e.to_string())?;
+             Ok(0)
+         }
+         _ => Err(usage.into()),

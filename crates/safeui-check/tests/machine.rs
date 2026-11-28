@@ -414,3 +414,19 @@ fn min_contrast_is_configurable() {
         safeui_rules::parse(&format!("{}min_contrast: 7\n", read("examples/rules.yaml"))).unwrap();
     assert_eq!(check_source("c.ts", &src, &strict)[0].code, "SUI0111");
 }
+
+#[test]
+fn radius_steps_are_validated_and_cards_render_without_layout_change() {
+    // SUI-SPEC-CHECK-RADIUS, SUI-SPEC-UI-BORDER
+    let rules = rules_with_layers();
+    assert!(check_source("a.ts", "radius(2);", &rules).is_empty());
+    let d = check_source("a.ts", "radius(9);", &rules);
+    assert_eq!(codes(&d), vec!["SUI0113"]);
+    assert_eq!(d[0].expected.as_deref(), Some("one of: 0, 1, 2, 3, 4"));
+    assert!(check_source("card.ts", &screen("card"), &rules).is_empty());
+    // border/radius are evaluated as constructors and do not change geometry (padding 16 each side).
+    let l = safeui_check::machine_layouts("card.ts", &screen("card"), &rules);
+    let panel = l[0].nodes.iter().find(|(i, _)| i == "panel").unwrap().1;
+    let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
+    assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
+}

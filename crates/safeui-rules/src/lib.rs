@@ -29,10 +29,17 @@ pub struct Rules {
     /// Minimum WCAG contrast ratio for text and button labels (SUI-SPEC-CONTRAST).
     #[serde(default = "default_min_contrast")]
     pub min_contrast: f64,
+    /// Allowed steps for `radius(n)` (one step = 4px). Default 0-4 (SUI-SPEC-CHECK-RADIUS).
+    #[serde(default = "default_radius_steps")]
+    pub radius_steps: Vec<u32>,
 }
 
 fn default_min_contrast() -> f64 {
     4.5
+}
+
+fn default_radius_steps() -> Vec<u32> {
+    vec![0, 1, 2, 3, 4]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -260,5 +267,55 @@ mod contrast_rule_tests {
         let low = parse(&format!("{base}min_contrast: 0.5\n")).unwrap();
         assert_eq!(lint(&low).len(), 1);
         assert!(lint(&parse(&format!("{base}min_contrast: 3\n")).unwrap()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod mutation_followups {
+    use super::*;
+
+    const BASE: &str = "version: 1
+palette: [a]
+space_steps: [1]
+forbidden_apis: []
+forbidden_props: []
+";
+
+    #[test]
+    fn errors_display_their_cause() {
+        // SUI-SPEC-RULES-SCHEMA
+        let unsupported = parse(&BASE.replace("version: 1", "version: 3")).unwrap_err();
+        assert_eq!(
+            unsupported.to_string(),
+            "unsupported rules.yaml version 3, expected 1"
+        );
+        let bad = parse(
+            "version: 1
+palette: nope
+",
+        )
+        .unwrap_err();
+        assert!(bad.to_string().starts_with("invalid rules.yaml: "), "{bad}");
+    }
+
+    #[test]
+    fn a_zero_viewport_side_is_a_problem_on_its_own() {
+        // SUI-SPEC-RULES-LINT
+        for v in ["{width: 0, height: 10}", "{width: 10, height: 0}"] {
+            let r = parse(&format!(
+                "{BASE}viewport: {v}
+"
+            ))
+            .unwrap();
+            assert!(lint(&r).iter().any(|p| p.contains("viewport")), "{v}");
+        }
+        assert!(lint(
+            &parse(&format!(
+                "{BASE}viewport: {{width: 1, height: 1}}
+"
+            ))
+            .unwrap()
+        )
+        .is_empty());
     }
 }

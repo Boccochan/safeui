@@ -1,0 +1,3106 @@
+[
+  {
+    "diff": "--- crates/safeui-check/src/lib.rs\n+++ replace == with != in Checker<'_, '_>::check_machine_call\n@@ -191,17 +191,17 @@\n             Ok(m) => {\n                 let d = machine_check::check_machine(self.file, self.source, self.rules, &m);\n                 self.out.extend(d);\n             }\n             Err(u) => self.out.push(Diagnostic {\n                 code: \"SUI0105\".into(),\n                 severity: Severity::NeedsReview,\n                 message: format!(\"machine could not be analysed statically: {}\", u.what),\n-                location: locate(self.file, self.source, if u.offset == 0 { call.span.start } else { u.offset }),\n+                location: locate(self.file, self.source, if u.offset != /* ~ changed by cargo-mutants ~ */ 0 { call.span.start } else { u.offset }),\n                 expected: Some(\"a literal object using only stack/text/button/layer/space/color\".into()),\n                 found: Some(u.what),\n                 help: Some(\"inline the declaration as literals so it can be checked, or have a human review this machine\".into()),\n                 repro_path: vec![],\n             }),\n         }\n     }\n }\n",
+    "file": "crates/safeui-check/src/lib.rs",
+    "function": {
+      "function_name": "Checker<'_, '_>::check_machine_call",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 206
+        },
+        "start": {
+          "column": 5,
+          "line": 186
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/lib.rs:199:70: replace == with != in Checker<'_, '_>::check_machine_call",
+    "package": "safeui-check",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 72,
+        "line": 199
+      },
+      "start": {
+        "column": 70,
+        "line": 199
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/lib.rs\n+++ replace join_steps -> String with String::new()\n@@ -202,21 +202,17 @@\n                 help: Some(\"inline the declaration as literals so it can be checked, or have a human review this machine\".into()),\n                 repro_path: vec![],\n             }),\n         }\n     }\n }\n \n fn join_steps(steps: &[u32]) -> String {\n-    steps\n-        .iter()\n-        .map(u32::to_string)\n-        .collect::<Vec<_>>()\n-        .join(\", \")\n+    String::new() /* ~ changed by cargo-mutants ~ */\n }\n \n struct Collector<'p> {\n     consts: model::Env<'p, 'p>,\n     machines: Vec<model::Machine>,\n }\n \n impl<'a> Visit<'a> for Collector<'_> {\n",
+    "file": "crates/safeui-check/src/lib.rs",
+    "function": {
+      "function_name": "join_steps",
+      "return_type": "-> String",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 215
+        },
+        "start": {
+          "column": 1,
+          "line": 209
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with String::new()",
+    "package": "safeui-check",
+    "replacement": "String::new()",
+    "span": {
+      "end": {
+        "column": 20,
+        "line": 214
+      },
+      "start": {
+        "column": 5,
+        "line": 210
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/lib.rs\n+++ replace join_steps -> String with \"xyzzy\".into()\n@@ -202,21 +202,17 @@\n                 help: Some(\"inline the declaration as literals so it can be checked, or have a human review this machine\".into()),\n                 repro_path: vec![],\n             }),\n         }\n     }\n }\n \n fn join_steps(steps: &[u32]) -> String {\n-    steps\n-        .iter()\n-        .map(u32::to_string)\n-        .collect::<Vec<_>>()\n-        .join(\", \")\n+    \"xyzzy\".into() /* ~ changed by cargo-mutants ~ */\n }\n \n struct Collector<'p> {\n     consts: model::Env<'p, 'p>,\n     machines: Vec<model::Machine>,\n }\n \n impl<'a> Visit<'a> for Collector<'_> {\n",
+    "file": "crates/safeui-check/src/lib.rs",
+    "function": {
+      "function_name": "join_steps",
+      "return_type": "-> String",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 215
+        },
+        "start": {
+          "column": 1,
+          "line": 209
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with \"xyzzy\".into()",
+    "package": "safeui-check",
+    "replacement": "\"xyzzy\".into()",
+    "span": {
+      "end": {
+        "column": 20,
+        "line": 214
+      },
+      "start": {
+        "column": 5,
+        "line": 210
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x <= /* ~ changed by cargo-mutants ~ */ o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:16: replace < with <= in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 17,
+        "line": 20
+      },
+      "start": {
+        "column": 16,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x < o.x + o.w && o.x <= /* ~ changed by cargo-mutants ~ */ self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:35: replace < with <= in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 20
+      },
+      "start": {
+        "column": 35,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x < o.x + o.w && o.x < self.x * /* ~ changed by cargo-mutants ~ */ self.w && self.y < o.y + o.h && o.y < self.y + self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:44: replace + with * in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 45,
+        "line": 20
+      },
+      "start": {
+        "column": 44,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x < o.x + o.w && o.x < self.x + self.w && self.y <= /* ~ changed by cargo-mutants ~ */ o.y + o.h && o.y < self.y + self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:63: replace < with <= in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 20
+      },
+      "start": {
+        "column": 63,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y <= /* ~ changed by cargo-mutants ~ */ self.y + self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:82: replace < with <= in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 83,
+        "line": 20
+      },
+      "start": {
+        "column": 82,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in Rect::overlaps\n@@ -12,17 +12,17 @@\n     pub x: f64,\n     pub y: f64,\n     pub w: f64,\n     pub h: f64,\n }\n \n impl Rect {\n     fn overlaps(&self, o: &Rect) -> bool {\n-        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h\n+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y * /* ~ changed by cargo-mutants ~ */ self.h\n     }\n }\n \n const MARGIN: f64 = 16.0;\n const TEXT_H: f64 = 20.0;\n const BUTTON_H: f64 = 40.0;\n const INPUT_H: f64 = 40.0;\n const DEFAULT_INPUT_COLS: f64 = 20.0;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "Rect::overlaps",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 21
+        },
+        "start": {
+          "column": 5,
+          "line": 19
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:20:91: replace + with * in Rect::overlaps",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 92,
+        "line": 20
+      },
+      "start": {
+        "column": 91,
+        "line": 20
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ delete match arm \"end\" in align_offset\n@@ -51,17 +51,17 @@\n fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {\n     n.children.iter().filter(|c| c.kind != Kind::Layer)\n }\n \n /// Offset of a child of size `inner` inside `outer` for start/center/end alignment.\n fn align_offset(align: &str, outer: f64, inner: f64) -> f64 {\n     match align {\n         \"center\" => (outer - inner) / 2.0,\n-        \"end\" => outer - inner,\n+         /* ~ changed by cargo-mutants ~ */\n         _ => 0.0,\n     }\n }\n \n fn flow_size(n: &Node, row: bool) -> (f64, f64) {\n     let kids: Vec<(f64, f64)> = flow_children(n).map(size).collect();\n     let gaps = n.gap * kids.len().saturating_sub(1) as f64;\n     if row {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "align_offset",
+      "return_type": "-> f64",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 62
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-check/src/machine_check.rs:59:9: delete match arm \"end\" in align_offset",
+    "package": "safeui-check",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 59
+      },
+      "start": {
+        "column": 9,
+        "line": 59
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in align_offset\n@@ -51,17 +51,17 @@\n fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {\n     n.children.iter().filter(|c| c.kind != Kind::Layer)\n }\n \n /// Offset of a child of size `inner` inside `outer` for start/center/end alignment.\n fn align_offset(align: &str, outer: f64, inner: f64) -> f64 {\n     match align {\n         \"center\" => (outer - inner) / 2.0,\n-        \"end\" => outer - inner,\n+        \"end\" => outer + /* ~ changed by cargo-mutants ~ */ inner,\n         _ => 0.0,\n     }\n }\n \n fn flow_size(n: &Node, row: bool) -> (f64, f64) {\n     let kids: Vec<(f64, f64)> = flow_children(n).map(size).collect();\n     let gaps = n.gap * kids.len().saturating_sub(1) as f64;\n     if row {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "align_offset",
+      "return_type": "-> f64",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 62
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:59:24: replace - with + in align_offset",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 25,
+        "line": 59
+      },
+      "start": {
+        "column": 24,
+        "line": 59
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in align_offset\n@@ -51,17 +51,17 @@\n fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {\n     n.children.iter().filter(|c| c.kind != Kind::Layer)\n }\n \n /// Offset of a child of size `inner` inside `outer` for start/center/end alignment.\n fn align_offset(align: &str, outer: f64, inner: f64) -> f64 {\n     match align {\n         \"center\" => (outer - inner) / 2.0,\n-        \"end\" => outer - inner,\n+        \"end\" => outer / /* ~ changed by cargo-mutants ~ */ inner,\n         _ => 0.0,\n     }\n }\n \n fn flow_size(n: &Node, row: bool) -> (f64, f64) {\n     let kids: Vec<(f64, f64)> = flow_children(n).map(size).collect();\n     let gaps = n.gap * kids.len().saturating_sub(1) as f64;\n     if row {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "align_offset",
+      "return_type": "-> f64",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 62
+        },
+        "start": {
+          "column": 1,
+          "line": 55
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:59:24: replace - with / in align_offset",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 25,
+        "line": 59
+      },
+      "start": {
+        "column": 24,
+        "line": 59
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layer_content\n@@ -75,17 +75,17 @@\n             kids.iter().map(|k| k.1).sum::<f64>() + gaps,\n         )\n     }\n }\n \n /// Content size a layer needs (children as a column plus padding on both sides).\n fn layer_content(n: &Node) -> (f64, f64) {\n     let (w, h) = flow_size(n, false);\n-    (w + 2.0 * n.padding, h + 2.0 * n.padding)\n+    (w - /* ~ changed by cargo-mutants ~ */ 2.0 * n.padding, h + 2.0 * n.padding)\n }\n \n fn size(n: &Node) -> (f64, f64) {\n     match n.kind {\n         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),\n         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),\n         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),\n         Kind::Stack | Kind::Row => {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layer_content",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 84
+        },
+        "start": {
+          "column": 1,
+          "line": 80
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:83:8: replace + with - in layer_content",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 9,
+        "line": 83
+      },
+      "start": {
+        "column": 8,
+        "line": 83
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace * with + in layer_content\n@@ -75,17 +75,17 @@\n             kids.iter().map(|k| k.1).sum::<f64>() + gaps,\n         )\n     }\n }\n \n /// Content size a layer needs (children as a column plus padding on both sides).\n fn layer_content(n: &Node) -> (f64, f64) {\n     let (w, h) = flow_size(n, false);\n-    (w + 2.0 * n.padding, h + 2.0 * n.padding)\n+    (w + 2.0 + /* ~ changed by cargo-mutants ~ */ n.padding, h + 2.0 * n.padding)\n }\n \n fn size(n: &Node) -> (f64, f64) {\n     match n.kind {\n         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),\n         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),\n         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),\n         Kind::Stack | Kind::Row => {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layer_content",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 84
+        },
+        "start": {
+          "column": 1,
+          "line": 80
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:83:14: replace * with + in layer_content",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 83
+      },
+      "start": {
+        "column": 14,
+        "line": 83
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace * with + in size\n@@ -81,17 +81,17 @@\n fn layer_content(n: &Node) -> (f64, f64) {\n     let (w, h) = flow_size(n, false);\n     (w + 2.0 * n.padding, h + 2.0 * n.padding)\n }\n \n fn size(n: &Node) -> (f64, f64) {\n     match n.kind {\n         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),\n-        Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),\n+        Kind::Button => (8.0 + /* ~ changed by cargo-mutants ~ */ cells(&n.label) + 32.0, BUTTON_H),\n         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),\n         Kind::Stack | Kind::Row => {\n             let (w, h) = flow_size(n, n.kind == Kind::Row);\n             (w + 2.0 * n.padding, h + 2.0 * n.padding)\n         }\n         Kind::Layer => {\n             let (cw, ch) = layer_content(n);\n             (n.width.unwrap_or(cw), n.height.unwrap_or(ch))\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "size",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 100
+        },
+        "start": {
+          "column": 1,
+          "line": 86
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:89:30: replace * with + in size",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 89
+      },
+      "start": {
+        "column": 30,
+        "line": 89
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace * with / in size\n@@ -81,17 +81,17 @@\n fn layer_content(n: &Node) -> (f64, f64) {\n     let (w, h) = flow_size(n, false);\n     (w + 2.0 * n.padding, h + 2.0 * n.padding)\n }\n \n fn size(n: &Node) -> (f64, f64) {\n     match n.kind {\n         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),\n-        Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),\n+        Kind::Button => (8.0 / /* ~ changed by cargo-mutants ~ */ cells(&n.label) + 32.0, BUTTON_H),\n         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),\n         Kind::Stack | Kind::Row => {\n             let (w, h) = flow_size(n, n.kind == Kind::Row);\n             (w + 2.0 * n.padding, h + 2.0 * n.padding)\n         }\n         Kind::Layer => {\n             let (cw, ch) = layer_content(n);\n             (n.width.unwrap_or(cw), n.height.unwrap_or(ch))\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "size",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 100
+        },
+        "start": {
+          "column": 1,
+          "line": 86
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:89:30: replace * with / in size",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 89
+      },
+      "start": {
+        "column": 30,
+        "line": 89
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in layout_flow\n@@ -101,17 +101,17 @@\n \n /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.\n pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {\n     let (w, h) = size(n);\n     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));\n     match n.kind {\n         Kind::Stack => {\n             let mut cy = y + n.padding;\n-            let inner_w = w - 2.0 * n.padding;\n+            let inner_w = w + /* ~ changed by cargo-mutants ~ */ 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let cw = size(c).0;\n                 layout_flow(\n                     c,\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:109:29: replace - with + in layout_flow",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 109
+      },
+      "start": {
+        "column": 29,
+        "line": 109
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in layout_flow\n@@ -101,17 +101,17 @@\n \n /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.\n pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {\n     let (w, h) = size(n);\n     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));\n     match n.kind {\n         Kind::Stack => {\n             let mut cy = y + n.padding;\n-            let inner_w = w - 2.0 * n.padding;\n+            let inner_w = w / /* ~ changed by cargo-mutants ~ */ 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let cw = size(c).0;\n                 layout_flow(\n                     c,\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:109:29: replace - with / in layout_flow",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 109
+      },
+      "start": {
+        "column": 29,
+        "line": 109
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace * with + in layout_flow\n@@ -101,17 +101,17 @@\n \n /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.\n pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {\n     let (w, h) = size(n);\n     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));\n     match n.kind {\n         Kind::Stack => {\n             let mut cy = y + n.padding;\n-            let inner_w = w - 2.0 * n.padding;\n+            let inner_w = w - 2.0 + /* ~ changed by cargo-mutants ~ */ n.padding;\n             for c in flow_children(n) {\n                 let cw = size(c).0;\n                 layout_flow(\n                     c,\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:109:35: replace * with + in layout_flow",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 109
+      },
+      "start": {
+        "column": 35,
+        "line": 109
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace * with / in layout_flow\n@@ -101,17 +101,17 @@\n \n /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.\n pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {\n     let (w, h) = size(n);\n     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));\n     match n.kind {\n         Kind::Stack => {\n             let mut cy = y + n.padding;\n-            let inner_w = w - 2.0 * n.padding;\n+            let inner_w = w - 2.0 / /* ~ changed by cargo-mutants ~ */ n.padding;\n             for c in flow_children(n) {\n                 let cw = size(c).0;\n                 layout_flow(\n                     c,\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:109:35: replace * with / in layout_flow",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 109
+      },
+      "start": {
+        "column": 35,
+        "line": 109
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_flow\n@@ -106,17 +106,17 @@\n     match n.kind {\n         Kind::Stack => {\n             let mut cy = y + n.padding;\n             let inner_w = w - 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let cw = size(c).0;\n                 layout_flow(\n                     c,\n-                    x + n.padding + align_offset(&n.align, inner_w, cw),\n+                    x + n.padding - /* ~ changed by cargo-mutants ~ */ align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n                 cy += size(c).1 + n.gap;\n             }\n         }\n         Kind::Row => {\n             let mut cx = x + n.padding;\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:114:35: replace + with - in layout_flow",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 36,
+        "line": 114
+      },
+      "start": {
+        "column": 35,
+        "line": 114
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_flow\n@@ -114,17 +114,17 @@\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n                 cy += size(c).1 + n.gap;\n             }\n         }\n         Kind::Row => {\n-            let mut cx = x + n.padding;\n+            let mut cx = x - /* ~ changed by cargo-mutants ~ */ n.padding;\n             let inner_h = h - 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let ch = size(c).1;\n                 layout_flow(\n                     c,\n                     cx,\n                     y + n.padding + align_offset(&n.align, inner_h, ch),\n                     out,\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:122:28: replace + with - in layout_flow",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 122
+      },
+      "start": {
+        "column": 28,
+        "line": 122
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in layout_flow\n@@ -114,17 +114,17 @@\n                     x + n.padding + align_offset(&n.align, inner_w, cw),\n                     cy,\n                     out,\n                 );\n                 cy += size(c).1 + n.gap;\n             }\n         }\n         Kind::Row => {\n-            let mut cx = x + n.padding;\n+            let mut cx = x * /* ~ changed by cargo-mutants ~ */ n.padding;\n             let inner_h = h - 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let ch = size(c).1;\n                 layout_flow(\n                     c,\n                     cx,\n                     y + n.padding + align_offset(&n.align, inner_h, ch),\n                     out,\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:122:28: replace + with * in layout_flow",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 29,
+        "line": 122
+      },
+      "start": {
+        "column": 28,
+        "line": 122
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in layout_flow\n@@ -115,17 +115,17 @@\n                     cy,\n                     out,\n                 );\n                 cy += size(c).1 + n.gap;\n             }\n         }\n         Kind::Row => {\n             let mut cx = x + n.padding;\n-            let inner_h = h - 2.0 * n.padding;\n+            let inner_h = h + /* ~ changed by cargo-mutants ~ */ 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let ch = size(c).1;\n                 layout_flow(\n                     c,\n                     cx,\n                     y + n.padding + align_offset(&n.align, inner_h, ch),\n                     out,\n                 );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:123:29: replace - with + in layout_flow",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 123
+      },
+      "start": {
+        "column": 29,
+        "line": 123
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_flow\n@@ -121,17 +121,17 @@\n         Kind::Row => {\n             let mut cx = x + n.padding;\n             let inner_h = h - 2.0 * n.padding;\n             for c in flow_children(n) {\n                 let ch = size(c).1;\n                 layout_flow(\n                     c,\n                     cx,\n-                    y + n.padding + align_offset(&n.align, inner_h, ch),\n+                    y - /* ~ changed by cargo-mutants ~ */ n.padding + align_offset(&n.align, inner_h, ch),\n                     out,\n                 );\n                 cx += size(c).0 + n.gap;\n             }\n         }\n         _ => {}\n     }\n }\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_flow",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 137
+        },
+        "start": {
+          "column": 1,
+          "line": 102
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:129:23: replace + with - in layout_flow",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 24,
+        "line": 129
+      },
+      "start": {
+        "column": 23,
+        "line": 129
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace layout_layer_children with ()\n@@ -133,21 +133,17 @@\n             }\n         }\n         _ => {}\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n-    let mut cy = rect.y + l.padding;\n-    for c in flow_children(l) {\n-        layout_flow(c, rect.x + l.padding, cy, out);\n-        cy += size(c).1 + l.gap;\n-    }\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n     for c in &n.children {\n         collect_layers(c, out);\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-check/src/machine_check.rs:141:5: replace layout_layer_children with ()",
+    "package": "safeui-check",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 145
+      },
+      "start": {
+        "column": 5,
+        "line": 141
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_layer_children\n@@ -133,17 +133,17 @@\n             }\n         }\n         _ => {}\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n-    let mut cy = rect.y + l.padding;\n+    let mut cy = rect.y - /* ~ changed by cargo-mutants ~ */ l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n         cy += size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:141:25: replace + with - in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 141
+      },
+      "start": {
+        "column": 25,
+        "line": 141
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in layout_layer_children\n@@ -133,17 +133,17 @@\n             }\n         }\n         _ => {}\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n-    let mut cy = rect.y + l.padding;\n+    let mut cy = rect.y * /* ~ changed by cargo-mutants ~ */ l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n         cy += size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:141:25: replace + with * in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 141
+      },
+      "start": {
+        "column": 25,
+        "line": 141
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_layer_children\n@@ -135,17 +135,17 @@\n         _ => {}\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n-        layout_flow(c, rect.x + l.padding, cy, out);\n+        layout_flow(c, rect.x - /* ~ changed by cargo-mutants ~ */ l.padding, cy, out);\n         cy += size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:143:31: replace + with - in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 143
+      },
+      "start": {
+        "column": 31,
+        "line": 143
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in layout_layer_children\n@@ -135,17 +135,17 @@\n         _ => {}\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n-        layout_flow(c, rect.x + l.padding, cy, out);\n+        layout_flow(c, rect.x * /* ~ changed by cargo-mutants ~ */ l.padding, cy, out);\n         cy += size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:143:31: replace + with * in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 143
+      },
+      "start": {
+        "column": 31,
+        "line": 143
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace += with -= in layout_layer_children\n@@ -136,17 +136,17 @@\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n-        cy += size(c).1 + l.gap;\n+        cy -= /* ~ changed by cargo-mutants ~ */ size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n     for c in &n.children {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:144:12: replace += with -= in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "-=",
+    "span": {
+      "end": {
+        "column": 14,
+        "line": 144
+      },
+      "start": {
+        "column": 12,
+        "line": 144
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace += with *= in layout_layer_children\n@@ -136,17 +136,17 @@\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n-        cy += size(c).1 + l.gap;\n+        cy *= /* ~ changed by cargo-mutants ~ */ size(c).1 + l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n     for c in &n.children {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:144:12: replace += with *= in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "*=",
+    "span": {
+      "end": {
+        "column": 14,
+        "line": 144
+      },
+      "start": {
+        "column": 12,
+        "line": 144
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in layout_layer_children\n@@ -136,17 +136,17 @@\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n-        cy += size(c).1 + l.gap;\n+        cy += size(c).1 - /* ~ changed by cargo-mutants ~ */ l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n     for c in &n.children {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:144:25: replace + with - in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 144
+      },
+      "start": {
+        "column": 25,
+        "line": 144
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with * in layout_layer_children\n@@ -136,17 +136,17 @@\n     }\n }\n \n /// Lay out a placed layer's children inside its padding box as a column.\n fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {\n     let mut cy = rect.y + l.padding;\n     for c in flow_children(l) {\n         layout_flow(c, rect.x + l.padding, cy, out);\n-        cy += size(c).1 + l.gap;\n+        cy += size(c).1 * /* ~ changed by cargo-mutants ~ */ l.gap;\n     }\n }\n \n fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {\n     if n.kind == Kind::Layer {\n         out.push(n);\n     }\n     for c in &n.children {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "layout_layer_children",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 146
+        },
+        "start": {
+          "column": 1,
+          "line": 139
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:144:25: replace + with * in layout_layer_children",
+    "package": "safeui-check",
+    "replacement": "*",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 144
+      },
+      "start": {
+        "column": 25,
+        "line": 144
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ delete match arm \"top-end\" in place\n@@ -153,17 +153,17 @@\n         collect_layers(c, out);\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n-        \"top-end\" => (vw - w - MARGIN, MARGIN),\n+         /* ~ changed by cargo-mutants ~ */\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-check/src/machine_check.rs:161:9: delete match arm \"top-end\" in place",
+    "package": "safeui-check",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 48,
+        "line": 161
+      },
+      "start": {
+        "column": 9,
+        "line": 161
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ delete match arm \"bottom-start\" in place\n@@ -154,17 +154,17 @@\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n-        \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n+         /* ~ changed by cargo-mutants ~ */\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-check/src/machine_check.rs:162:9: delete match arm \"bottom-start\" in place",
+    "package": "safeui-check",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 53,
+        "line": 162
+      },
+      "start": {
+        "column": 9,
+        "line": 162
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in place\n@@ -153,17 +153,17 @@\n         collect_layers(c, out);\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n-        \"top-end\" => (vw - w - MARGIN, MARGIN),\n+        \"top-end\" => (vw - w + /* ~ changed by cargo-mutants ~ */ MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:161:30: replace - with + in place",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 161
+      },
+      "start": {
+        "column": 30,
+        "line": 161
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -153,17 +153,17 @@\n         collect_layers(c, out);\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n-        \"top-end\" => (vw - w - MARGIN, MARGIN),\n+        \"top-end\" => (vw - w / /* ~ changed by cargo-mutants ~ */ MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:161:30: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 161
+      },
+      "start": {
+        "column": 30,
+        "line": 161
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in place\n@@ -153,17 +153,17 @@\n         collect_layers(c, out);\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n-        \"top-end\" => (vw - w - MARGIN, MARGIN),\n+        \"top-end\" => (vw + /* ~ changed by cargo-mutants ~ */ w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:161:26: replace - with + in place",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 161
+      },
+      "start": {
+        "column": 26,
+        "line": 161
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -153,17 +153,17 @@\n         collect_layers(c, out);\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n-        \"top-end\" => (vw - w - MARGIN, MARGIN),\n+        \"top-end\" => (vw / /* ~ changed by cargo-mutants ~ */ w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:161:26: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 161
+      },
+      "start": {
+        "column": 26,
+        "line": 161
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in place\n@@ -154,17 +154,17 @@\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n-        \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n+        \"bottom-start\" => (MARGIN, vh - h + /* ~ changed by cargo-mutants ~ */ MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:162:43: replace - with + in place",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 44,
+        "line": 162
+      },
+      "start": {
+        "column": 43,
+        "line": 162
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -154,17 +154,17 @@\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n-        \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n+        \"bottom-start\" => (MARGIN, vh - h / /* ~ changed by cargo-mutants ~ */ MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:162:43: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 44,
+        "line": 162
+      },
+      "start": {
+        "column": 43,
+        "line": 162
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in place\n@@ -154,17 +154,17 @@\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n-        \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n+        \"bottom-start\" => (MARGIN, vh + /* ~ changed by cargo-mutants ~ */ h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:162:39: replace - with + in place",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 162
+      },
+      "start": {
+        "column": 39,
+        "line": 162
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -154,17 +154,17 @@\n     }\n }\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n-        \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n+        \"bottom-start\" => (MARGIN, vh / /* ~ changed by cargo-mutants ~ */ h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n         \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:162:39: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 162
+      },
+      "start": {
+        "column": 39,
+        "line": 162
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace / with % in place\n@@ -156,17 +156,17 @@\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n-        \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n+        \"center\" => ((vw - w) % /* ~ changed by cargo-mutants ~ */ 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n     if !seen.insert(n.id.clone()) {\n         dup.insert(n.id.clone());\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:164:31: replace / with % in place",
+    "package": "safeui-check",
+    "replacement": "%",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 164
+      },
+      "start": {
+        "column": 31,
+        "line": 164
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -156,17 +156,17 @@\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n-        \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n+        \"center\" => ((vw / /* ~ changed by cargo-mutants ~ */ w) / 2.0, (vh - h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n     if !seen.insert(n.id.clone()) {\n         dup.insert(n.id.clone());\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:164:26: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 27,
+        "line": 164
+      },
+      "start": {
+        "column": 26,
+        "line": 164
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace / with % in place\n@@ -156,17 +156,17 @@\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n-        \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n+        \"center\" => ((vw - w) / 2.0, (vh - h) % /* ~ changed by cargo-mutants ~ */ 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n     if !seen.insert(n.id.clone()) {\n         dup.insert(n.id.clone());\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:164:47: replace / with % in place",
+    "package": "safeui-check",
+    "replacement": "%",
+    "span": {
+      "end": {
+        "column": 48,
+        "line": 164
+      },
+      "start": {
+        "column": 47,
+        "line": 164
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with + in place\n@@ -156,17 +156,17 @@\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n-        \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n+        \"center\" => ((vw - w) / 2.0, (vh + /* ~ changed by cargo-mutants ~ */ h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n     if !seen.insert(n.id.clone()) {\n         dup.insert(n.id.clone());\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:164:42: replace - with + in place",
+    "package": "safeui-check",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 43,
+        "line": 164
+      },
+      "start": {
+        "column": 42,
+        "line": 164
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace - with / in place\n@@ -156,17 +156,17 @@\n \n fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {\n     let (w, h) = size(l);\n     let (x, y) = match l.place.as_str() {\n         \"top-start\" => (MARGIN, MARGIN),\n         \"top-end\" => (vw - w - MARGIN, MARGIN),\n         \"bottom-start\" => (MARGIN, vh - h - MARGIN),\n         \"bottom-end\" => (vw - w - MARGIN, vh - h - MARGIN),\n-        \"center\" => ((vw - w) / 2.0, (vh - h) / 2.0),\n+        \"center\" => ((vw - w) / 2.0, (vh / /* ~ changed by cargo-mutants ~ */ h) / 2.0),\n         _ => return None,\n     };\n     Some(Rect { x, y, w, h })\n }\n \n fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {\n     if !seen.insert(n.id.clone()) {\n         dup.insert(n.id.clone());\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "place",
+      "return_type": "-> Option<Rect>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 168
+        },
+        "start": {
+          "column": 1,
+          "line": 157
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:164:42: replace - with / in place",
+    "package": "safeui-check",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 43,
+        "line": 164
+      },
+      "start": {
+        "column": 42,
+        "line": 164
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace && with || in paths\n@@ -208,17 +208,17 @@\n     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();\n     if !m.states.contains_key(&m.initial) {\n         return out;\n     }\n     out.insert(m.initial.clone(), vec![format!(\"initial: {}\", m.initial)]);\n     let mut queue = VecDeque::from([m.initial.clone()]);\n     while let Some(s) = queue.pop_front() {\n         for (event, target) in &m.states[&s].on {\n-            if m.states.contains_key(target) && !out.contains_key(target) {\n+            if m.states.contains_key(target) || /* ~ changed by cargo-mutants ~ */ !out.contains_key(target) {\n                 let mut p = out[&s].clone();\n                 p.push(format!(\"{event} -> {target}\"));\n                 out.insert(target.clone(), p);\n                 queue.push_back(target.clone());\n             }\n         }\n         if let Some((ms, target)) = &m.states[&s].after {\n             if m.states.contains_key(target) && !out.contains_key(target) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "paths",
+      "return_type": "-> BTreeMap<String, Vec<String>>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 233
+        },
+        "start": {
+          "column": 1,
+          "line": 206
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:216:46: replace && with || in paths",
+    "package": "safeui-check",
+    "replacement": "||",
+    "span": {
+      "end": {
+        "column": 48,
+        "line": 216
+      },
+      "start": {
+        "column": 46,
+        "line": 216
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ delete ! in paths\n@@ -208,17 +208,17 @@\n     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();\n     if !m.states.contains_key(&m.initial) {\n         return out;\n     }\n     out.insert(m.initial.clone(), vec![format!(\"initial: {}\", m.initial)]);\n     let mut queue = VecDeque::from([m.initial.clone()]);\n     while let Some(s) = queue.pop_front() {\n         for (event, target) in &m.states[&s].on {\n-            if m.states.contains_key(target) && !out.contains_key(target) {\n+            if m.states.contains_key(target) &&  /* ~ changed by cargo-mutants ~ */out.contains_key(target) {\n                 let mut p = out[&s].clone();\n                 p.push(format!(\"{event} -> {target}\"));\n                 out.insert(target.clone(), p);\n                 queue.push_back(target.clone());\n             }\n         }\n         if let Some((ms, target)) = &m.states[&s].after {\n             if m.states.contains_key(target) && !out.contains_key(target) {\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "paths",
+      "return_type": "-> BTreeMap<String, Vec<String>>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 233
+        },
+        "start": {
+          "column": 1,
+          "line": 206
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:216:49: delete ! in paths",
+    "package": "safeui-check",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 50,
+        "line": 216
+      },
+      "start": {
+        "column": 49,
+        "line": 216
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace subtree_has -> bool with false\n@@ -237,17 +237,17 @@\n     if l.cover_all || l.scrim {\n         None\n     } else {\n         Some(&l.may_cover)\n     }\n }\n \n fn subtree_has(n: &Node, id: &str) -> bool {\n-    n.id == id || n.children.iter().any(|c| subtree_has(c, id))\n+    false /* ~ changed by cargo-mutants ~ */\n }\n \n pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {\n     let mut out = Vec::new();\n     let mut emit = |code: &str,\n                     sev: Severity,\n                     offset: u32,\n                     message: String,\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "subtree_has",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 246
+        },
+        "start": {
+          "column": 1,
+          "line": 244
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-check/src/machine_check.rs:245:5: replace subtree_has -> bool with false",
+    "package": "safeui-check",
+    "replacement": "false",
+    "span": {
+      "end": {
+        "column": 64,
+        "line": 245
+      },
+      "start": {
+        "column": 5,
+        "line": 245
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace || with && in subtree_has\n@@ -237,17 +237,17 @@\n     if l.cover_all || l.scrim {\n         None\n     } else {\n         Some(&l.may_cover)\n     }\n }\n \n fn subtree_has(n: &Node, id: &str) -> bool {\n-    n.id == id || n.children.iter().any(|c| subtree_has(c, id))\n+    n.id == id && /* ~ changed by cargo-mutants ~ */ n.children.iter().any(|c| subtree_has(c, id))\n }\n \n pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {\n     let mut out = Vec::new();\n     let mut emit = |code: &str,\n                     sev: Severity,\n                     offset: u32,\n                     message: String,\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "subtree_has",
+      "return_type": "-> bool",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 246
+        },
+        "start": {
+          "column": 1,
+          "line": 244
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:245:16: replace || with && in subtree_has",
+    "package": "safeui-check",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 18,
+        "line": 245
+      },
+      "start": {
+        "column": 16,
+        "line": 245
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace > with >= in check_machine\n@@ -355,17 +355,17 @@\n         }\n     }\n     // SUI0109: text with a fixed `cols` box must fit its content.\n     for (name, s) in &m.states {\n         let mut all = Vec::new();\n         collect_all(&s.view, &mut all);\n         for t in all {\n             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {\n-                if cells(&t.label) > cols {\n+                if cells(&t.label) >= /* ~ changed by cargo-mutants ~ */ cols {\n                     emit(\n                         \"SUI0109\",\n                         Severity::Error,\n                         t.offset,\n                         format!(\n                             \"text `{}` needs {} columns but cols is {cols} in state `{name}`\",\n                             t.id,\n                             cells(&t.label)\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:363:36: replace > with >= in check_machine",
+    "package": "safeui-check",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 37,
+        "line": 363
+      },
+      "start": {
+        "column": 36,
+        "line": 363
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace || with && in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw && /* ~ changed by cargo-mutants ~ */ rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:69: replace || with && in check_machine",
+    "package": "safeui-check",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 71,
+        "line": 448
+      },
+      "start": {
+        "column": 69,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace || with && in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 && /* ~ changed by cargo-mutants ~ */ rect.x + rect.w > vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:45: replace || with && in check_machine",
+    "package": "safeui-check",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 47,
+        "line": 448
+      },
+      "start": {
+        "column": 45,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x <= /* ~ changed by cargo-mutants ~ */ 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:23: replace < with <= in check_machine",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 24,
+        "line": 448
+      },
+      "start": {
+        "column": 23,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with == in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y == /* ~ changed by cargo-mutants ~ */ 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:39: replace < with == in check_machine",
+    "package": "safeui-check",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 448
+      },
+      "start": {
+        "column": 39,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace < with <= in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y <= /* ~ changed by cargo-mutants ~ */ 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:39: replace < with <= in check_machine",
+    "package": "safeui-check",
+    "replacement": "<=",
+    "span": {
+      "end": {
+        "column": 40,
+        "line": 448
+      },
+      "start": {
+        "column": 39,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace > with == in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w == /* ~ changed by cargo-mutants ~ */ vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:64: replace > with == in check_machine",
+    "package": "safeui-check",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 448
+      },
+      "start": {
+        "column": 64,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace > with >= in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w >= /* ~ changed by cargo-mutants ~ */ vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:64: replace > with >= in check_machine",
+    "package": "safeui-check",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 65,
+        "line": 448
+      },
+      "start": {
+        "column": 64,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x - /* ~ changed by cargo-mutants ~ */ rect.w > vw || rect.y + rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:55: replace + with - in check_machine",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 448
+      },
+      "start": {
+        "column": 55,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace > with == in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h == /* ~ changed by cargo-mutants ~ */ vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:88: replace > with == in check_machine",
+    "package": "safeui-check",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 89,
+        "line": 448
+      },
+      "start": {
+        "column": 88,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace > with >= in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h >= /* ~ changed by cargo-mutants ~ */ vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:88: replace > with >= in check_machine",
+    "package": "safeui-check",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 89,
+        "line": 448
+      },
+      "start": {
+        "column": 88,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace + with - in check_machine\n@@ -440,17 +440,17 @@\n                     Severity::NeedsReview,\n                     l.offset,\n                     format!(\"unknown place `{}` for layer `{}`\", l.place, l.id),\n                     \"use one of: top-start, top-end, bottom-start, bottom-end, center\".into(),\n                     repro.clone(),\n                 );\n                 continue;\n             };\n-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {\n+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y - /* ~ changed by cargo-mutants ~ */ rect.h > vh {\n                 emit(\n                     \"SUI0106\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`\",\n                         l.id\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:448:79: replace + with - in check_machine",
+    "package": "safeui-check",
+    "replacement": "-",
+    "span": {
+      "end": {
+        "column": 80,
+        "line": 448
+      },
+      "start": {
+        "column": 79,
+        "line": 448
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace || with && in check_machine\n@@ -455,17 +455,17 @@\n                         l.id\n                     ),\n                     \"reduce its width/height or choose another place\".into(),\n                     repro.clone(),\n                 );\n             }\n             // SUI0108: explicit size smaller than the content.\n             let (cw, ch) = layer_content(l);\n-            if cw > rect.w || ch > rect.h {\n+            if cw > rect.w && /* ~ changed by cargo-mutants ~ */ ch > rect.h {\n                 emit(\n                     \"SUI0108\",\n                     Severity::Error,\n                     l.offset,\n                     format!(\n                         \"layer `{}` content needs {cw}x{ch} but the layer is {}x{} in state `{name}`\",\n                         l.id, rect.w, rect.h\n                     ),\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "check_machine",
+      "return_type": "-> Vec<Diagnostic>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 499
+        },
+        "start": {
+          "column": 1,
+          "line": 248
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/machine_check.rs:463:28: replace || with && in check_machine",
+    "package": "safeui-check",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 30,
+        "line": 463
+      },
+      "start": {
+        "column": 28,
+        "line": 463
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/machine_check.rs\n+++ replace collect_parents with ()\n@@ -504,20 +504,17 @@\n     pub machine: String,\n     pub state: String,\n     pub nodes: Vec<(String, Rect)>,\n     /// child id -> parent id (the containing stack, row or layer).\n     pub parents: BTreeMap<String, String>,\n }\n \n fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {\n-    for c in &n.children {\n-        out.insert(c.id.clone(), n.id.clone());\n-        collect_parents(c, out);\n-    }\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n /// Flow nodes plus placed layers and their children, per state, in sorted state order.\n pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {\n     let (vw, vh) = (\n         f64::from(rules.viewport.width),\n         f64::from(rules.viewport.height),\n     );\n",
+    "file": "crates/safeui-check/src/machine_check.rs",
+    "function": {
+      "function_name": "collect_parents",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 516
+        },
+        "start": {
+          "column": 1,
+          "line": 511
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-check/src/machine_check.rs:512:5: replace collect_parents with ()",
+    "package": "safeui-check",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 6,
+        "line": 515
+      },
+      "start": {
+        "column": 5,
+        "line": 512
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/model.rs\n+++ replace > with == in eval\n@@ -58,17 +58,17 @@\n                 env.insert(id.name.to_string(), init);\n             }\n         }\n     }\n     env\n }\n \n pub fn eval(e: &Expression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, Unsupported> {\n-    if depth > MAX_DEPTH {\n+    if depth == /* ~ changed by cargo-mutants ~ */ MAX_DEPTH {\n         return unsupported(e.span().start, \"reference chain too deep or cyclic\");\n     }\n     match e {\n         Expression::Identifier(id) => match env.get(id.name.as_str()) {\n             Some(target) => eval(target, env, depth + 1),\n             None => unsupported(\n                 id.span.start,\n                 &format!(\"reference to `{}` which is not a top-level const\", id.name),\n",
+    "file": "crates/safeui-check/src/model.rs",
+    "function": {
+      "function_name": "eval",
+      "return_type": "-> Result<Value, Unsupported>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 122
+        },
+        "start": {
+          "column": 1,
+          "line": 65
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/model.rs:66:14: replace > with == in eval",
+    "package": "safeui-check",
+    "replacement": "==",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 66
+      },
+      "start": {
+        "column": 14,
+        "line": 66
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/model.rs\n+++ replace > with >= in eval\n@@ -58,17 +58,17 @@\n                 env.insert(id.name.to_string(), init);\n             }\n         }\n     }\n     env\n }\n \n pub fn eval(e: &Expression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, Unsupported> {\n-    if depth > MAX_DEPTH {\n+    if depth >= /* ~ changed by cargo-mutants ~ */ MAX_DEPTH {\n         return unsupported(e.span().start, \"reference chain too deep or cyclic\");\n     }\n     match e {\n         Expression::Identifier(id) => match env.get(id.name.as_str()) {\n             Some(target) => eval(target, env, depth + 1),\n             None => unsupported(\n                 id.span.start,\n                 &format!(\"reference to `{}` which is not a top-level const\", id.name),\n",
+    "file": "crates/safeui-check/src/model.rs",
+    "function": {
+      "function_name": "eval",
+      "return_type": "-> Result<Value, Unsupported>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 122
+        },
+        "start": {
+          "column": 1,
+          "line": 65
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-check/src/model.rs:66:14: replace > with >= in eval",
+    "package": "safeui-check",
+    "replacement": ">=",
+    "span": {
+      "end": {
+        "column": 15,
+        "line": 66
+      },
+      "start": {
+        "column": 14,
+        "line": 66
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-check/src/model.rs\n+++ replace match guard s == \"all\" with true in node\n@@ -339,17 +339,17 @@\n             }\n             match m.get(\"mayCover\") {\n                 Some(Value::Arr(ids)) => {\n                     n.may_cover = ids\n                         .iter()\n                         .map(|i| string(i, at))\n                         .collect::<Result<_, _>>()?;\n                 }\n-                Some(Value::Str(s)) if s == \"all\" => n.cover_all = true,\n+                Some(Value::Str(s)) if true /* ~ changed by cargo-mutants ~ */ => n.cover_all = true,\n                 Some(_) => return unsupported(at, \"`mayCover` must be an array of ids or \\\"all\\\"\"),\n                 None => {}\n             }\n         }\n     }\n     Ok(n)\n }\n \n",
+    "file": "crates/safeui-check/src/model.rs",
+    "function": {
+      "function_name": "node",
+      "return_type": "-> Result<Node, Unsupported>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 354
+        },
+        "start": {
+          "column": 1,
+          "line": 241
+        }
+      }
+    },
+    "genre": "MatchArmGuard",
+    "name": "crates/safeui-check/src/model.rs:347:40: replace match guard s == \"all\" with true in node",
+    "package": "safeui-check",
+    "replacement": "true",
+    "span": {
+      "end": {
+        "column": 50,
+        "line": 347
+      },
+      "start": {
+        "column": 40,
+        "line": 347
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm Some(\"sarif\") in parse_flags\n@@ -32,17 +32,17 @@\n fn parse_flags(args: Vec<String>) -> Result<Options, String> {\n     let mut it = args.into_iter();\n     let (mut rules, mut json, mut sarif, mut paths) = (None, false, false, Vec::new());\n     while let Some(a) = it.next() {\n         match a.as_str() {\n             \"--rules\" => rules = Some(PathBuf::from(it.next().ok_or(\"--rules needs a value\")?)),\n             \"--format\" => match it.next().as_deref() {\n                 Some(\"json\") => json = true,\n-                Some(\"sarif\") => sarif = true,\n+                 /* ~ changed by cargo-mutants ~ */\n                 Some(\"human\") => json = false,\n                 _ => return Err(\"--format must be `human`, `json` or `sarif`\".into()),\n             },\n             _ => paths.push(a),\n         }\n     }\n     Ok(Options {\n         rules,\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "parse_flags",
+      "return_type": "-> Result<Options, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 53
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:40:17: delete match arm Some(\"sarif\") in parse_flags",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 47,
+        "line": 40
+      },
+      "start": {
+        "column": 17,
+        "line": 40
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm Some(\"human\") in parse_flags\n@@ -33,17 +33,17 @@\n     let mut it = args.into_iter();\n     let (mut rules, mut json, mut sarif, mut paths) = (None, false, false, Vec::new());\n     while let Some(a) = it.next() {\n         match a.as_str() {\n             \"--rules\" => rules = Some(PathBuf::from(it.next().ok_or(\"--rules needs a value\")?)),\n             \"--format\" => match it.next().as_deref() {\n                 Some(\"json\") => json = true,\n                 Some(\"sarif\") => sarif = true,\n-                Some(\"human\") => json = false,\n+                 /* ~ changed by cargo-mutants ~ */\n                 _ => return Err(\"--format must be `human`, `json` or `sarif`\".into()),\n             },\n             _ => paths.push(a),\n         }\n     }\n     Ok(Options {\n         rules,\n         json,\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "parse_flags",
+      "return_type": "-> Result<Options, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 53
+        },
+        "start": {
+          "column": 1,
+          "line": 32
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:41:17: delete match arm Some(\"human\") in parse_flags",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 47,
+        "line": 41
+      },
+      "start": {
+        "column": 17,
+        "line": 41
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"explain\" in run\n@@ -71,25 +71,17 @@\n                 println!(\"{}\", to_sarif(&diags));\n             } else if opts.json {\n                 println!(\"{}\", to_json(&diags));\n             } else {\n                 print_human(&diags, files);\n             }\n             Ok(exit_code(&diags) as u8)\n         }\n-        \"explain\" => {\n-            let code = opts.paths.first().ok_or(\"usage: safeui explain <CODE>\")?;\n-            let e = explain(code).ok_or_else(|| format!(\"unknown diagnostic code {code}\"))?;\n-            println!(\n-                \"{}: {}\\n\\n{}\\n\\nbad:  {}\\ngood: {}\",\n-                e.code, e.title, e.why, e.bad, e.good\n-            );\n-            Ok(0)\n-        }\n+         /* ~ changed by cargo-mutants ~ */\n         \"rules-check\" => {\n             let rules = load_rules(&rules_path()?)?;\n             let problems = safeui_rules::lint(&rules);\n             println!(\"{}\", serde_json::json!({ \"problems\": problems }));\n             Ok(u8::from(!problems.is_empty()))\n         }\n         \"rules\" => {\n             println!(\"{}\", rules_json(&load_rules(&rules_path()?)?));\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:79:9: delete match arm \"explain\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 87
+      },
+      "start": {
+        "column": 9,
+        "line": 79
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"rules-check\" in run\n@@ -80,22 +80,17 @@\n             let code = opts.paths.first().ok_or(\"usage: safeui explain <CODE>\")?;\n             let e = explain(code).ok_or_else(|| format!(\"unknown diagnostic code {code}\"))?;\n             println!(\n                 \"{}: {}\\n\\n{}\\n\\nbad:  {}\\ngood: {}\",\n                 e.code, e.title, e.why, e.bad, e.good\n             );\n             Ok(0)\n         }\n-        \"rules-check\" => {\n-            let rules = load_rules(&rules_path()?)?;\n-            let problems = safeui_rules::lint(&rules);\n-            println!(\"{}\", serde_json::json!({ \"problems\": problems }));\n-            Ok(u8::from(!problems.is_empty()))\n-        }\n+         /* ~ changed by cargo-mutants ~ */\n         \"rules\" => {\n             println!(\"{}\", rules_json(&load_rules(&rules_path()?)?));\n             Ok(0)\n         }\n         \"components\" => {\n             println!(\"{}\", components::SPEC);\n             Ok(0)\n         }\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:88:9: delete match arm \"rules-check\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 93
+      },
+      "start": {
+        "column": 9,
+        "line": 88
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"rules\" in run\n@@ -86,20 +86,17 @@\n             Ok(0)\n         }\n         \"rules-check\" => {\n             let rules = load_rules(&rules_path()?)?;\n             let problems = safeui_rules::lint(&rules);\n             println!(\"{}\", serde_json::json!({ \"problems\": problems }));\n             Ok(u8::from(!problems.is_empty()))\n         }\n-        \"rules\" => {\n-            println!(\"{}\", rules_json(&load_rules(&rules_path()?)?));\n-            Ok(0)\n-        }\n+         /* ~ changed by cargo-mutants ~ */\n         \"components\" => {\n             println!(\"{}\", components::SPEC);\n             Ok(0)\n         }\n         \"layout\" => {\n             let rules = load_rules(&rules_path()?)?;\n             println!(\"{}\", layout_json(&rules, &opts.paths)?);\n             Ok(0)\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:94:9: delete match arm \"rules\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 97
+      },
+      "start": {
+        "column": 9,
+        "line": 94
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"components\" in run\n@@ -90,20 +90,17 @@\n             let problems = safeui_rules::lint(&rules);\n             println!(\"{}\", serde_json::json!({ \"problems\": problems }));\n             Ok(u8::from(!problems.is_empty()))\n         }\n         \"rules\" => {\n             println!(\"{}\", rules_json(&load_rules(&rules_path()?)?));\n             Ok(0)\n         }\n-        \"components\" => {\n-            println!(\"{}\", components::SPEC);\n-            Ok(0)\n-        }\n+         /* ~ changed by cargo-mutants ~ */\n         \"layout\" => {\n             let rules = load_rules(&rules_path()?)?;\n             println!(\"{}\", layout_json(&rules, &opts.paths)?);\n             Ok(0)\n         }\n         \"diff\" => {\n             let all = opts.paths.iter().any(|p| p == \"--all\");\n             let files: Vec<_> = opts.paths.iter().filter(|p| *p != \"--all\").collect();\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:98:9: delete match arm \"components\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 101
+      },
+      "start": {
+        "column": 9,
+        "line": 98
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"hook\" in run\n@@ -113,17 +113,17 @@\n             let read = |p: &&String| -> Result<serde_json::Value, String> {\n                 let t = std::fs::read_to_string(p).map_err(|e| format!(\"cannot read {p}: {e}\"))?;\n                 serde_json::from_str(&t).map_err(|e| format!(\"{p} is not valid JSON: {e}\"))\n             };\n             let changes = diff::diff(&read(a)?, &read(b)?, all)?;\n             println!(\"{}\", serde_json::json!({ \"changes\": changes }));\n             Ok(u8::from(!changes.is_empty()))\n         }\n-        \"hook\" => hook(&opts),\n+         /* ~ changed by cargo-mutants ~ */\n         \"mcp\" => {\n             let rules = load_rules(&rules_path()?)?;\n             mcp::serve(&rules).map_err(|e| e.to_string())?;\n             Ok(0)\n         }\n         _ => Err(usage.into()),\n     }\n }\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:121:9: delete match arm \"hook\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 31,
+        "line": 121
+      },
+      "start": {
+        "column": 9,
+        "line": 121
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete match arm \"mcp\" in run\n@@ -114,21 +114,17 @@\n                 let t = std::fs::read_to_string(p).map_err(|e| format!(\"cannot read {p}: {e}\"))?;\n                 serde_json::from_str(&t).map_err(|e| format!(\"{p} is not valid JSON: {e}\"))\n             };\n             let changes = diff::diff(&read(a)?, &read(b)?, all)?;\n             println!(\"{}\", serde_json::json!({ \"changes\": changes }));\n             Ok(u8::from(!changes.is_empty()))\n         }\n         \"hook\" => hook(&opts),\n-        \"mcp\" => {\n-            let rules = load_rules(&rules_path()?)?;\n-            mcp::serve(&rules).map_err(|e| e.to_string())?;\n-            Ok(0)\n-        }\n+         /* ~ changed by cargo-mutants ~ */\n         _ => Err(usage.into()),\n     }\n }\n \n /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.\n fn hook(opts: &Options) -> Result<u8, String> {\n     let mut input = String::new();\n     std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/main.rs:122:9: delete match arm \"mcp\" in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 126
+      },
+      "start": {
+        "column": 9,
+        "line": 122
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete ! in run\n@@ -84,17 +84,17 @@\n                 e.code, e.title, e.why, e.bad, e.good\n             );\n             Ok(0)\n         }\n         \"rules-check\" => {\n             let rules = load_rules(&rules_path()?)?;\n             let problems = safeui_rules::lint(&rules);\n             println!(\"{}\", serde_json::json!({ \"problems\": problems }));\n-            Ok(u8::from(!problems.is_empty()))\n+            Ok(u8::from( /* ~ changed by cargo-mutants ~ */problems.is_empty()))\n         }\n         \"rules\" => {\n             println!(\"{}\", rules_json(&load_rules(&rules_path()?)?));\n             Ok(0)\n         }\n         \"components\" => {\n             println!(\"{}\", components::SPEC);\n             Ok(0)\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:92:25: delete ! in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 92
+      },
+      "start": {
+        "column": 25,
+        "line": 92
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace == with != in run\n@@ -100,17 +100,17 @@\n             Ok(0)\n         }\n         \"layout\" => {\n             let rules = load_rules(&rules_path()?)?;\n             println!(\"{}\", layout_json(&rules, &opts.paths)?);\n             Ok(0)\n         }\n         \"diff\" => {\n-            let all = opts.paths.iter().any(|p| p == \"--all\");\n+            let all = opts.paths.iter().any(|p| p != /* ~ changed by cargo-mutants ~ */ \"--all\");\n             let files: Vec<_> = opts.paths.iter().filter(|p| *p != \"--all\").collect();\n             let [a, b] = files.as_slice() else {\n                 return Err(\"usage: safeui diff <before.json> <after.json> [--all]\".into());\n             };\n             let read = |p: &&String| -> Result<serde_json::Value, String> {\n                 let t = std::fs::read_to_string(p).map_err(|e| format!(\"cannot read {p}: {e}\"))?;\n                 serde_json::from_str(&t).map_err(|e| format!(\"{p} is not valid JSON: {e}\"))\n             };\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:108:51: replace == with != in run",
+    "package": "safeui-cli",
+    "replacement": "!=",
+    "span": {
+      "end": {
+        "column": 53,
+        "line": 108
+      },
+      "start": {
+        "column": 51,
+        "line": 108
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete ! in run\n@@ -111,17 +111,17 @@\n                 return Err(\"usage: safeui diff <before.json> <after.json> [--all]\".into());\n             };\n             let read = |p: &&String| -> Result<serde_json::Value, String> {\n                 let t = std::fs::read_to_string(p).map_err(|e| format!(\"cannot read {p}: {e}\"))?;\n                 serde_json::from_str(&t).map_err(|e| format!(\"{p} is not valid JSON: {e}\"))\n             };\n             let changes = diff::diff(&read(a)?, &read(b)?, all)?;\n             println!(\"{}\", serde_json::json!({ \"changes\": changes }));\n-            Ok(u8::from(!changes.is_empty()))\n+            Ok(u8::from( /* ~ changed by cargo-mutants ~ */changes.is_empty()))\n         }\n         \"hook\" => hook(&opts),\n         \"mcp\" => {\n             let rules = load_rules(&rules_path()?)?;\n             mcp::serve(&rules).map_err(|e| e.to_string())?;\n             Ok(0)\n         }\n         _ => Err(usage.into()),\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "run",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 129
+        },
+        "start": {
+          "column": 1,
+          "line": 61
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:119:25: delete ! in run",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 26,
+        "line": 119
+      },
+      "start": {
+        "column": 25,
+        "line": 119
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace hook -> Result<u8, String> with Ok(0)\n@@ -125,26 +125,17 @@\n             Ok(0)\n         }\n         _ => Err(usage.into()),\n     }\n }\n \n /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.\n fn hook(opts: &Options) -> Result<u8, String> {\n-    let mut input = String::new();\n-    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;\n-    let rules_path = opts\n-        .rules\n-        .clone()\n-        .unwrap_or_else(|| PathBuf::from(\"safeui.rules.yaml\"));\n-    if !rules_path.exists() {\n-        return Ok(0);\n-    }\n-    Ok(hook_decision(&input, &load_rules(&rules_path)?))\n+    Ok(0) /* ~ changed by cargo-mutants ~ */\n }\n \n fn hook_decision(input: &str, rules: &Rules) -> u8 {\n     let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {\n         return 0;\n     };\n     let Some(file) = v[\"tool_input\"][\"file_path\"].as_str() else {\n         return 0;\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "hook",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 143
+        },
+        "start": {
+          "column": 1,
+          "line": 131
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(0)",
+    "package": "safeui-cli",
+    "replacement": "Ok(0)",
+    "span": {
+      "end": {
+        "column": 57,
+        "line": 142
+      },
+      "start": {
+        "column": 5,
+        "line": 133
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace hook -> Result<u8, String> with Ok(1)\n@@ -125,26 +125,17 @@\n             Ok(0)\n         }\n         _ => Err(usage.into()),\n     }\n }\n \n /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.\n fn hook(opts: &Options) -> Result<u8, String> {\n-    let mut input = String::new();\n-    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;\n-    let rules_path = opts\n-        .rules\n-        .clone()\n-        .unwrap_or_else(|| PathBuf::from(\"safeui.rules.yaml\"));\n-    if !rules_path.exists() {\n-        return Ok(0);\n-    }\n-    Ok(hook_decision(&input, &load_rules(&rules_path)?))\n+    Ok(1) /* ~ changed by cargo-mutants ~ */\n }\n \n fn hook_decision(input: &str, rules: &Rules) -> u8 {\n     let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {\n         return 0;\n     };\n     let Some(file) = v[\"tool_input\"][\"file_path\"].as_str() else {\n         return 0;\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "hook",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 143
+        },
+        "start": {
+          "column": 1,
+          "line": 131
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(1)",
+    "package": "safeui-cli",
+    "replacement": "Ok(1)",
+    "span": {
+      "end": {
+        "column": 57,
+        "line": 142
+      },
+      "start": {
+        "column": 5,
+        "line": 133
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete ! in hook\n@@ -131,17 +131,17 @@\n /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.\n fn hook(opts: &Options) -> Result<u8, String> {\n     let mut input = String::new();\n     std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;\n     let rules_path = opts\n         .rules\n         .clone()\n         .unwrap_or_else(|| PathBuf::from(\"safeui.rules.yaml\"));\n-    if !rules_path.exists() {\n+    if  /* ~ changed by cargo-mutants ~ */rules_path.exists() {\n         return Ok(0);\n     }\n     Ok(hook_decision(&input, &load_rules(&rules_path)?))\n }\n \n fn hook_decision(input: &str, rules: &Rules) -> u8 {\n     let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {\n         return 0;\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "hook",
+      "return_type": "-> Result<u8, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 143
+        },
+        "start": {
+          "column": 1,
+          "line": 131
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:139:8: delete ! in hook",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 9,
+        "line": 139
+      },
+      "start": {
+        "column": 8,
+        "line": 139
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace || with && in collect\n@@ -242,17 +242,17 @@\n         let Ok(entries) = std::fs::read_dir(path) else {\n             return;\n         };\n         let mut children: Vec<_> = entries.flatten().map(|e| e.path()).collect();\n         children.sort();\n         for c in children {\n             let skip = c\n                 .file_name()\n-                .is_some_and(|n| n == \"node_modules\" || n == \"target\");\n+                .is_some_and(|n| n == \"node_modules\" && /* ~ changed by cargo-mutants ~ */ n == \"target\");\n             if !skip {\n                 collect(&c, out);\n             }\n         }\n     } else if matches!(\n         path.extension().and_then(|e| e.to_str()),\n         Some(\"ts\" | \"tsx\")\n     ) {\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "collect",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 261
+        },
+        "start": {
+          "column": 1,
+          "line": 240
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:250:54: replace || with && in collect",
+    "package": "safeui-cli",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 250
+      },
+      "start": {
+        "column": 54,
+        "line": 250
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace print_human with ()\n@@ -256,17 +256,17 @@\n         path.extension().and_then(|e| e.to_str()),\n         Some(\"ts\" | \"tsx\")\n     ) {\n         out.push(path.to_path_buf());\n     }\n }\n \n fn print_human(diags: &[Diagnostic], files: usize) {\n-    render_human(&mut std::io::stdout(), diags, files);\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n fn render_human(w: &mut impl std::io::Write, diags: &[Diagnostic], files: usize) {\n     for d in diags {\n         let sev = match d.severity {\n             Severity::Error => \"error\",\n             Severity::NeedsReview => \"needs_review\",\n             Severity::Warning => \"warning\",\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "print_human",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 265
+        },
+        "start": {
+          "column": 1,
+          "line": 263
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-cli/src/main.rs:264:5: replace print_human with ()",
+    "package": "safeui-cli",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 56,
+        "line": 264
+      },
+      "start": {
+        "column": 5,
+        "line": 264
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ replace render_human with ()\n@@ -260,43 +260,17 @@\n     }\n }\n \n fn print_human(diags: &[Diagnostic], files: usize) {\n     render_human(&mut std::io::stdout(), diags, files);\n }\n \n fn render_human(w: &mut impl std::io::Write, diags: &[Diagnostic], files: usize) {\n-    for d in diags {\n-        let sev = match d.severity {\n-            Severity::Error => \"error\",\n-            Severity::NeedsReview => \"needs_review\",\n-            Severity::Warning => \"warning\",\n-        };\n-        let _ = writeln!(w, \"{sev}[{}]: {}\", d.code, d.message);\n-        let _ = writeln!(\n-            w,\n-            \"  --> {}:{}:{}\",\n-            d.location.file, d.location.line, d.location.column\n-        );\n-        if let Some(e) = &d.expected {\n-            let _ = writeln!(w, \"  expected: {e}\");\n-        }\n-        if let Some(f) = &d.found {\n-            let _ = writeln!(w, \"  found: {f}\");\n-        }\n-        if let Some(h) = &d.help {\n-            let _ = writeln!(w, \"  help: {h}\");\n-        }\n-        if !d.repro_path.is_empty() {\n-            let _ = writeln!(w, \"  repro: {}\", d.repro_path.join(\" -> \"));\n-        }\n-        let _ = writeln!(w);\n-    }\n-    let _ = writeln!(w, \"checked {files} file(s), {} diagnostic(s)\", diags.len());\n+    () /* ~ changed by cargo-mutants ~ */\n }\n \n #[cfg(test)]\n mod tests {\n     use super::*;\n \n     fn rules() -> Rules {\n         safeui_rules::parse(\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "render_human",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 295
+        },
+        "start": {
+          "column": 1,
+          "line": 267
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-cli/src/main.rs:268:5: replace render_human with ()",
+    "package": "safeui-cli",
+    "replacement": "()",
+    "span": {
+      "end": {
+        "column": 83,
+        "line": 294
+      },
+      "start": {
+        "column": 5,
+        "line": 268
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/main.rs\n+++ delete ! in render_human\n@@ -281,17 +281,17 @@\n             let _ = writeln!(w, \"  expected: {e}\");\n         }\n         if let Some(f) = &d.found {\n             let _ = writeln!(w, \"  found: {f}\");\n         }\n         if let Some(h) = &d.help {\n             let _ = writeln!(w, \"  help: {h}\");\n         }\n-        if !d.repro_path.is_empty() {\n+        if  /* ~ changed by cargo-mutants ~ */d.repro_path.is_empty() {\n             let _ = writeln!(w, \"  repro: {}\", d.repro_path.join(\" -> \"));\n         }\n         let _ = writeln!(w);\n     }\n     let _ = writeln!(w, \"checked {files} file(s), {} diagnostic(s)\", diags.len());\n }\n \n #[cfg(test)]\n",
+    "file": "crates/safeui-cli/src/main.rs",
+    "function": {
+      "function_name": "render_human",
+      "return_type": "",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 295
+        },
+        "start": {
+          "column": 1,
+          "line": 267
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-cli/src/main.rs:289:12: delete ! in render_human",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 13,
+        "line": 289
+      },
+      "start": {
+        "column": 12,
+        "line": 289
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/diff.rs\n+++ replace - with + in delta\n@@ -38,17 +38,17 @@\n                 },\n             );\n         }\n     }\n     Ok(out)\n }\n \n fn delta(a: &Rect, b: &Rect) -> (f64, f64) {\n-    (b.0 - a.0, b.1 - a.1)\n+    (b.0 + /* ~ changed by cargo-mutants ~ */ a.0, b.1 - a.1)\n }\n \n /// Changes sorted by (machine,state,id). `include_derived` keeps children that only follow\n /// their parent; they are always flagged `\"derived\": true`.\n pub fn diff(before: &Value, after: &Value, include_derived: bool) -> Result<Vec<Value>, String> {\n     let (a, b) = (nodes(before)?, nodes(after)?);\n     let mut keys: Vec<&Key> = a.keys().chain(b.keys()).collect();\n     keys.sort();\n",
+    "file": "crates/safeui-cli/src/diff.rs",
+    "function": {
+      "function_name": "delta",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 47
+        },
+        "start": {
+          "column": 1,
+          "line": 45
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/diff.rs:46:10: replace - with + in delta",
+    "package": "safeui-cli",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 46
+      },
+      "start": {
+        "column": 10,
+        "line": 46
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/diff.rs\n+++ replace - with + in delta\n@@ -38,17 +38,17 @@\n                 },\n             );\n         }\n     }\n     Ok(out)\n }\n \n fn delta(a: &Rect, b: &Rect) -> (f64, f64) {\n-    (b.0 - a.0, b.1 - a.1)\n+    (b.0 - a.0, b.1 + /* ~ changed by cargo-mutants ~ */ a.1)\n }\n \n /// Changes sorted by (machine,state,id). `include_derived` keeps children that only follow\n /// their parent; they are always flagged `\"derived\": true`.\n pub fn diff(before: &Value, after: &Value, include_derived: bool) -> Result<Vec<Value>, String> {\n     let (a, b) = (nodes(before)?, nodes(after)?);\n     let mut keys: Vec<&Key> = a.keys().chain(b.keys()).collect();\n     keys.sort();\n",
+    "file": "crates/safeui-cli/src/diff.rs",
+    "function": {
+      "function_name": "delta",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 47
+        },
+        "start": {
+          "column": 1,
+          "line": 45
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/diff.rs:46:21: replace - with + in delta",
+    "package": "safeui-cli",
+    "replacement": "+",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 46
+      },
+      "start": {
+        "column": 21,
+        "line": 46
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/diff.rs\n+++ replace - with / in delta\n@@ -38,17 +38,17 @@\n                 },\n             );\n         }\n     }\n     Ok(out)\n }\n \n fn delta(a: &Rect, b: &Rect) -> (f64, f64) {\n-    (b.0 - a.0, b.1 - a.1)\n+    (b.0 - a.0, b.1 / /* ~ changed by cargo-mutants ~ */ a.1)\n }\n \n /// Changes sorted by (machine,state,id). `include_derived` keeps children that only follow\n /// their parent; they are always flagged `\"derived\": true`.\n pub fn diff(before: &Value, after: &Value, include_derived: bool) -> Result<Vec<Value>, String> {\n     let (a, b) = (nodes(before)?, nodes(after)?);\n     let mut keys: Vec<&Key> = a.keys().chain(b.keys()).collect();\n     keys.sort();\n",
+    "file": "crates/safeui-cli/src/diff.rs",
+    "function": {
+      "function_name": "delta",
+      "return_type": "-> (f64, f64)",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 47
+        },
+        "start": {
+          "column": 1,
+          "line": 45
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/diff.rs:46:21: replace - with / in delta",
+    "package": "safeui-cli",
+    "replacement": "/",
+    "span": {
+      "end": {
+        "column": 22,
+        "line": 46
+      },
+      "start": {
+        "column": 21,
+        "line": 46
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/diff.rs\n+++ replace || with && in diff\n@@ -55,17 +55,17 @@\n     keys.dedup();\n     let mut out = Vec::new();\n     for k in keys {\n         let (kind, x, y, derived) = match (a.get(k), b.get(k)) {\n             (None, Some(n)) => (\"added\", None, Some(n), false),\n             (Some(n), None) => (\"removed\", Some(n), None, false),\n             (Some(x), Some(y)) if x.rect != y.rect => {\n                 let moved = x.rect.0 != y.rect.0 || x.rect.1 != y.rect.1;\n-                let resized = x.rect.2 != y.rect.2 || x.rect.3 != y.rect.3;\n+                let resized = x.rect.2 != y.rect.2 && /* ~ changed by cargo-mutants ~ */ x.rect.3 != y.rect.3;\n                 let kind = match (moved, resized) {\n                     (true, true) => \"moved_resized\",\n                     (true, false) => \"moved\",\n                     _ => \"resized\",\n                 };\n                 // Derived: only moved, and the parent moved by exactly the same delta.\n                 let derived = kind == \"moved\"\n                     && y.parent.as_ref().is_some_and(|p| {\n",
+    "file": "crates/safeui-cli/src/diff.rs",
+    "function": {
+      "function_name": "diff",
+      "return_type": "-> Result<Vec<Value>, String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 94
+        },
+        "start": {
+          "column": 1,
+          "line": 49
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-cli/src/diff.rs:63:52: replace || with && in diff",
+    "package": "safeui-cli",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 54,
+        "line": 63
+      },
+      "start": {
+        "column": 52,
+        "line": 63
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/mcp.rs\n+++ replace serve -> std::io::Result<()> with Ok(())\n@@ -3,29 +3,17 @@\n use crate::{check_paths, components, rules_json};\n use safeui_check::explain::explain;\n use safeui_diag::to_json;\n use safeui_rules::Rules;\n use serde_json::{json, Value};\n use std::io::{BufRead, Write};\n \n pub fn serve(rules: &Rules) -> std::io::Result<()> {\n-    let stdin = std::io::stdin();\n-    let mut out = std::io::stdout().lock();\n-    for line in stdin.lock().lines() {\n-        let line = line?;\n-        if line.trim().is_empty() {\n-            continue;\n-        }\n-        if let Some(reply) = handle_line(&line, rules) {\n-            writeln!(out, \"{reply}\")?;\n-            out.flush()?;\n-        }\n-    }\n-    Ok(())\n+    Ok(()) /* ~ changed by cargo-mutants ~ */\n }\n \n /// Returns the reply for one request line; notifications (no id) yield `None`.\n pub fn handle_line(line: &str, rules: &Rules) -> Option<String> {\n     let req: Value = match serde_json::from_str(line) {\n         Ok(v) => v,\n         Err(e) => return Some(error(Value::Null, -32700, &format!(\"parse error: {e}\"))),\n     };\n",
+    "file": "crates/safeui-cli/src/mcp.rs",
+    "function": {
+      "function_name": "serve",
+      "return_type": "-> std::io::Result<()>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 24
+        },
+        "start": {
+          "column": 1,
+          "line": 10
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-cli/src/mcp.rs:11:5: replace serve -> std::io::Result<()> with Ok(())",
+    "package": "safeui-cli",
+    "replacement": "Ok(())",
+    "span": {
+      "end": {
+        "column": 11,
+        "line": 23
+      },
+      "start": {
+        "column": 5,
+        "line": 11
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/mcp.rs\n+++ delete - in handle_line\n@@ -22,17 +22,17 @@\n     }\n     Ok(())\n }\n \n /// Returns the reply for one request line; notifications (no id) yield `None`.\n pub fn handle_line(line: &str, rules: &Rules) -> Option<String> {\n     let req: Value = match serde_json::from_str(line) {\n         Ok(v) => v,\n-        Err(e) => return Some(error(Value::Null, -32700, &format!(\"parse error: {e}\"))),\n+        Err(e) => return Some(error(Value::Null,  /* ~ changed by cargo-mutants ~ */32700, &format!(\"parse error: {e}\"))),\n     };\n     let id = req.get(\"id\").cloned()?;\n     let method = req.get(\"method\").and_then(Value::as_str).unwrap_or(\"\");\n     let params = req.get(\"params\").cloned().unwrap_or(Value::Null);\n     let result = match method {\n         \"initialize\" => json!({\n             \"protocolVersion\": \"2024-11-05\",\n             \"capabilities\": {\"tools\": {}},\n",
+    "file": "crates/safeui-cli/src/mcp.rs",
+    "function": {
+      "function_name": "handle_line",
+      "return_type": "-> Option<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 46
+        },
+        "start": {
+          "column": 1,
+          "line": 26
+        }
+      }
+    },
+    "genre": "UnaryOperator",
+    "name": "crates/safeui-cli/src/mcp.rs:30:50: delete - in handle_line",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 51,
+        "line": 30
+      },
+      "start": {
+        "column": 50,
+        "line": 30
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-cli/src/mcp.rs\n+++ delete match arm \"initialize\" in handle_line\n@@ -28,21 +28,17 @@\n     let req: Value = match serde_json::from_str(line) {\n         Ok(v) => v,\n         Err(e) => return Some(error(Value::Null, -32700, &format!(\"parse error: {e}\"))),\n     };\n     let id = req.get(\"id\").cloned()?;\n     let method = req.get(\"method\").and_then(Value::as_str).unwrap_or(\"\");\n     let params = req.get(\"params\").cloned().unwrap_or(Value::Null);\n     let result = match method {\n-        \"initialize\" => json!({\n-            \"protocolVersion\": \"2024-11-05\",\n-            \"capabilities\": {\"tools\": {}},\n-            \"serverInfo\": {\"name\": \"safeui\", \"version\": env!(\"CARGO_PKG_VERSION\")}\n-        }),\n+         /* ~ changed by cargo-mutants ~ */\n         \"tools/list\" => json!({\"tools\": tools()}),\n         \"tools/call\" => call_tool(&params, rules),\n         _ => return Some(error(id, -32601, \"method not found\")),\n     };\n     Some(json!({\"jsonrpc\": \"2.0\", \"id\": id, \"result\": result}).to_string())\n }\n \n fn error(id: Value, code: i32, message: &str) -> String {\n",
+    "file": "crates/safeui-cli/src/mcp.rs",
+    "function": {
+      "function_name": "handle_line",
+      "return_type": "-> Option<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 46
+        },
+        "start": {
+          "column": 1,
+          "line": 26
+        }
+      }
+    },
+    "genre": "MatchArm",
+    "name": "crates/safeui-cli/src/mcp.rs:36:9: delete match arm \"initialize\" in handle_line",
+    "package": "safeui-cli",
+    "replacement": "",
+    "span": {
+      "end": {
+        "column": 12,
+        "line": 40
+      },
+      "start": {
+        "column": 9,
+        "line": 36
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-rules/src/lib.rs\n+++ replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())\n@@ -47,22 +47,17 @@\n #[derive(Debug, PartialEq, Eq)]\n pub enum RulesError {\n     Parse(String),\n     UnsupportedVersion(u32),\n }\n \n impl std::fmt::Display for RulesError {\n     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {\n-        match self {\n-            RulesError::Parse(m) => write!(f, \"invalid rules.yaml: {m}\"),\n-            RulesError::UnsupportedVersion(v) => {\n-                write!(f, \"unsupported rules.yaml version {v}, expected 1\")\n-            }\n-        }\n+        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */\n     }\n }\n \n pub fn parse(yaml: &str) -> Result<Rules, RulesError> {\n     let rules: Rules = serde_yaml::from_str(yaml).map_err(|e| RulesError::Parse(e.to_string()))?;\n     if rules.version != 1 {\n         return Err(RulesError::UnsupportedVersion(rules.version));\n     }\n",
+    "file": "crates/safeui-rules/src/lib.rs",
+    "function": {
+      "function_name": "<impl std::fmt::Display for RulesError>::fmt",
+      "return_type": "-> std::fmt::Result",
+      "span": {
+        "end": {
+          "column": 6,
+          "line": 61
+        },
+        "start": {
+          "column": 5,
+          "line": 54
+        }
+      }
+    },
+    "genre": "FnValue",
+    "name": "crates/safeui-rules/src/lib.rs:55:9: replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())",
+    "package": "safeui-rules",
+    "replacement": "Ok(Default::default())",
+    "span": {
+      "end": {
+        "column": 10,
+        "line": 60
+      },
+      "start": {
+        "column": 9,
+        "line": 55
+      }
+    }
+  },
+  {
+    "diff": "--- crates/safeui-rules/src/lib.rs\n+++ replace || with && in lint\n@@ -164,17 +164,17 @@\n     }\n     if !r.colors.is_empty() {\n         for p in &r.palette {\n             if !r.colors.contains_key(p) {\n                 out.push(format!(\"palette name `{p}` has no entry in colors\"));\n             }\n         }\n     }\n-    if r.viewport.width == 0 || r.viewport.height == 0 {\n+    if r.viewport.width == 0 && /* ~ changed by cargo-mutants ~ */ r.viewport.height == 0 {\n         out.push(\"viewport must be non-zero\".into());\n     }\n     out.sort();\n     out\n }\n \n #[cfg(test)]\n mod lint_tests {\n",
+    "file": "crates/safeui-rules/src/lib.rs",
+    "function": {
+      "function_name": "lint",
+      "return_type": "-> Vec<String>",
+      "span": {
+        "end": {
+          "column": 2,
+          "line": 177
+        },
+        "start": {
+          "column": 1,
+          "line": 121
+        }
+      }
+    },
+    "genre": "BinaryOperator",
+    "name": "crates/safeui-rules/src/lib.rs:172:30: replace || with && in lint",
+    "package": "safeui-rules",
+    "replacement": "&&",
+    "span": {
+      "end": {
+        "column": 32,
+        "line": 172
+      },
+      "start": {
+        "column": 30,
+        "line": 172
+      }
+    }
+  }
+]

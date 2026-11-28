@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ delete ! in run
+@@ -84,17 +84,17 @@
+                 e.code, e.title, e.why, e.bad, e.good
+             );
+             Ok(0)
+         }
+         "rules-check" => {
+             let rules = load_rules(&rules_path()?)?;
+             let problems = safeui_rules::lint(&rules);
+             println!("{}", serde_json::json!({ "problems": problems }));
+-            Ok(u8::from(!problems.is_empty()))
++            Ok(u8::from( /* ~ changed by cargo-mutants ~ */problems.is_empty()))
+         }
+         "rules" => {
+             println!("{}", rules_json(&load_rules(&rules_path()?)?));
+             Ok(0)
+         }
+         "components" => {
+             println!("{}", components::SPEC);
+             Ok(0)

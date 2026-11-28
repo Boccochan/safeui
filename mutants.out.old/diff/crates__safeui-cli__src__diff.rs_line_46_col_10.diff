@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/diff.rs
++++ replace - with + in delta
+@@ -38,17 +38,17 @@
+                 },
+             );
+         }
+     }
+     Ok(out)
+ }
+ 
+ fn delta(a: &Rect, b: &Rect) -> (f64, f64) {
+-    (b.0 - a.0, b.1 - a.1)
++    (b.0 + /* ~ changed by cargo-mutants ~ */ a.0, b.1 - a.1)
+ }
+ 
+ /// Changes sorted by (machine,state,id). `include_derived` keeps children that only follow
+ /// their parent; they are always flagged `"derived": true`.
+ pub fn diff(before: &Value, after: &Value, include_derived: bool) -> Result<Vec<Value>, String> {
+     let (a, b) = (nodes(before)?, nodes(after)?);
+     let mut keys: Vec<&Key> = a.keys().chain(b.keys()).collect();
+     keys.sort();

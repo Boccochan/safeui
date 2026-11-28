@@ -172,7 +172,7 @@ mod tests {
             "f.ts",
             &[
                 ("root", None, 0.0, 0.0, 50.0, 50.0),
-                ("kid", Some("root"), 0.0, 0.0, 5.0, 5.0),
+                ("kid", Some("root"), 0.0, 5.0, 5.0, 5.0),
                 ("odd", Some("root"), 0.0, 5.0, 5.0, 5.0),
             ],
         );
@@ -180,7 +180,7 @@ mod tests {
             "f.ts",
             &[
                 ("root", None, 0.0, 10.0, 50.0, 50.0),
-                ("kid", Some("root"), 0.0, 10.0, 5.0, 5.0),
+                ("kid", Some("root"), 0.0, 15.0, 5.0, 5.0),
                 ("odd", Some("root"), 0.0, 18.0, 5.0, 5.0),
             ],
         );
@@ -198,6 +198,54 @@ mod tests {
         assert_eq!(kid["derived"], true);
     }
 
+    #[test]
+    fn a_move_along_one_axis_only_is_moved_not_resized() {
+        // SUI-SPEC-DIFF
+        let a = layout("f.ts", &[("n", None, 0.0, 0.0, 5.0, 5.0)]);
+        let only_x = layout("f.ts", &[("n", None, 3.0, 0.0, 5.0, 5.0)]);
+        let only_y = layout("f.ts", &[("n", None, 0.0, 3.0, 5.0, 5.0)]);
+        assert_eq!(ids(&diff(&a, &only_x, false).unwrap())[0].1, "moved");
+        assert_eq!(ids(&diff(&a, &only_y, false).unwrap())[0].1, "moved");
+    }
+
+    #[test]
+    fn moved_and_resized_needs_either_a_move_or_a_resize_to_be_detected_separately() {
+        // SUI-SPEC-DIFF
+        let a = layout("f.ts", &[("n", None, 0.0, 0.0, 5.0, 5.0)]);
+        let grew_w = layout("f.ts", &[("n", None, 2.0, 0.0, 9.0, 5.0)]);
+        let grew_h = layout("f.ts", &[("n", None, 2.0, 0.0, 5.0, 9.0)]);
+        assert_eq!(
+            ids(&diff(&a, &grew_w, false).unwrap())[0].1,
+            "moved_resized"
+        );
+        assert_eq!(
+            ids(&diff(&a, &grew_h, false).unwrap())[0].1,
+            "moved_resized"
+        );
+        let only_w = layout("f.ts", &[("n", None, 0.0, 0.0, 9.0, 5.0)]);
+        assert_eq!(ids(&diff(&a, &only_w, false).unwrap())[0].1, "resized");
+    }
+
+    #[test]
+    fn derived_moves_are_detected_on_the_x_axis_too() {
+        // SUI-SPEC-DIFF
+        let before = layout(
+            "f.ts",
+            &[
+                ("root", None, 0.0, 0.0, 50.0, 50.0),
+                ("kid", Some("root"), 5.0, 0.0, 5.0, 5.0),
+            ],
+        );
+        let after = layout(
+            "f.ts",
+            &[
+                ("root", None, 10.0, 0.0, 50.0, 50.0),
+                ("kid", Some("root"), 15.0, 0.0, 5.0, 5.0),
+            ],
+        );
+        let roots = ids(&diff(&before, &after, false).unwrap());
+        assert_eq!(roots, [("root".to_string(), "moved".to_string())]);
+    }
     #[test]
     fn malformed_input_is_an_error() {
         // SUI-SPEC-DIFF

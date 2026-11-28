@@ -131,7 +131,7 @@ fn eval_call(c: &CallExpression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Va
     };
     let arg = eval(arg_expr(arg, c.span.start)?, env, depth)?;
     match (name, arg) {
-        ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
+        ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         ("stack" | "row" | "text" | "button" | "input" | "layer", Value::Obj(at, mut map)) => {
             map.insert("kind".into(), Value::Str(name.into()));

@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/mcp.rs
++++ delete - in handle_line
+@@ -22,17 +22,17 @@
+     }
+     Ok(())
+ }
+ 
+ /// Returns the reply for one request line; notifications (no id) yield `None`.
+ pub fn handle_line(line: &str, rules: &Rules) -> Option<String> {
+     let req: Value = match serde_json::from_str(line) {
+         Ok(v) => v,
+-        Err(e) => return Some(error(Value::Null, -32700, &format!("parse error: {e}"))),
++        Err(e) => return Some(error(Value::Null,  /* ~ changed by cargo-mutants ~ */32700, &format!("parse error: {e}"))),
+     };
+     let id = req.get("id").cloned()?;
+     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+     let params = req.get("params").cloned().unwrap_or(Value::Null);
+     let result = match method {
+         "initialize" => json!({
+             "protocolVersion": "2024-11-05",
+             "capabilities": {"tools": {}},
