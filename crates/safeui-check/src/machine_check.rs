@@ -397,7 +397,15 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
     out.insert(m.initial.clone(), vec![format!("initial: {}", m.initial)]);
     let mut queue = VecDeque::from([m.initial.clone()]);
     while let Some(s) = queue.pop_front() {
-        for (event, target) in &m.states[&s].on {
+        let mut edges: Vec<(String, String)> = m.states[&s]
+            .on
+            .iter()
+            .map(|(e, t)| (e.clone(), t.clone()))
+            .collect();
+        for (event, branches) in &m.states[&s].guards {
+            edges.extend(branches.iter().map(|b| (event.clone(), b.to.clone())));
+        }
+        for (event, target) in &edges {
             if m.states.contains_key(target) && !out.contains_key(target) {
                 let mut p = out[&s].clone();
                 p.push(format!("{event} -> {target}"));
@@ -468,7 +476,12 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         );
     }
     for (name, s) in &m.states {
-        for (event, target) in &s.on {
+        let guarded: Vec<(&String, &String)> = s
+            .guards
+            .iter()
+            .flat_map(|(e, bs)| bs.iter().map(move |b| (e, &b.to)))
+            .collect();
+        for (event, target) in s.on.iter().chain(guarded) {
             if !m.states.contains_key(target) {
                 emit(
                     "SUI0102",
@@ -740,7 +753,12 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         }
     }
     for (name, s) in &m.states {
-        for (event, ops) in &s.sets {
+        let branch_sets: Vec<(&String, &BTreeMap<String, String>)> = s
+            .guards
+            .iter()
+            .flat_map(|(e, bs)| bs.iter().map(move |b| (e, &b.set)))
+            .collect();
+        for (event, ops) in s.sets.iter().chain(branch_sets) {
             for (key, op) in ops {
                 if let Some(choice) = m.choices.get(key) {
                     // a choice takes a literal option or the pressed button's arg, always one of its options
@@ -846,6 +864,39 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         "shorten the content or drop `fillHeight`".into(),
                         vec![],
                     );
+                }
+            }
+        }
+    }
+    // SUI0126: a guarded transition ends with an unconditional branch; its conditions use declared keys.
+    for (name, s) in &m.states {
+        for (event, branches) in &s.guards {
+            if branches.last().is_some_and(|b| b.cond.is_some()) {
+                emit(
+                    "SUI0126",
+                    Severity::Error,
+                    s.offset,
+                    format!("the guarded transition `{event}` of state `{name}` has no unconditional last branch, so some contexts have no target"),
+                    "end the list with a branch without `if`, e.g. { to: \"same-state\" }".into(),
+                    vec![],
+                );
+            }
+            for b in branches {
+                let mut atoms = BTreeSet::new();
+                if let Some(c) = &b.cond {
+                    c.atoms(&mut atoms);
+                }
+                for key in atoms.iter().flat_map(|a| crate::model::Atom::parse(a).keys().into_iter().map(String::from).collect::<Vec<_>>()) {
+                    if !m.context.contains_key(&key) && !m.ints.contains_key(&key) {
+                        emit(
+                            "SUI0110",
+                            Severity::Error,
+                            s.offset,
+                            format!("the guard of `{event}` in state `{name}` uses `{key}`, which machine `{}` does not declare in `context`", m.id),
+                            format!("declare `{key}` in `context`"),
+                            vec![],
+                        );
+                    }
                 }
             }
         }
