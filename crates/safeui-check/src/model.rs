@@ -12,7 +12,7 @@ const MAX_INT_VALUES: i64 = 256;
 fn part_keys_of(p: &Part) -> Vec<String> {
     match p {
         Part::Lit(_) => vec![],
-        Part::Val { key, .. } => vec![key.clone()],
+        Part::Val { key, .. } | Part::Lookup { key, .. } => vec![key.clone()],
         Part::Sum { terms, .. } => terms.iter().map(|(k, _)| k.clone()).collect(),
         Part::Count { keys, .. } => keys.clone(),
     }
@@ -47,10 +47,16 @@ fn render_parts(
         .iter()
         .map(|p| match p {
             Part::Lit(s) => s.clone(),
-            Part::Val { key, times, plus } if ints.contains_key(key) => {
-                format!("{}", (num(key) * times + plus) as i64)
+            Part::Val {
+                key,
+                times,
+                plus,
+                div,
+            } if ints.contains_key(key) => {
+                format!("{}", ((num(key) * times / div + 0.5).floor() + plus) as i64)
             }
             Part::Val { key, .. } => values[key].clone(),
+            Part::Lookup { key, map } => map.get(&values[key]).cloned().unwrap_or_default(),
             Part::Sum { terms, plus } => {
                 let t: f64 = terms.iter().map(|(k, x)| num(k) * x).sum();
                 format!("{}", (t + plus) as i64)
@@ -80,15 +86,41 @@ fn widen_texts(
         for p in &n.parts {
             match p {
                 Part::Lit(_) => {}
-                Part::Val { key, times, plus } => {
+                Part::Lookup { key, map } => {
                     keys.push(key.clone());
+                    match choices.get(key) {
+                        None => {
+                            problem =
+                                Some(format!("`map` needs `{key}` to be a choice in `context`"))
+                        }
+                        Some(c) => {
+                            if let Some(o) = c.options.iter().find(|o| !map.contains_key(*o)) {
+                                problem = Some(format!(
+                                    "`map` of `{key}` has no entry for the option `{o}`"
+                                ));
+                            }
+                        }
+                    }
+                }
+                Part::Val {
+                    key,
+                    times,
+                    plus,
+                    div,
+                } => {
+                    keys.push(key.clone());
+                    if *div == 0.0 || div.fract() != 0.0 {
+                        problem = Some("`div` must be a non-zero integer".to_string());
+                    }
                     if !ints.contains_key(key) && !choices.contains_key(key) {
                         problem = Some(format!("`{key}` is not an int or choice in `context`"));
                     } else if ints.contains_key(key)
                         && (times.fract() != 0.0 || plus.fract() != 0.0)
                     {
                         problem = Some("`times` and `plus` must be integers".to_string());
-                    } else if choices.contains_key(key) && (*times != 1.0 || *plus != 0.0) {
+                    } else if choices.contains_key(key)
+                        && (*times != 1.0 || *plus != 0.0 || *div != 1.0)
+                    {
                         problem = Some("a choice is shown as is: no `times`/`plus`".to_string());
                     }
                 }
@@ -461,6 +493,13 @@ pub enum Part {
         key: String,
         times: f64,
         plus: f64,
+        /// `round(key * times / div) + plus` (div defaults to 1; rounds half up).
+        div: f64,
+    },
+    /// The text of a choice's option, looked up in a table (SUI-SPEC-M-VAL-MAP).
+    Lookup {
+        key: String,
+        map: BTreeMap<String, String>,
     },
     /// `sum(key * times) + plus` over several ints (SUI-SPEC-M-VAL-SUM).
     Sum {
@@ -743,10 +782,23 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                                     empty: matches!(o.get("is"), Some(Value::Str(i)) if i == "empty"),
                                 }
                             }
+                            Value::Obj(_, o) if o.contains_key("map") => {
+                                let Some(Value::Obj(_, mo)) = o.get("map") else {
+                                    return unsupported(at, "`map` must be an object of strings");
+                                };
+                                Part::Lookup {
+                                    key: string(field(o, "key", at)?, at)?,
+                                    map: mo
+                                        .iter()
+                                        .map(|(k, v)| Ok((k.clone(), string(v, at)?)))
+                                        .collect::<Result<_, Unsupported>>()?,
+                                }
+                            }
                             Value::Obj(_, o) => Part::Val {
                                 key: string(field(o, "key", at)?, at)?,
                                 times: o.get("times").map_or(Ok(1.0), |v| number(v, at))?,
                                 plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
+                                div: o.get("div").map_or(Ok(1.0), |v| number(v, at))?,
                             },
                             _ => {
                                 return unsupported(
