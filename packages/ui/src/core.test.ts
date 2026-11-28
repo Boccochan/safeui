@@ -262,3 +262,10 @@ test("SUI-SPEC-M-VAL-SUM: resolveText sums int terms and counts keys", async () 
   assert.equal(resolveText([val({ count: ["a", "b", "c"], is: "empty" }), " left"], ctx), "2 left");
   assert.equal(resolveText([val({ count: ["a", "b", "c"] })], ctx), "1");
 });
+
+test("SUI-SPEC-M-COMPACT: compact buttons render narrower and shorter", async () => {
+  const { button } = await import("./index.ts");
+  const compact = renderToHtml(button({ id: "d", label: "21", onPress: "pick", size: "compact" }));
+  assert.match(compact, /width:32px;height:32px/);
+  assert.match(renderToHtml(button({ id: "d", label: "21", onPress: "pick" })), /width:48px;height:40px/);
+});

@@ -326,6 +326,8 @@ pub struct Node {
     pub on_press: String,
     /// Value a button passes with its event (`set: { key: "$arg" }` reads it).
     pub arg: Option<String>,
+    /// Compact button: 8px per cell + 16px wide, 32px high (SUI-SPEC-M-COMPACT).
+    pub compact: bool,
 }
 
 fn field<'v>(m: &'v BTreeMap<String, Value>, k: &str, at: u32) -> Result<&'v Value, Unsupported> {
@@ -408,6 +410,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         background: None,
         on_press: String::new(),
         arg: None,
+        compact: false,
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
         if let Some(Value::Arr(items)) = m.get("children") {
@@ -540,6 +543,14 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         Kind::Button => {
             n.label = string(field(m, "label", at)?, at)?;
             n.on_press = string(field(m, "onPress", at)?, at)?;
+            n.compact = match m.get("size") {
+                Some(Value::Str(sz)) if sz == "compact" => true,
+                Some(Value::Str(sz)) if sz == "regular" => false,
+                Some(_) => {
+                    return unsupported(at, "button `size` must be \"regular\" or \"compact\"")
+                }
+                None => false,
+            };
             n.arg = match m.get("arg") {
                 Some(Value::Num(a)) => Some(format!("{a}")),
                 Some(Value::Str(a)) => Some(a.clone()),
