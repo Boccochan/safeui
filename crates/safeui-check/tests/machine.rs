@@ -627,6 +627,55 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
 }
 
 #[test]
+fn layer_covering_layer_is_reported_unless_intended() {
+    // SUI-SPEC-M-LAYER-OVERLAP
+    let bad = read("examples/dynamic-layers/toasts.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0117").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0].message.contains("`toast-b` covers layer `toast-a`"));
+    assert_eq!(hit[0].repro_path, vec!["initial: idle", "sync -> both"]);
+    // different places: clean
+    let moved = bad.replace(
+        "id: \"toast-b\", layer: \"toast\", place: \"bottom-end\"",
+        "id: \"toast-b\", layer: \"toast\", place: \"top-end\"",
+    );
+    assert!(run(&moved).iter().all(|x| x.code != "SUI0117"));
+    // on purpose: mayCover on the upper layer, or scrim
+    let may = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", mayCover: [\"toast-a\"],",
+    );
+    assert!(run(&may).iter().all(|x| x.code != "SUI0117"));
+    let scrim = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", scrim: true,",
+    );
+    assert!(run(&scrim).iter().all(|x| x.code != "SUI0117"));
+}
+
+#[test]
+fn base_content_wider_than_viewport_is_reported() {
+    // SUI-SPEC-M-OVERFLOW
+    let bad = read("examples/dynamic-layers/wide-table.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0118").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0]
+        .message
+        .contains("overflows the 360px viewport by 32px"));
+    assert!(hit[0].message.contains("edit0"));
+    let fixed = bad
+        .replace("cell(`ro${i}`, d.role, 8), ", "")
+        .replace("cell(\"hr\", \"Role\", 8), ", "");
+    assert!(
+        run(&fixed).iter().all(|x| x.code != "SUI0118"),
+        "{:?}",
+        run(&fixed)
+    );
+}
+
+#[test]
 fn wide_character_text_wraps_between_characters() {
     // SUI-SPEC-M-WRAP
     use safeui_check::machine_check::wrap_lines;

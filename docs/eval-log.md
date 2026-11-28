@@ -63,3 +63,22 @@ Caveats: one run per task, same model family as the library author, tasks use on
 
 ## 2026-11-28 contrast check (issue #4)
 New SUI0111/SUI0112. Run against the round-3 AI-written screens it flags a real, previously invisible problem: `primary` (#1a73e8) text on the `surface` card (#f1f3f4) is 4.05:1, below the 4.5:1 minimum, and an amber "Saving..." note is 4.17:1. Every agent had picked those pairings and the screens looked fine to the eye in the gallery.
+
+## 2026-11-28 probe screens (issue #11): 13 screens built to find gaps, not to ship
+The maintainer's own screens come later; this round used synthetic "probe" screens in `examples/probe/` (the catalogue of 29 ideas is in issue #11; 13 were written). Method: write the screen the natural way, `safeui check`, `safeui layout`, render with `tools/oracle/gallery.mjs`, compare with the browser oracle (199 rectangles, 4 mismatches, all the Japanese wrap case below).
+`cargo xtask oracle` does not scan `examples/probe`; the probes are kept as evidence and are NOT part of `cargo verify`.
+
+Check results: 6 of 13 screens failed `check` (SUI0111 x6, SUI0100 x4, SUI0115 x1); 7 passed. The passes were the interesting part:
+
+| probe | check | what was really wrong | issue |
+|---|---|---|---|
+| toasts (2 toasts, same place) | exit 0 | toast-b fully hides toast-a (same rectangle) | #24 |
+| table (4 columns + button) | exit 0 | row is 376px wide in a 360px viewport, button clipped | #25 |
+| dropdown-anchor | SUI0100 x4 | correct diagnostics, but no way to place under the button | #27 |
+| japanese (wrap) | SUI0115 | no way to show a long Japanese paragraph | #26 |
+| shell / dashboard / table | exit 0 | cannot right-align, columns are not equal width, numbers cannot be right-aligned | #28 |
+| settings-controls / progress / cart / password | exit 0 or SUI0111 | no toggle/progress, string-only context (a wrong total passes), `when` cannot compare values | #29 |
+| contrast | SUI0111 x3 | working as intended (white on surface 1.11:1, warning on surface 4.17:1) | none |
+| nested-modal, async-states | exit 0 | no problem found (two scrims stack; 4 async states are reachable) | none |
+
+Take-aways: the diagnostics that exist are accurate; the weak spot is silent passes (layer-vs-layer, base overflow) and vocabulary gaps (anchoring, alignment, values). All written by one model family, one run each: this finds gaps, it does not measure a success rate.
