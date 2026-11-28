@@ -1174,6 +1174,10 @@ fn witness(
                     c.push("x".repeat(n.saturating_sub(1)));
                     c.push("x".repeat(*n));
                 }
+                // every key gets the values it is compared with, so `equals` can hold
+                if let Atom::Equals(_, v) = a {
+                    c.push(v.clone());
+                }
             }
             c.push("y".into());
             let mut seen = BTreeSet::new();
