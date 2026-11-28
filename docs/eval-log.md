@@ -159,3 +159,6 @@ Honest read: the library is easy to write for on the first or second try once th
 
 ## 2026-11-29 palette: primary text on surface (issue #86)
 `primary` #1a73e8 failed WCAG on the `surface` card (4.05:1) and two live-eval agents hit it first. The maintainer chose option A: `primary` is now #1967d2 (4.82:1 on surface, 5.37:1 on white; white button labels on it rise from 4.51 to 5.37). Changed in `safeui.rules.yaml`, `examples/rules.yaml` and the default theme; the SUI0111 help now lists `primary` among the passing colours on a surface. The amber `warning` text on surface (#b06000, 4.17:1) is still below 4.5:1 and not yet in use in a passing pair; that is a separate palette question.
+
+## 2026-11-29 palette: warning text on surface
+`warning` #b06000 was 4.17:1 on the `surface` card (below 4.5:1), the same trap as `primary` and `danger` before. Changed to #a35a00 (4.69:1 on surface, 5.22:1 on white; white button labels on a warning background rise from 4.65 to 5.22) in `safeui.rules.yaml`, `examples/rules.yaml` and the default theme. With this every palette colour passes as text on both `white` and `surface` (primary 4.82, danger 5.21, success 4.51, warning 4.69, text 14.46).
