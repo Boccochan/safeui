@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm Some("human") in parse_flags
+@@ -33,17 +33,17 @@
+     let mut it = args.into_iter();
+     let (mut rules, mut json, mut sarif, mut paths) = (None, false, false, Vec::new());
+     while let Some(a) = it.next() {
+         match a.as_str() {
+             "--rules" => rules = Some(PathBuf::from(it.next().ok_or("--rules needs a value")?)),
+             "--format" => match it.next().as_deref() {
+                 Some("json") => json = true,
+                 Some("sarif") => sarif = true,
+-                Some("human") => json = false,
++                 /* ~ changed by cargo-mutants ~ */
+                 _ => return Err("--format must be `human`, `json` or `sarif`".into()),
+             },
+             _ => paths.push(a),
+         }
+     }
+     Ok(Options {
+         rules,
+         json,

@@ -131,7 +131,7 @@ fn eval_call(c: &CallExpression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Va
     };
     let arg = eval(arg_expr(arg, c.span.start)?, env, depth)?;
     match (name, arg) {
-        ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
+        ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         ("stack" | "row" | "text" | "button" | "input" | "layer", Value::Obj(at, mut map)) => {
             map.insert("kind".into(), Value::Str(name.into()));
@@ -209,12 +209,20 @@ pub struct Node {
     pub align: String,
     /// Input width in display cells.
     pub cols: Option<f64>,
+    /// Typography variant of a text: body, heading or caption (SUI-SPEC-M-TYPO).
+    pub variant: String,
+    /// Text wraps inside a `cols` wide box.
+    pub wrap: bool,
     /// Event an input sends when edited.
     pub on_input: Option<String>,
     /// Context key an input is bound to.
     pub bind: Option<String>,
     /// Show this node only when context[key] is non-empty (true) or empty (false) (SUI-SPEC-M-WHEN).
     pub when: Option<(String, bool)>,
+    /// Palette token of the text colour (text, button label).
+    pub color: Option<String>,
+    /// Palette token of the background (stack, row, button, layer).
+    pub background: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -278,9 +286,13 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         padding: 0.0,
         align: "start".into(),
         cols: None,
+        variant: "body".into(),
+        wrap: false,
         on_input: None,
         bind: None,
         when: None,
+        color: None,
+        background: None,
         on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
@@ -316,6 +328,12 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.label = string(field(m, "content", at)?, at)?;
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("variant") {
+                n.variant = string(v, at)?;
+            }
+            if let Some(Value::Bool(b)) = m.get("wrap") {
+                n.wrap = *b;
             }
         }
         Kind::Button => {
@@ -365,6 +383,11 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         }
         Some(_) => return unsupported(at, "`when` must be { key, is }"),
         None => {}
+    }
+    for (key, slot) in [("color", &mut n.color), ("background", &mut n.background)] {
+        if let Some(v) = m.get(key) {
+            *slot = Some(string(v, at)?);
+        }
     }
     Ok(n)
 }

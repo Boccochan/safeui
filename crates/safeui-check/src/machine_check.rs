@@ -47,6 +47,52 @@ pub fn cells(s: &str) -> f64 {
         .sum()
 }
 
+/// Typography variants (SUI-SPEC-M-TYPO): (name, px per display cell, line height).
+/// Cell = ceil(0.6 * font size) for the monospace face; must match packages/ui/src/render.ts.
+pub const VARIANTS: &[(&str, f64, f64)] = &[
+    ("body", 8.0, 20.0),
+    ("heading", 11.0, 28.0),
+    ("caption", 7.0, 16.0),
+];
+
+pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
+    VARIANTS.iter().find(|v| v.0 == name).map(|v| (v.1, v.2))
+}
+
+/// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
+pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let mut any = false;
+    for word in s.split_whitespace() {
+        any = true;
+        let w = cells(word);
+        if w > cols {
+            return Err(format!(
+                "word `{word}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if cur == 0.0 {
+            cur = w;
+        } else if cur + 1.0 + w <= cols {
+            cur += 1.0 + w;
+        } else {
+            lines += 1;
+            cur = w;
+        }
+    }
+    Ok(if any { lines } else { 1 })
+}
+
+fn text_size(n: &Node) -> (f64, f64) {
+    let (cell, line) = variant_metrics(&n.variant).unwrap_or((8.0, TEXT_H));
+    match (n.wrap, n.cols) {
+        (true, Some(cols)) => {
+            let lines = wrap_lines(&n.label, cols).unwrap_or(1);
+            (cell * cols, line * lines as f64)
+        }
+        _ => (cell * n.cols.unwrap_or_else(|| cells(&n.label)), line),
+    }
+}
 /// Children that take part in flow layout (layers are overlays).
 fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {
     n.children.iter().filter(|c| c.kind != Kind::Layer)
@@ -85,7 +131,7 @@ fn layer_content(n: &Node) -> (f64, f64) {
 
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
-        Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
+        Kind::Text => text_size(n),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Stack | Kind::Row => {
@@ -354,13 +400,59 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    // SUI0114 unknown variant; SUI0115 text that cannot wrap deterministically.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for t in all.into_iter().filter(|t| t.kind == Kind::Text) {
+            if variant_metrics(&t.variant).is_none() {
+                emit(
+                    "SUI0114",
+                    Severity::Error,
+                    t.offset,
+                    format!(
+                        "text `{}` has unknown variant `{}` in state `{name}`",
+                        t.id, t.variant
+                    ),
+                    format!(
+                        "use one of: {}",
+                        VARIANTS.iter().map(|v| v.0).collect::<Vec<_>>().join(", ")
+                    ),
+                    vec![],
+                );
+            }
+            if t.wrap {
+                let problem = match t.cols {
+                    None => Some("`wrap` needs a `cols` width".to_string()),
+                    Some(c) if c > 30.0 => {
+                        Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
+                    }
+                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
+                        "wrapping text with wide (East Asian) characters is not supported"
+                            .to_string(),
+                    ),
+                    Some(c) => wrap_lines(&t.label, c).err(),
+                };
+                if let Some(p) = problem {
+                    emit(
+                        "SUI0115",
+                        Severity::Error,
+                        t.offset,
+                        format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
+                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     // SUI0109: text with a fixed `cols` box must fit its content.
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for t in all {
             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
-                if cells(&t.label) > cols {
+                if !t.wrap && cells(&t.label) > cols {
                     emit(
                         "SUI0109",
                         Severity::Error,
@@ -529,6 +621,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    out.extend(check_contrast(file, source, rules, m));
     out
 }
 
@@ -646,4 +739,159 @@ pub fn view_variants(view: &Node) -> Vec<(BTreeMap<String, bool>, String, Node)>
         }
     }
     out
+}
+
+/// Hex colour of a palette token, or why it cannot be resolved.
+fn resolve_color(rules: &Rules, token: &str) -> Result<[u8; 3], String> {
+    let hex = rules
+        .colors
+        .get(token)
+        .ok_or_else(|| format!("palette colour `{token}` has no entry in rules.colors"))?;
+    crate::contrast::parse_hex(hex)
+        .ok_or_else(|| format!("rules.colors.{token} (`{hex}`) is not #rgb or #rrggbb"))
+}
+
+fn hex_of(c: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+struct ContrastCtx<'a> {
+    file: &'a str,
+    source: &'a str,
+    rules: &'a Rules,
+    state: &'a str,
+    out: Vec<Diagnostic>,
+}
+
+impl ContrastCtx<'_> {
+    fn review(&mut self, n: &Node, why: String) {
+        self.out.push(Diagnostic {
+            code: "SUI0112".into(),
+            severity: Severity::NeedsReview,
+            message: format!(
+                "contrast of {} `{}` could not be computed in state `{}`: {why}",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: None,
+            found: None,
+            help: Some("define the colour as #rgb or #rrggbb in rules.yaml `colors`, or have a human review the contrast".into()),
+            repro_path: vec![],
+        });
+    }
+
+    fn measure(&mut self, n: &Node, fg: [u8; 3], bg: [u8; 3]) {
+        let min = self.rules.min_contrast;
+        let r = crate::contrast::ratio(fg, bg);
+        // Compare on the displayed (2-decimal) value so 4.499 does not print as "4.50 < 4.5".
+        if (r * 100.0).round() / 100.0 >= min {
+            return;
+        }
+        let mut better: Vec<(String, f64)> = self
+            .rules
+            .palette
+            .iter()
+            .filter_map(|name| {
+                let c = resolve_color(self.rules, name).ok()?;
+                let cr = crate::contrast::ratio(c, bg);
+                (cr >= min).then(|| (name.clone(), cr))
+            })
+            .collect();
+        better.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let hint = if better.is_empty() {
+            "no palette colour reaches the minimum on this background; change the background"
+                .to_string()
+        } else {
+            let list: Vec<String> = better
+                .iter()
+                .take(3)
+                .map(|(name, cr)| format!("{name} ({cr:.2}:1)"))
+                .collect();
+            format!(
+                "use a colour that passes on this background, e.g. {}",
+                list.join(", ")
+            )
+        };
+        self.out.push(Diagnostic {
+            code: "SUI0111".into(),
+            severity: Severity::Error,
+            message: format!(
+                "{} `{}` has contrast {r:.2}:1 in state `{}`",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: Some(format!(">= {min}:1")),
+            found: Some(format!("{r:.2}:1 ({} on {})", hex_of(fg), hex_of(bg))),
+            help: Some(hint),
+            repro_path: vec![],
+        });
+    }
+
+    fn token(&mut self, n: &Node, token: &Option<String>, default: &str) -> Option<[u8; 3]> {
+        match token {
+            None => crate::contrast::parse_hex(default),
+            Some(t) => match resolve_color(self.rules, t) {
+                Ok(c) => Some(c),
+                Err(why) => {
+                    self.review(n, why);
+                    None
+                }
+            },
+        }
+    }
+
+    /// `bg` is the inherited background; `None` means it was unresolvable (already reported).
+    fn walk(&mut self, n: &Node, bg: Option<[u8; 3]>) {
+        use crate::contrast::{DEFAULT_BUTTON_BACKGROUND, DEFAULT_TEXT};
+        match n.kind {
+            Kind::Text => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                if let (Some(fg), Some(bg)) = (fg, bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Button => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                let own_bg = self.token(n, &n.background, DEFAULT_BUTTON_BACKGROUND);
+                if let (Some(fg), Some(bg)) = (fg, own_bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Stack | Kind::Row | Kind::Layer => {
+                let next = match &n.background {
+                    None => bg,
+                    Some(_) => self.token(n, &n.background, ""),
+                };
+                for c in &n.children {
+                    self.walk(c, next);
+                }
+            }
+            Kind::Input => {}
+        }
+    }
+}
+
+/// SUI0111/SUI0112: WCAG contrast of text and button labels against their background.
+/// Skipped when rules.colors is empty (no data to compute from).
+pub fn check_contrast(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+    if rules.colors.is_empty() {
+        return vec![];
+    }
+    let page = crate::contrast::parse_hex(crate::contrast::PAGE_BACKGROUND);
+    let mut ctx = ContrastCtx {
+        file,
+        source,
+        rules,
+        state: "",
+        out: vec![],
+    };
+    for (name, s) in &m.states {
+        ctx.state = name;
+        ctx.walk(&s.view, page);
+    }
+    ctx.out
 }

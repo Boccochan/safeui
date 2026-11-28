@@ -1,0 +1,24 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm "components" in run
+@@ -90,20 +90,17 @@
+             let problems = safeui_rules::lint(&rules);
+             println!("{}", serde_json::json!({ "problems": problems }));
+             Ok(u8::from(!problems.is_empty()))
+         }
+         "rules" => {
+             println!("{}", rules_json(&load_rules(&rules_path()?)?));
+             Ok(0)
+         }
+-        "components" => {
+-            println!("{}", components::SPEC);
+-            Ok(0)
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         "layout" => {
+             let rules = load_rules(&rules_path()?)?;
+             println!("{}", layout_json(&rules, &opts.paths)?);
+             Ok(0)
+         }
+         "diff" => {
+             let all = opts.paths.iter().any(|p| p == "--all");
+             let files: Vec<_> = opts.paths.iter().filter(|p| *p != "--all").collect();

@@ -40,3 +40,6 @@ Caveat: only 3 tasks x 1 run, all written by the same model family as the librar
 ## 2026-11-28 round 4: input values
 Fixed the biggest gap from round 3: inputs can hold values. Machines declare `context` (string data); an input's `bind` names a key; `applyInput` is the pure update; renderToHtml takes the context. SUI0110 flags unknown keys. Input boxes are fixed-size, so layout (and the browser oracle, 88 rectangles) is unaffected.
 Not covered: derived/computed values, non-string data, validation messages depending on the value, and text that changes width with the value.
+
+## 2026-11-28 contrast check (issue #4)
+New SUI0111/SUI0112. Run against the round-3 AI-written screens it flags a real, previously invisible problem: `primary` (#1a73e8) text on the `surface` card (#f1f3f4) is 4.05:1, below the 4.5:1 minimum, and an amber "Saving..." note is 4.17:1. Every agent had picked those pairings and the screens looked fine to the eye in the gallery.

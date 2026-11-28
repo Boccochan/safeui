@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace + with - in layout_layer_children
+@@ -133,17 +133,17 @@
+             }
+         }
+         _ => {}
+     }
+ }
+ 
+ /// Lay out a placed layer's children inside its padding box as a column.
+ fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {
+-    let mut cy = rect.y + l.padding;
++    let mut cy = rect.y - /* ~ changed by cargo-mutants ~ */ l.padding;
+     for c in flow_children(l) {
+         layout_flow(c, rect.x + l.padding, cy, out);
+         cy += size(c).1 + l.gap;
+     }
+ }
+ 
+ fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+     if n.kind == Kind::Layer {

@@ -32,6 +32,13 @@ export const cells = (s: string): number =>
 
 const FONT = "font:13px 'Courier New',monospace";
 
+// Keep identical to VARIANTS in crates/safeui-check/src/machine_check.rs.
+const VARIANTS = {
+  body: { size: 13, cell: 8, line: 20, weight: 400 },
+  heading: { size: 18, cell: 11, line: 28, weight: 700 },
+  caption: { size: 11, cell: 7, line: 16, weight: 400 },
+} as const;
+
 export function renderToHtml(
   v: View,
   theme: Theme = defaultTheme,
@@ -53,21 +60,29 @@ export function renderToHtml(
       const dir = v.kind === "row" ? "row" : "column";
       const bg = v.background ? `;background:${col(v.background)}` : "";
       const items = { start: "flex-start", center: "center", end: "flex-end" }[v.align ?? "start"];
-      const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}`;
+      const ring = v.border ? `;box-shadow:inset 0 0 0 1px ${col(v.border)}` : "";
+      const rad = v.radius !== undefined ? `;border-radius:${v.radius}px` : "";
+      const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
       // Layers are overlays: emitted after the flow content, outside the flex box.
       const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
       const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");
       return `<div ${id} style="${css}">${flow}</div>${overlays}`;
     }
     case "text": {
+      const t = VARIANTS[v.variant ?? "body"];
       const color = v.color ? `;color:${col(v.color)}` : "";
-      const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? cells(v.content))}px;height:20px;font:13px/20px 'Courier New',monospace;white-space:nowrap;overflow:hidden${color}`;
+      const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
+      const box = v.wrap
+        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden`
+        : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
+      const css = `display:block;box-sizing:border-box;${box};${font}${color}`;
       return `<span ${id} style="${css}">${esc(v.content)}</span>`;
     }
     case "button": {
       const bg = v.background ? col(v.background) : "#e8e8e8";
       const fg = v.color ? col(v.color) : "inherit";
-      const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${FONT};white-space:nowrap;overflow:hidden`;
+      const rad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
+      const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${rad}${FONT};white-space:nowrap;overflow:hidden`;
       return `<button ${id} style="${css}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
     }
     case "input": {
@@ -85,7 +100,8 @@ export function renderToHtml(
         (v.height !== undefined ? `height:${v.height}px;` : "");
       const bg = v.background ? `background:${col(v.background)};` : "";
       const ring = v.border ? `inset 0 0 0 1px ${col(v.border)},` : "";
-      const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${placeCss(v.place)}`;
+      const lrad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
+      const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}${lrad}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${placeCss(v.place)}`;
       const scrim = v.scrim
         ? `<div data-safeui-scrim style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45)"></div>`
         : "";
