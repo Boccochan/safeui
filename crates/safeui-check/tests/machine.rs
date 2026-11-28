@@ -1637,6 +1637,30 @@ fn button_labels_can_follow_a_value_in_a_fixed_box() {
 }
 
 #[test]
+fn invariant_violation_help_names_the_guard_that_fixes_it() {
+    // SUI-SPEC-M-INVARIANT-HELP
+    let rules = safeui_rules::parse(&read("safeui.rules.yaml")).unwrap();
+    let src = read("examples/guide/counter.ts");
+    // the guide example is fine; loosening its guard to `atLeast 1` lets `secs - 1` reach 0
+    let loose = src.replace(
+        "key: \"secs\", is: \"atLeast\", n: 2",
+        "key: \"secs\", is: \"atLeast\", n: 1",
+    );
+    let d = check_source("c.ts", &loose, &rules);
+    let hit = d.iter().find(|x| x.code == "SUI0127").expect("SUI0127");
+    let help = hit.help.as_deref().unwrap();
+    assert!(
+        help.contains("atLeast") && help.contains("at least 2"),
+        "{help}"
+    );
+    // and the explanation shows the guarded countdown
+    assert!(safeui_check::explain::explain("SUI0127")
+        .unwrap()
+        .good
+        .contains("atLeast"));
+}
+
+#[test]
 fn computed_property_keys_are_evaluated_when_static() {
     // SUI-SPEC-M-EVAL-COMPUTED-KEY
     let rules = rules_with_layers();
