@@ -557,6 +557,31 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, &mut flow);
+            // SUI0118: base content wider than the viewport (SUI-SPEC-M-OVERFLOW).
+            if let Some((id, _, r)) = flow.iter().find(|(_, _, r)| r.x + r.w > vw) {
+                let leaves: Vec<String> = flow
+                    .iter()
+                    .filter(|(_, k, r)| {
+                        matches!(k, Kind::Button | Kind::Input | Kind::Text) && r.x + r.w > vw
+                    })
+                    .take(5)
+                    .map(|(i, _, r)| format!("{i} (right edge {})", r.x + r.w))
+                    .collect();
+                emit(
+                    "SUI0118",
+                    Severity::Error,
+                    s.view.offset,
+                    format!(
+                        "`{id}` is {}px wide from x={} and overflows the {vw}px viewport by {}px in state `{name}`; overflowing: {}",
+                        r.w,
+                        r.x,
+                        r.x + r.w - vw,
+                        leaves.join(", ")
+                    ),
+                    "shorten text/`cols`, drop a column, or split the row into a stack of rows".into(),
+                    repro.clone(),
+                );
+            }
             let mut layers = Vec::new();
             collect_layers(&vview, &mut layers);
             for l in layers {

@@ -650,3 +650,24 @@ fn layer_covering_layer_is_reported_unless_intended() {
     );
     assert!(run(&scrim).iter().all(|x| x.code != "SUI0117"));
 }
+
+#[test]
+fn base_content_wider_than_viewport_is_reported() {
+    // SUI-SPEC-M-OVERFLOW
+    let bad = read("examples/dynamic-layers/wide-table.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0118").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0]
+        .message
+        .contains("overflows the 360px viewport by 32px"));
+    assert!(hit[0].message.contains("edit0"));
+    let fixed = bad
+        .replace("cell(`ro${i}`, d.role, 8), ", "")
+        .replace("cell(\"hr\", \"Role\", 8), ", "");
+    assert!(
+        run(&fixed).iter().all(|x| x.code != "SUI0118"),
+        "{:?}",
+        run(&fixed)
+    );
+}
