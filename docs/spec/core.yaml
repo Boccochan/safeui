@@ -77,3 +77,5 @@
   summary: "stack `align` (start|center|end) positions children horizontally inside the stack's width; row `align` positions them vertically inside the row's height. text `cols` fixes the text box width in display columns so rows can line up; content wider than cols is SUI0109."
 - id: SUI-SPEC-M-PADDING
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
+- id: SUI-SPEC-M-BIND
+  summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."

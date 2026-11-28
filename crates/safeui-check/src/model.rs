@@ -161,6 +161,8 @@ pub struct Machine {
     pub offset: u32,
     pub id: String,
     pub initial: String,
+    /// Declared context keys (initial string values); inputs bind to these (SUI-SPEC-M-BIND).
+    pub context: BTreeMap<String, String>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -209,6 +211,8 @@ pub struct Node {
     pub cols: Option<f64>,
     /// Event an input sends when edited.
     pub on_input: Option<String>,
+    /// Context key an input is bound to.
+    pub bind: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -273,6 +277,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         align: "start".into(),
         cols: None,
         on_input: None,
+        bind: None,
         on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
@@ -299,6 +304,9 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             }
             if let Some(v) = m.get("onInput") {
                 n.on_input = Some(string(v, at)?);
+            }
+            if let Some(v) = m.get("bind") {
+                n.bind = Some(string(v, at)?);
             }
         }
         Kind::Text => {
@@ -381,10 +389,21 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             },
         );
     }
+    let mut context = BTreeMap::new();
+    match m.get("context") {
+        Some(Value::Obj(_, c)) => {
+            for (k, v) in c {
+                context.insert(k.clone(), string(v, at)?);
+            }
+        }
+        Some(_) => return unsupported(at, "`context` must be an object of string literals"),
+        None => {}
+    }
     Ok(Machine {
         offset: at,
         id: string(field(m, "id", at)?, at)?,
         initial: string(field(m, "initial", at)?, at)?,
+        context,
         states: out,
     })
 }

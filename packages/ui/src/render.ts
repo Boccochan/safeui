@@ -32,12 +32,16 @@ export const cells = (s: string): number =>
 
 const FONT = "font:13px 'Courier New',monospace";
 
-export function renderToHtml(v: View, theme: Theme = defaultTheme): string {
+export function renderToHtml(
+  v: View,
+  theme: Theme = defaultTheme,
+  ctx: Readonly<Record<string, string>> = {},
+): string {
   const col = (token: unknown): string => {
     const name = String(token);
     return esc(theme[name] ?? name);
   };
-  const render = (n: View): string => renderToHtml(n, theme);
+  const render = (n: View): string => renderToHtml(n, theme, ctx);
   const id = `data-safeui-id="${esc(v.id)}"`;
   switch (v.kind) {
     case "stack":
@@ -66,7 +70,8 @@ export function renderToHtml(v: View, theme: Theme = defaultTheme): string {
       const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;
       const ph = v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "";
       const on = v.onInput ? ` data-safeui-on-input="${esc(v.onInput)}"` : "";
-      return `<input ${id} style="${css}"${ph}${on}>`;
+      const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
+      return `<input ${id} style="${css}"${ph}${on}${bound}>`;
     }
     case "layer": {
       const pad = Number(v.padding ?? 0);

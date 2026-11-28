@@ -29,7 +29,7 @@ const page = await browser.newPage({ viewport: layout.viewport });
 let html = "";
 for (const st of layout.states) {
   const m = machineOf(st.file, st.machine);
-  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme)}</body>`);
+  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
   const name = `${st.machine}-${st.state}`.replace(/[^\w-]/g, "_");
   await page.screenshot({ path: join(outDir, `${name}.png`) });
   html += `<figure><figcaption>${esc(st.machine)} / ${esc(st.state)}<br><small>${esc(st.file)}</small></figcaption><img src="${name}.png"></figure>`;

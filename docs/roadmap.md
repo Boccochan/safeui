@@ -24,6 +24,7 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] real-browser oracle comparison (`cargo xtask oracle`, Edge via playwright-core; not in verify because it needs a browser)
 
 ## Next
+- [x] input values via machine context + bind (SUI-SPEC-M-BIND)
 - [x] CI: oracle job (chromium), SARIF upload job, weekly mutation job (workflows written, not yet run on GitHub)
 - [x] machine(): resolve `const` references (SUI-SPEC-M-CONST)
 - [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)

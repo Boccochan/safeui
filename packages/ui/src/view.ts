@@ -50,6 +50,8 @@ export type InputView = {
   readonly cols?: number;
   /** Optional event sent when the value changes; if set, the state's `on` must handle it. */
   readonly onInput?: string;
+  /** Context key whose value this input shows and edits (must be declared in the machine's context). */
+  readonly bind?: string;
 };
 export type View = StackView | RowView | TextView | ButtonView | InputView | LayerView;
 

@@ -306,3 +306,21 @@ fn stack_padding_grows_the_box_and_offsets_children() {
     assert_eq!(root.h, last.y + last.h + 16.0 - root.y);
     assert_eq!(root.w, get("email").w + 32.0);
 }
+
+#[test]
+fn bound_inputs_must_name_declared_context_keys() {
+    // SUI-SPEC-M-BIND
+    let ok = screen("profile");
+    assert!(check_source("p.ts", &ok, &rules_with_layers()).is_empty());
+    let bad = ok.replace("bind: \"bio\"", "bind: \"biography\"");
+    let d = check_source("p.ts", &bad, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0110" && x.message.contains("`biography`")),
+        "{d:?}"
+    );
+    // Bound inputs with a value do not change layout: width stays 8*cols+16.
+    let l = safeui_check::machine_layouts("p.ts", &ok, &rules_with_layers());
+    let name = l[0].nodes.iter().find(|(i, _)| i == "name").unwrap().1;
+    assert_eq!(name.w, 8.0 * 28.0 + 16.0);
+}

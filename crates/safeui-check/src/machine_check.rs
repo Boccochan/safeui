@@ -377,6 +377,25 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0110: bound inputs must name a declared context key.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for i in all {
+            if let (Kind::Input, Some(key)) = (&i.kind, &i.bind) {
+                if !m.context.contains_key(key) {
+                    emit(
+                        "SUI0110",
+                        Severity::Error,
+                        i.offset,
+                        format!("input `{}` binds to `{key}`, which machine `{}` does not declare in `context` (state `{name}`)", i.id, m.id),
+                        format!("add `{key}: \"\"` to the machine's `context`, or bind to one of: {}", m.context.keys().cloned().collect::<Vec<_>>().join(", ")),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     let reach = paths(m);
     for (name, s) in &m.states {
         if !reach.contains_key(name) && m.states.contains_key(&m.initial) {

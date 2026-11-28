@@ -83,3 +83,15 @@ test("SUI-SPEC-UI-RENDER: row, input and layer boxes render with fixed geometry 
   assert.match(lh, /width:max-content/);
   assert.deepEqual(duplicateIds(r), []);
 });
+
+test("SUI-SPEC-M-BIND: bound inputs show context values; applyInput is pure", async () => {
+  const { input, initialContext, applyInput } = await import("./index.ts");
+  const m = machine<"a", "x">({ id: "m", initial: "a", context: { name: "Ada" }, states: { a: { view: tree, on: {} } } });
+  const ctx = initialContext(m);
+  const html = renderToHtml(input({ id: "n", bind: "name" }), undefined, ctx);
+  assert.match(html, /data-safeui-bind="name"/);
+  assert.match(html, /value="Ada"/);
+  const next = applyInput(ctx, "name", "Bo<b>");
+  assert.equal(ctx.name, "Ada");
+  assert.match(renderToHtml(input({ id: "n", bind: "name" }), undefined, next), /value="Bo&lt;b&gt;"/);
+});

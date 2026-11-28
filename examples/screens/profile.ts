@@ -1,14 +1,15 @@
 const fields = [
   text({ id: "heading", content: "Profile", color: color("primary") }),
   text({ id: "name-label", content: "Name" }),
-  input({ id: "name", placeholder: "Your name", cols: 28, onInput: "edit" }),
+  input({ id: "name", placeholder: "Your name", cols: 28, bind: "name", onInput: "edit" }),
   text({ id: "bio-label", content: "Bio" }),
-  input({ id: "bio", placeholder: "A short bio", cols: 28, onInput: "edit" }),
+  input({ id: "bio", placeholder: "A short bio", cols: 28, bind: "bio", onInput: "edit" }),
 ];
 
 const profile = machine({
   id: "profile",
   initial: "editing",
+  context: { name: "Ada Lovelace", bio: "Analyst" },
   states: {
     editing: {
       view: stack({

@@ -26,7 +26,7 @@ const cache = new Map();
 for (const st of layout.states) {
   if (!cache.has(st.file)) cache.set(st.file, loadMachines(st.file));
   const m = cache.get(st.file).find((x) => x.id === st.machine);
-  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state].view, theme)}</body>`);
+  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
   for (const n of st.nodes) {
     const box = await page.locator(`[data-safeui-id="${n.id}"]`).first().boundingBox();
     checked++;

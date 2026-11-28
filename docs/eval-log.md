@@ -36,3 +36,7 @@ Observations from the agents:
 - The scrim makes covered buttons inert, so SUI0107 deliberately does not fire for them (one agent expected it to).
 Added after the round: stack/row `align`, text `cols` (SUI0109), stack/row `padding`.
 Caveat: only 3 tasks x 1 run, all written by the same model family as the library's author; this is evidence of usability, not a success rate.
+
+## 2026-11-28 round 4: input values
+Fixed the biggest gap from round 3: inputs can hold values. Machines declare `context` (string data); an input's `bind` names a key; `applyInput` is the pure update; renderToHtml takes the context. SUI0110 flags unknown keys. Input boxes are fixed-size, so layout (and the browser oracle, 88 rectangles) is unaffected.
+Not covered: derived/computed values, non-string data, validation messages depending on the value, and text that changes width with the value.

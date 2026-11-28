@@ -43,7 +43,7 @@ const page = await browser.newPage({ viewport: after.viewport });
 async function shoot(st, side, changes, name) {
   if (!st) return null;
   const m = machineOf(st.file, st.machine);
-  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme)}</body>`);
+  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
   const plain = `${name}-${side}.png`;
   await page.screenshot({ path: join(outDir, plain) });
   const frames = changes

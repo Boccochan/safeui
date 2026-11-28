@@ -11,6 +11,8 @@ export type StateDef<E extends string, S extends string> = {
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
+  /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
+  readonly context?: Readonly<Record<string, string>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -43,3 +45,14 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   }
   return [...seen].sort();
 }
+
+export type Context = Readonly<Record<string, string>>;
+
+/** Initial context of a machine (empty if none declared). */
+export const initialContext = (m: { readonly context?: Context }): Context => m.context ?? {};
+
+/** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
+export const applyInput = (ctx: Context, key: string, value: string): Context => ({
+  ...ctx,
+  [key]: value,
+});

@@ -114,6 +114,13 @@ pub const ALL: &[Explanation] = &[
         bad: "text({ id: 'n', content: 'Project Gamma', cols: 8 })",
         good: "text({ id: 'n', content: 'Project Gamma', cols: 14 }) or omit cols",
     },
+    Explanation {
+        code: "SUI0110",
+        title: "input bound to an undeclared context key",
+        why: "An input's `bind` names a value in the machine's `context`. If the key is not declared there is no initial value and nothing to edit.",
+        bad: "input({ id: 'name', bind: 'nmae' }) with context: { name: '' }",
+        good: "input({ id: 'name', bind: 'name' })",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -129,7 +136,7 @@ mod tests {
         // SUI-SPEC-CLI-EXPLAIN
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
-            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
