@@ -512,9 +512,12 @@ fn wrapping_is_greedy_and_validated() {
     let wide = screen("article")
         .replace("Release notes", "x")
         .replace("This release adds", "注文確認 adds");
-    assert!(check_source("a.ts", &wide, &rules)
-        .iter()
-        .any(|x| x.code == "SUI0115"));
+    assert!(
+        check_source("a.ts", &wide, &rules)
+            .iter()
+            .all(|x| x.code != "SUI0115"),
+        "wide characters now wrap between characters"
+    );
 }
 
 fn tiny(view: &str) -> String {
@@ -621,6 +624,74 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
     let panel = l[0].nodes.iter().find(|(i, _)| i == "panel").unwrap().1;
     let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
     assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
+}
+
+#[test]
+fn layer_covering_layer_is_reported_unless_intended() {
+    // SUI-SPEC-M-LAYER-OVERLAP
+    let bad = read("examples/dynamic-layers/toasts.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0117").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0].message.contains("`toast-b` covers layer `toast-a`"));
+    assert_eq!(hit[0].repro_path, vec!["initial: idle", "sync -> both"]);
+    // different places: clean
+    let moved = bad.replace(
+        "id: \"toast-b\", layer: \"toast\", place: \"bottom-end\"",
+        "id: \"toast-b\", layer: \"toast\", place: \"top-end\"",
+    );
+    assert!(run(&moved).iter().all(|x| x.code != "SUI0117"));
+    // on purpose: mayCover on the upper layer, or scrim
+    let may = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", mayCover: [\"toast-a\"],",
+    );
+    assert!(run(&may).iter().all(|x| x.code != "SUI0117"));
+    let scrim = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", scrim: true,",
+    );
+    assert!(run(&scrim).iter().all(|x| x.code != "SUI0117"));
+}
+
+#[test]
+fn base_content_wider_than_viewport_is_reported() {
+    // SUI-SPEC-M-OVERFLOW
+    let bad = read("examples/dynamic-layers/wide-table.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0118").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0]
+        .message
+        .contains("overflows the 360px viewport by 32px"));
+    assert!(hit[0].message.contains("edit0"));
+    let fixed = bad
+        .replace("cell(`ro${i}`, d.role, 8), ", "")
+        .replace("cell(\"hr\", \"Role\", 8), ", "");
+    assert!(
+        run(&fixed).iter().all(|x| x.code != "SUI0118"),
+        "{:?}",
+        run(&fixed)
+    );
+}
+
+#[test]
+fn wide_character_text_wraps_between_characters() {
+    // SUI-SPEC-M-WRAP
+    use safeui_check::machine_check::wrap_lines;
+    // 28 cols = 14 wide chars per line
+    assert_eq!(wrap_lines("あいうえおかきくけこさしすせ", 28.0), Ok(1));
+    assert_eq!(wrap_lines("あいうえおかきくけこさしすせそ", 28.0), Ok(2));
+    assert_eq!(wrap_lines("ab あいう", 6.0), Ok(2));
+    assert!(wrap_lines("あ", 1.0).is_err());
+    assert_eq!(
+        wrap_lines("hello world", 8.0),
+        Ok(2),
+        "Latin keeps word wrap"
+    );
+    assert!(run(&read("examples/screens/japanese.ts"))
+        .iter()
+        .all(|x| x.code != "SUI0115"));
 }
 
 #[test]

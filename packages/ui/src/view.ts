@@ -51,6 +51,8 @@ export type TextView = {
   readonly cols?: number;
   /** Typography variant (default body): fixed font size, line height and cell width. */
   readonly variant?: "body" | "heading" | "caption";
+  /** Text alignment inside the `cols` box (default start); has no effect on layout. */
+  readonly align?: Align;
   /** Wrap inside the `cols` wide box (max 30 columns, no wide characters). */
   readonly wrap?: boolean;
   readonly color?: ColorToken;

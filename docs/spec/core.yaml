@@ -74,7 +74,7 @@
 - id: SUI-SPEC-M-LAYER-BOX
   summary: "A layer lays its children out as a column inside `padding` with `gap`; omitted width/height auto-size to content (content + 2*padding); an explicit size smaller than the content is SUI0108. `scrim: true` or `mayCover: \"all\"` covers everything on purpose (base buttons become inert); otherwise mayCover lists ids. Text, button and input in the base view are all occlusion targets."
 - id: SUI-SPEC-M-ALIGN
-  summary: "stack `align` (start|center|end) positions children horizontally inside the stack's width; row `align` positions them vertically inside the row's height. text `cols` fixes the text box width in display columns so rows can line up; content wider than cols is SUI0109."
+  summary: "stack `align` (start|center|end) positions children horizontally inside the stack's width; row `align` positions them vertically inside the row's height. text `cols` fixes the text box width in display columns so rows can line up; content wider than cols is SUI0109. text `align` (start|center|end) aligns the text inside its `cols` box (e.g. right-aligned numbers) and never changes the predicted rectangle."
 - id: SUI-SPEC-M-PADDING
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
@@ -95,7 +95,7 @@
 - id: SUI-SPEC-M-TYPO
   summary: "text `variant` is body (8px/cell, 20px line, 13px font), heading (11px/cell, 28px line, 18px bold) or caption (7px/cell, 16px line, 11px). Cell = ceil(0.6*font size) for the monospace face. Width = cell * (cols or content cells); height = one line. Unknown variant is SUI0114."
 - id: SUI-SPEC-M-WRAP
-  summary: "text with `wrap: true` and `cols` (<= 30) wraps greedily at spaces inside a cols*cell wide box; height = line * line count; layout predicts the same line count as the browser. SUI0115 (error) when cols is missing/too large, a word is wider than the box, or the text has wide characters. SUI0109 does not apply to wrapped text."
+  summary: "text with `wrap: true` and `cols` (<= 30) wraps greedily at spaces inside a cols*cell wide box; height = line * line count; layout predicts the same line count as the browser. Text containing wide (East Asian/emoji) characters wraps between any two characters instead (no kinsoku; whitespace runs collapse, a space that does not fit hangs; rendered with line-break:anywhere). SUI0115 (error) when cols is missing/too large or a word (or wide character) is wider than the box. SUI0109 does not apply to wrapped text."
 
 - id: SUI-SPEC-CONTRAST
   summary: "WCAG 2.x contrast (relative luminance, ratio 1..21) is checked for every text and button label against its background. Background = nearest ancestor stack/row/layer `background`, else the page background #ffffff (a layer without background shows the page); a button uses its own `background` or #e8e8e8; default text colour is #000000. Ratios are compared at 2 decimals against rules.min_contrast (default 4.5). SUI0111 (error) carries expected `>= N:1`, found `R:1 (fg on bg)` and palette colours that pass, best first. SUI0112 (needs_review) when a used token has no #rgb/#rrggbb entry in rules.colors. Skipped entirely when rules.colors is empty."
@@ -112,3 +112,7 @@
   summary: "packages/ui is shaped for npm distribution: MIT licence, `exports`/`main`/`types` point at the built `dist/` (tsc -p tsconfig.build.json emits .js + .d.ts, tests excluded), `files` limits the tarball to dist + LICENSE, and `prepack` builds. It stays `private: true` until the owner decides to publish; its LICENSE is identical to the root LICENSE."
 - id: SUI-SPEC-M-FILL
   summary: "stack/row `fill: true` stretches to the available width: viewport width at the root, the parent's inner width in a stack, and in a `fill` row the fill children share the width left after the other children and gaps (equal columns). row `justify` (start|center|end|between) distributes children along a row's free width. A fill child of a row that is not fill is SUI0119. Rendered with width:100% / align-self:stretch / flex:1 1 0; browser oracle must match."
+- id: SUI-SPEC-M-OVERFLOW
+  summary: "SUI0118 (error): in some reachable state a base-view node's right edge exceeds the viewport width. One diagnostic per state, naming the outermost overflowing node, the overflow in px and up to 5 overflowing leaves; carries repro_path. Height is not checked (vertical scrolling is allowed)."
+- id: SUI-SPEC-M-LAYER-OVERLAP
+  summary: "SUI0117 (error): in some reachable state two layers' rects intersect and the later layer (drawn on top) neither has scrim/mayCover \"all\" nor lists the earlier layer's id in mayCover. Without this a second toast in the same `place` silently hides the first. Carries repro_path."
