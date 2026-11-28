@@ -136,6 +136,13 @@ pub const ALL: &[Explanation] = &[
         good: "variant: 'heading' (or body, caption)",
     },
     Explanation {
+        code: "SUI0119",
+        title: "fill inside a row that is not fill",
+        why: "`fill` children share the leftover width of a row, which only exists when the row itself has a definite width (a `fill` row or root).",
+        bad: "row({ id: 'r', gap: space(2), children: [stack({ id: 'a', fill: true, ... })] })",
+        good: "row({ id: 'r', fill: true, gap: space(2), children: [stack({ id: 'a', fill: true, ... })] })",
+    },
+    Explanation {
         code: "SUI0118",
         title: "content wider than the viewport",
         why: "A node of the base view extends past the right edge of the viewport (rules.viewport.width), so part of it is clipped or needs horizontal scrolling.",
@@ -193,8 +200,9 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
