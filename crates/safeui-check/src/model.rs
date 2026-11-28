@@ -5,6 +5,38 @@ use crate::eval::unsupported;
 pub use crate::eval::{collect_consts, eval_machine_call, Env, Unsupported, Value};
 use std::collections::BTreeMap;
 
+/// A bounded integer context value (SUI-SPEC-M-INT-CONTEXT).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IntSpec {
+    pub initial: f64,
+    pub min: f64,
+    pub max: f64,
+}
+
+impl IntSpec {
+    pub fn value_out_of_range(&self) -> bool {
+        self.initial < self.min || self.initial > self.max
+    }
+}
+
+/// A parsed `set` operation: add a delta or assign a literal.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum SetOp {
+    Add(f64),
+    Assign(f64),
+}
+
+/// Parse a normalised op: `+n`/`-n` (delta) or `=n` (assign).
+pub fn parse_op(op: &str) -> Option<SetOp> {
+    let n: f64 = op.get(1..)?.parse().ok()?;
+    match op.chars().next()? {
+        '+' => Some(SetOp::Add(n)),
+        '-' => Some(SetOp::Add(-n)),
+        '=' => Some(SetOp::Assign(n)),
+        _ => None,
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Machine {
     pub offset: u32,
@@ -12,6 +44,8 @@ pub struct Machine {
     pub initial: String,
     /// Declared context keys (initial string values); inputs bind to these (SUI-SPEC-M-BIND).
     pub context: BTreeMap<String, String>,
+    /// Declared bounded integers, changed only by `set` on transitions.
+    pub ints: BTreeMap<String, IntSpec>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -19,6 +53,8 @@ pub struct Machine {
 pub struct State {
     pub offset: u32,
     pub on: BTreeMap<String, String>,
+    /// event -> (int key -> normalised op) applied when the transition fires.
+    pub sets: BTreeMap<String, BTreeMap<String, String>>,
     /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
     pub after: Option<(f64, String)>,
     pub view: Node,
@@ -200,7 +236,12 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             }
         }
         Kind::Progress => {
-            n.value = Some(number(field(m, "value", at)?, at)?);
+            if let Some(v) = m.get("value") {
+                n.value = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("bind") {
+                n.bind = Some(string(v, at)?);
+            }
             n.max = Some(number(field(m, "max", at)?, at)?);
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
@@ -336,9 +377,34 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             return unsupported(at, "a state must be an object literal");
         };
         let mut on = BTreeMap::new();
+        let mut sets: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         if let Value::Obj(_, ev) = field(sm, "on", *sat)? {
             for (e, target) in ev {
-                on.insert(e.clone(), string(target, *sat)?);
+                match target {
+                    Value::Obj(_, t) => {
+                        on.insert(e.clone(), string(field(t, "to", *sat)?, *sat)?);
+                        if let Some(Value::Obj(_, set)) = t.get("set") {
+                            let mut ops = BTreeMap::new();
+                            for (k, v) in set {
+                                let op =
+                                    match v {
+                                        Value::Num(n) => format!("={n}"),
+                                        Value::Str(s) if s.starts_with(['+', '-']) => s.clone(),
+                                        Value::Str(s) => format!("={s}"),
+                                        _ => return unsupported(
+                                            *sat,
+                                            "`set` values must be a number or a string like \"+1\"",
+                                        ),
+                                    };
+                                ops.insert(k.clone(), op);
+                            }
+                            sets.insert(e.clone(), ops);
+                        }
+                    }
+                    other => {
+                        on.insert(e.clone(), string(other, *sat)?);
+                    }
+                }
             }
         }
         out.insert(
@@ -346,6 +412,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             State {
                 offset: *sat,
                 on,
+                sets,
                 after: match sm.get("after") {
                     Some(Value::Obj(_, a)) => Some((
                         number(field(a, "ms", *sat)?, *sat)?,
@@ -359,13 +426,33 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         );
     }
     let mut context = BTreeMap::new();
+    let mut ints = BTreeMap::new();
     match m.get("context") {
         Some(Value::Obj(_, c)) => {
             for (k, v) in c {
-                context.insert(k.clone(), string(v, at)?);
+                match v {
+                    Value::Obj(_, o) => {
+                        ints.insert(
+                            k.clone(),
+                            IntSpec {
+                                initial: number(field(o, "value", at)?, at)?,
+                                min: number(field(o, "min", at)?, at)?,
+                                max: number(field(o, "max", at)?, at)?,
+                            },
+                        );
+                    }
+                    _ => {
+                        context.insert(k.clone(), string(v, at)?);
+                    }
+                }
             }
         }
-        Some(_) => return unsupported(at, "`context` must be an object of string literals"),
+        Some(_) => {
+            return unsupported(
+                at,
+                "`context` must be an object of string literals or int({ value, min, max })",
+            )
+        }
         None => {}
     }
     Ok(Machine {
@@ -373,6 +460,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         id: string(field(m, "id", at)?, at)?,
         initial: string(field(m, "initial", at)?, at)?,
         context,
+        ints,
         states: out,
     })
 }

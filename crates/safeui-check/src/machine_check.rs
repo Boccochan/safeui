@@ -646,12 +646,87 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
-    // SUI0122: a progress bar needs max > 0 and 0 <= value <= max.
+    // SUI0123: bounded integers (SUI-SPEC-M-INT-CONTEXT): sane ranges and valid `set` operations.
+    for (key, spec) in &m.ints {
+        if spec.min > spec.max || spec.value_out_of_range() {
+            emit(
+                "SUI0123",
+                Severity::Error,
+                m.offset,
+                format!(
+                    "int `{key}` has value {} outside {}..{}",
+                    spec.initial, spec.min, spec.max
+                ),
+                "use min <= value <= max".into(),
+                vec![],
+            );
+        }
+    }
+    for (name, s) in &m.states {
+        for (event, ops) in &s.sets {
+            for (key, op) in ops {
+                let problem = if !m.ints.contains_key(key) {
+                    Some(format!(
+                        "`{key}` is not an int in `context` (ints: {})",
+                        m.ints.keys().cloned().collect::<Vec<_>>().join(", ")
+                    ))
+                } else if crate::model::parse_op(op).is_none() {
+                    Some(format!("`{op}` is not +n, -n or a number"))
+                } else {
+                    None
+                };
+                if let Some(p) = problem {
+                    emit(
+                        "SUI0123",
+                        Severity::Error,
+                        s.offset,
+                        format!("`set` of event `{event}` in state `{name}`: {p}"),
+                        "declare the key as int({ value, min, max }) in `context` and use \"+1\", \"-1\" or a number".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
+    // SUI0122: a progress bar needs max > 0 and either a literal 0 <= value <= max or a bound int within 0..max.
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for n in all.into_iter().filter(|n| n.kind == Kind::Progress) {
-            let (v, mx) = (n.value.unwrap_or(0.0), n.max.unwrap_or(0.0));
+            let mx = n.max.unwrap_or(0.0);
+            if let Some(key) = &n.bind {
+                let ok = n
+                    .value
+                    .is_none()
+                    .then(|| m.ints.get(key))
+                    .flatten()
+                    .is_some_and(|i| i.min >= 0.0 && i.max <= mx);
+                if mx <= 0.0 || !ok {
+                    emit(
+                        "SUI0122",
+                        Severity::Error,
+                        n.offset,
+                        format!("progress `{}` binds `{key}` with max {mx} in state `{name}`, but `{key}` is not an int within 0..max (or `value` is also set)", n.id),
+                        "bind an int declared in `context` whose min >= 0 and max <= the progress max, without a literal value".into(),
+                        vec![],
+                    );
+                }
+                continue;
+            }
+            let Some(v) = n.value else {
+                emit(
+                    "SUI0122",
+                    Severity::Error,
+                    n.offset,
+                    format!(
+                        "progress `{}` has neither `value` nor `bind` in state `{name}`",
+                        n.id
+                    ),
+                    "give a literal value or bind an int".into(),
+                    vec![],
+                );
+                continue;
+            };
             if mx <= 0.0 || v < 0.0 || v > mx {
                 emit(
                     "SUI0122",

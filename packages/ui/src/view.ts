@@ -129,8 +129,11 @@ export type ProgressView = {
   readonly kind: "progress";
   readonly id: string;
   readonly when?: When;
-  readonly value: number;
-  /** Must be > 0; value must be within 0..max (SUI0122). */
+  /** Literal value, 0..max. Give exactly one of `value` and `bind`. */
+  readonly value?: number;
+  /** Context key of an int(...) whose range lies within 0..max; the fill follows its current value. */
+  readonly bind?: string;
+  /** Must be > 0 (SUI0122). */
   readonly max: number;
   readonly cols?: number;
 };

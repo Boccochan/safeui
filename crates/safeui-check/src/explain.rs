@@ -178,6 +178,13 @@ pub const ALL: &[Explanation] = &[
         good: "progress({ id: 'p', value: 7, max: 10 })",
     },
     Explanation {
+        code: "SUI0123",
+        title: "invalid int context or set",
+        why: "A bounded integer is declared as int({ value, min, max }) and changed only by `set` on a transition (\"+1\", \"-1\" or a number), clamped to its range. The range must contain the initial value and every set key must be a declared int.",
+        bad: "context: { qty: int({ value: 12, min: 0, max: 9 }) }",
+        good: "context: { qty: int({ value: 1, min: 0, max: 9 }) }  with on: { inc: { to: 'cart', set: { qty: '+1' } } }",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -221,10 +228,10 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
