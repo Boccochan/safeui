@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-UI-RENDER. The renderer is the only place raw CSS is produced.
 // Text, buttons and inputs get fixed boxes (SUI-SPEC-M-LAYOUT metrics) so the checker's predicted
 // geometry is a contract the real browser can be compared against (SUI-SPEC-ORACLE).
-import { whenHolds, type View } from "./view.ts";
+import { resolveText, whenHolds, type View } from "./view.ts";
 
 /** Palette name -> CSS colour. rules.yaml `colors` overrides these defaults. */
 export type Theme = Readonly<Record<string, string>>;
@@ -78,20 +78,21 @@ export function renderToHtml(
     }
     case "text": {
       const t = VARIANTS[v.variant ?? "body"];
+      const content = resolveText(v.content, ctx);
       const color = v.color ? `;color:${col(v.color)}` : "";
       const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
       const box = v.wrap
-        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden${[...v.content].length !== cells(v.content) ? ";line-break:anywhere;word-break:break-all" : ""}`
-        : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
+        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden${[...content].length !== cells(content) ? ";line-break:anywhere;word-break:break-all" : ""}`
+        : `width:${t.cell * (v.cols ?? cells(content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
       const ta = v.align && v.align !== "start" ? `;text-align:${v.align === "end" ? "right" : "center"}` : "";
       const css = `display:block;box-sizing:border-box;${box};${font}${color}${ta}`;
-      const wideWrap = v.wrap && [...v.content].length !== cells(v.content);
+      const wideWrap = v.wrap && [...content].length !== cells(content);
       // Fallback CJK fonts are not 2 cells wide, so each wide character gets an explicit 2-cell box.
       const body = wideWrap
-        ? [...v.content]
+        ? [...content]
             .map((ch) => (cells(ch) > 1 ? `<span style="display:inline-block;width:${2 * t.cell}px">${esc(ch)}</span>` : esc(ch)))
             .join("")
-        : esc(v.content);
+        : esc(content);
       return `<span ${id} style="${css};anchor-name:${dashed(v.id)}">${body}</span>`;
     }
     case "button": {

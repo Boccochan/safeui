@@ -426,7 +426,7 @@ fn eval_call(
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         (
             "stack" | "row" | "text" | "button" | "input" | "toggle" | "select" | "progress"
-            | "int" | "layer",
+            | "int" | "val" | "layer",
             Value::Obj(oat, mut map),
         ) => {
             map.insert("kind".into(), Value::Str(name.into()));

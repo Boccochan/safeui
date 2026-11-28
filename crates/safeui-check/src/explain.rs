@@ -185,6 +185,13 @@ pub const ALL: &[Explanation] = &[
         good: "context: { qty: int({ value: 1, min: 0, max: 9 }) }  with on: { inc: { to: 'cart', set: { qty: '+1' } } }",
     },
     Explanation {
+        code: "SUI0124",
+        title: "int-dependent text cannot be checked",
+        why: "Text that shows an int (val({ key, times, plus })) changes with the value, so the checker renders it for every value in the int's range and needs a fixed `cols` box that fits the widest result. It must reference declared ints with integer factors and cannot wrap.",
+        bad: "text({ id: 't', content: ['Total: $', val({ key: 'qty', times: 12 })] })  // no cols",
+        good: "text({ id: 't', content: ['Total: $', val({ key: 'qty', times: 12 })], cols: 12 })",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -228,10 +235,10 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
