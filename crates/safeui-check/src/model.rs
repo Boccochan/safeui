@@ -4,7 +4,8 @@
 //! reported (never guessed) so the checker never claims more than it knows.
 
 use oxc_ast::ast::{
-    Argument, ArrayExpressionElement, CallExpression, Expression, ObjectPropertyKind, PropertyKey,
+    Argument, ArrayExpressionElement, CallExpression, Declaration, Expression, ObjectPropertyKind,
+    Program, PropertyKey, Statement, VariableDeclarationKind,
 };
 use oxc_span::GetSpan;
 use std::collections::BTreeMap;
@@ -32,13 +33,52 @@ fn unsupported<T>(offset: u32, what: &str) -> Result<T, Unsupported> {
     })
 }
 
-pub fn eval(e: &Expression<'_>) -> Result<Value, Unsupported> {
+pub type Env<'a, 'b> = BTreeMap<String, &'b Expression<'a>>;
+
+const MAX_DEPTH: u32 = 32;
+
+/// Top-level `const NAME = <expr>` declarations (also `export const`).
+pub fn collect_consts<'a, 'b>(program: &'b Program<'a>) -> Env<'a, 'b> {
+    let mut env = Env::new();
+    for stmt in &program.body {
+        let decl = match stmt {
+            Statement::VariableDeclaration(d) => Some(&**d),
+            Statement::ExportDeclaration(e) => match &e.declaration {
+                Declaration::VariableDeclaration(d) => Some(&**d),
+                _ => None,
+            },
+            _ => None,
+        };
+        let Some(decl) = decl else { continue };
+        if decl.kind != VariableDeclarationKind::Const {
+            continue;
+        }
+        for d in &decl.declarations {
+            if let (Some(id), Some(init)) = (d.id.get_binding_identifier(), &d.init) {
+                env.insert(id.name.to_string(), init);
+            }
+        }
+    }
+    env
+}
+
+pub fn eval(e: &Expression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, Unsupported> {
+    if depth > MAX_DEPTH {
+        return unsupported(e.span().start, "reference chain too deep or cyclic");
+    }
     match e {
+        Expression::Identifier(id) => match env.get(id.name.as_str()) {
+            Some(target) => eval(target, env, depth + 1),
+            None => unsupported(
+                id.span.start,
+                &format!("reference to `{}` which is not a top-level const", id.name),
+            ),
+        },
         Expression::StringLiteral(s) => Ok(Value::Str(s.value.to_string())),
         Expression::NumericLiteral(n) => Ok(Value::Num(n.value)),
         Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
-        Expression::ParenthesizedExpression(p) => eval(&p.expression),
-        Expression::TSAsExpression(a) => eval(&a.expression),
+        Expression::ParenthesizedExpression(p) => eval(&p.expression, env, depth),
+        Expression::TSAsExpression(a) => eval(&a.expression, env, depth),
         Expression::ArrayExpression(a) => a
             .elements
             .iter()
@@ -47,7 +87,7 @@ pub fn eval(e: &Expression<'_>) -> Result<Value, Unsupported> {
                     unsupported(s.span.start, "spread element")
                 }
                 ArrayExpressionElement::Elision(el) => unsupported(el.span.start, "array hole"),
-                other => eval(other.to_expression()),
+                other => eval(other.to_expression(), env, depth),
             })
             .collect::<Result<Vec<_>, _>>()
             .map(Value::Arr),
@@ -62,11 +102,11 @@ pub fn eval(e: &Expression<'_>) -> Result<Value, Unsupported> {
                     PropertyKey::StringLiteral(s) => s.value.to_string(),
                     other => return unsupported(other.span().start, "computed property key"),
                 };
-                map.insert(key, eval(&p.value)?);
+                map.insert(key, eval(&p.value, env, depth)?);
             }
             Ok(Value::Obj(o.span.start, map))
         }
-        Expression::CallExpression(c) => eval_call(c),
+        Expression::CallExpression(c) => eval_call(c, env, depth),
         other => unsupported(
             other.span().start,
             "expression that is not a literal or library constructor",
@@ -74,7 +114,7 @@ pub fn eval(e: &Expression<'_>) -> Result<Value, Unsupported> {
     }
 }
 
-fn eval_call(c: &CallExpression<'_>) -> Result<Value, Unsupported> {
+fn eval_call(c: &CallExpression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, Unsupported> {
     let Expression::Identifier(callee) = &c.callee else {
         return unsupported(c.span.start, "call to a non-identifier");
     };
@@ -82,7 +122,7 @@ fn eval_call(c: &CallExpression<'_>) -> Result<Value, Unsupported> {
     let Some(arg) = c.arguments.first() else {
         return unsupported(c.span.start, "constructor call without argument");
     };
-    let arg = eval(arg_expr(arg, c.span.start)?)?;
+    let arg = eval(arg_expr(arg, c.span.start)?, env, depth)?;
     match (name, arg) {
         ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
@@ -102,11 +142,11 @@ fn arg_expr<'a, 'b>(a: &'b Argument<'a>, at: u32) -> Result<&'b Expression<'a>, 
 }
 
 /// Evaluate the first argument of a `machine(...)` call.
-pub fn eval_machine_call(c: &CallExpression<'_>) -> Result<Value, Unsupported> {
+pub fn eval_machine_call(c: &CallExpression<'_>, env: &Env<'_, '_>) -> Result<Value, Unsupported> {
     let Some(arg) = c.arguments.first() else {
         return unsupported(c.span.start, "machine() without argument");
     };
-    eval(arg_expr(arg, c.span.start)?)
+    eval(arg_expr(arg, c.span.start)?, env, 0)
 }
 
 #[derive(Debug, Clone, PartialEq)]

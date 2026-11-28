@@ -43,6 +43,7 @@ pub fn check_source(file: &str, source: &str, rules: &Rules) -> Vec<Diagnostic> 
         file,
         source,
         rules,
+        consts: model::collect_consts(&parsed.program),
         out,
     };
     v.visit_program(&parsed.program);
@@ -63,14 +64,15 @@ pub(crate) fn locate(file: &str, source: &str, offset: u32) -> Location {
     }
 }
 
-struct Checker<'r> {
+struct Checker<'r, 'p> {
     file: &'r str,
     source: &'r str,
     rules: &'r Rules,
+    consts: model::Env<'p, 'p>,
     out: Vec<Diagnostic>,
 }
 
-impl Checker<'_> {
+impl Checker<'_, '_> {
     fn push(
         &mut self,
         code: &str,
@@ -93,7 +95,7 @@ impl Checker<'_> {
     }
 }
 
-impl<'a> Visit<'a> for Checker<'_> {
+impl<'a> Visit<'a> for Checker<'_, '_> {
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
             self.check_machine_call(it);
@@ -180,10 +182,11 @@ impl<'a> Visit<'a> for Checker<'_> {
     }
 }
 
-impl Checker<'_> {
+impl Checker<'_, '_> {
     /// SUI-SPEC-M-EXTRACT: evaluate statically or report what could not be evaluated.
     fn check_machine_call(&mut self, call: &CallExpression<'_>) {
-        let extracted = model::eval_machine_call(call).and_then(|v| model::machine_from_value(&v));
+        let extracted = model::eval_machine_call(call, &self.consts)
+            .and_then(|v| model::machine_from_value(&v));
         match extracted {
             Ok(m) => {
                 let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
@@ -211,14 +214,16 @@ fn join_steps(steps: &[u32]) -> String {
         .join(", ")
 }
 
-struct Collector {
+struct Collector<'p> {
+    consts: model::Env<'p, 'p>,
     machines: Vec<model::Machine>,
 }
 
-impl<'a> Visit<'a> for Collector {
+impl<'a> Visit<'a> for Collector<'_> {
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
-            if let Ok(m) = model::eval_machine_call(it).and_then(|v| model::machine_from_value(&v))
+            if let Ok(m) = model::eval_machine_call(it, &self.consts)
+                .and_then(|v| model::machine_from_value(&v))
             {
                 self.machines.push(m);
             }
@@ -235,7 +240,10 @@ pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_c
     if parsed.diagnostics.has_errors() {
         return vec![];
     }
-    let mut c = Collector { machines: vec![] };
+    let mut c = Collector {
+        consts: model::collect_consts(&parsed.program),
+        machines: vec![],
+    };
     c.visit_program(&parsed.program);
     c.machines
         .iter()

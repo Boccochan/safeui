@@ -86,3 +86,29 @@ fn layout_metrics_are_fixed() {
     assert!(bad.iter().any(|d| d.code == "SUI0100"));
     assert!(ok.iter().all(|d| d.code != "SUI0100"));
 }
+
+#[test]
+fn const_references_are_resolved_and_still_checked() {
+    // SUI-SPEC-M-CONST
+    let src = read("examples/dynamic-const/checkout.ts");
+    let d = run(&src);
+    assert_eq!(codes(&d), vec!["SUI0100"], "{d:?}");
+    assert!(d[0].message.contains("`notice` covers button `pay`"));
+    // Moving the layer fixes it, proving the const was really evaluated.
+    assert!(run(&src.replace("top-start", "bottom-end")).is_empty());
+}
+
+#[test]
+fn unresolvable_references_stay_needs_review() {
+    // SUI-SPEC-M-CONST
+    let cases = [
+        "let v = text({ id: \"t\", content: \"x\" }); machine({ id: \"m\", initial: \"a\", states: { a: { view: v, on: {} } } });",
+        "const a = b; const b = a; machine({ id: \"m\", initial: \"a\", states: { a: { view: a, on: {} } } });",
+        "machine({ id: \"m\", initial: \"a\", states: { a: { view: imported, on: {} } } });",
+    ];
+    for src in cases {
+        let d = run(src);
+        assert_eq!(codes(&d), vec!["SUI0105"], "{src}: {d:?}");
+        assert_eq!(d[0].severity, Severity::NeedsReview);
+    }
+}

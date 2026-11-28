@@ -2,6 +2,7 @@
 //! Specs: SUI-SPEC-CLI-CHECK, SUI-SPEC-CLI-EXPLAIN, SUI-SPEC-CLI-RULES, SUI-SPEC-MCP.
 
 mod components;
+mod diff;
 mod mcp;
 
 use safeui_check::{check_source, explain::explain};
@@ -86,6 +87,18 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             let rules = load_rules(&rules_path()?)?;
             println!("{}", layout_json(&rules, &opts.paths)?);
             Ok(0)
+        }
+        "diff" => {
+            let [a, b] = opts.paths.as_slice() else {
+                return Err("usage: safeui diff <before.json> <after.json>".into());
+            };
+            let read = |p: &String| -> Result<serde_json::Value, String> {
+                let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
+                serde_json::from_str(&t).map_err(|e| format!("{p} is not valid JSON: {e}"))
+            };
+            let changes = diff::diff(&read(a)?, &read(b)?)?;
+            println!("{}", serde_json::json!({ "changes": changes }));
+            Ok(u8::from(!changes.is_empty()))
         }
         "hook" => hook(&opts),
         "mcp" => {

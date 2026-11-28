@@ -25,6 +25,7 @@ One item = one spec id = one PR. `cargo verify` must be green.
 
 ## Next
 - [ ] CI job that runs `cargo xtask oracle` with a pinned browser
-- [ ] machine(): resolve `const` references instead of reporting SUI0105
+- [x] machine(): resolve `const` references (SUI-SPEC-M-CONST)
 - [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)
 - [ ] review viewer, structural diff, SARIF
+- [x] `safeui diff` structural layout diff (moves\/resizes\/adds\/removes); still TODO: root-cause reduction, framed PNG export, side-by-side screenshot viewer
