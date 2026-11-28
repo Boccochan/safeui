@@ -1604,3 +1604,34 @@ fn set_works_on_plain_string_keys() {
         "SUI0123"
     ));
 }
+
+#[test]
+fn button_labels_can_follow_a_value_in_a_fixed_box() {
+    // SUI-SPEC-M-BUTTON-LABEL
+    let rules = rules_with_layers();
+    let src = read("examples/screens/settings-switches.ts");
+    assert!(
+        check_source("s.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("s.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("s.ts", &src, &rules);
+    // 3 columns * 8 + 32 = 56 wide, 40 high, whatever the label says
+    assert_eq!(l.len(), 1, "no `when` pairs: one variant");
+    let b = l[0].nodes.iter().find(|(i, _)| i == "r1-b").unwrap().1;
+    assert_eq!((b.w, b.h), (56.0, 40.0));
+    let has = |s: &str, code: &str| {
+        check_source("s.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // "Off" is 3 cells: 2 columns are too narrow; a value label without cols is not checkable
+    assert!(has(
+        &src.replace("cols: 3, onPress: ev", "cols: 2, onPress: ev"),
+        "SUI0109"
+    ));
+    assert!(has(
+        &src.replace("cols: 3, onPress: ev", "onPress: ev"),
+        "SUI0124"
+    ));
+}

@@ -140,7 +140,10 @@ export type ButtonView = {
   readonly id: string;
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
-  readonly label: string;
+  /** A string, or parts mixing strings and `val` (then `cols` is required, SUI0124; SUI-SPEC-M-BUTTON-LABEL). */
+  readonly label: string | readonly (string | ValExpr)[];
+  /** Fixed label width in display columns (the button is 8px per column + 32px, or + 16px compact). */
+  readonly cols?: number;
   /** Name of the statechart event sent when pressed. The state's `on` must handle it. */
   readonly onPress: string;
   /** `compact`: 8px per cell + 16px wide and 32px high instead of + 32px and 40px (dense grids, SUI-SPEC-M-COMPACT). */
