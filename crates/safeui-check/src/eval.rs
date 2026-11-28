@@ -9,8 +9,8 @@
 
 use oxc_ast::ast::{
     Argument, ArrayExpressionElement, ArrowFunctionBody, BinaryOperator, CallExpression,
-    Declaration, Expression, Function, FunctionBody, ObjectPropertyKind, Program, PropertyKey,
-    Statement, VariableDeclarationKind,
+    Declaration, Expression, Function, FunctionBody, LogicalOperator, ObjectPropertyKind, Program,
+    PropertyKey, Statement, UnaryOperator, VariableDeclarationKind,
 };
 use oxc_span::GetSpan;
 use std::cell::Cell;
@@ -23,6 +23,8 @@ pub enum Value {
     Str(String),
     Num(f64),
     Bool(bool),
+    /// `undefined` / `null`: an object property with this value is left out.
+    Undef,
 }
 
 /// A construct that cannot be evaluated statically.
@@ -165,7 +167,33 @@ fn as_text(v: &Value, at: u32) -> Result<String, Unsupported> {
         Value::Str(s) => Ok(s.clone()),
         Value::Num(n) => Ok(num_text(*n)),
         Value::Bool(b) => Ok(b.to_string()),
+        Value::Undef => Ok("undefined".to_string()),
         _ => unsupported(at, "an object or array cannot be turned into text"),
+    }
+}
+
+/// JavaScript truthiness of a statically known value.
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Bool(b) => *b,
+        Value::Str(s) => !s.is_empty(),
+        Value::Num(n) => *n != 0.0 && !n.is_nan(),
+        Value::Undef => false,
+        Value::Obj(..) | Value::Arr(_) => true,
+    }
+}
+
+/// `===` on primitives; objects and arrays are not compared (identity is not statically known).
+fn same(l: &Value, r: &Value, at: u32) -> Result<bool, Unsupported> {
+    match (l, r) {
+        (Value::Str(a), Value::Str(b)) => Ok(a == b),
+        (Value::Num(a), Value::Num(b)) => Ok(a == b),
+        (Value::Bool(a), Value::Bool(b)) => Ok(a == b),
+        (Value::Undef, Value::Undef) => Ok(true),
+        (Value::Obj(..) | Value::Arr(_), _) | (_, Value::Obj(..) | Value::Arr(_)) => {
+            unsupported(at, "objects and arrays cannot be compared")
+        }
+        _ => Ok(false),
     }
 }
 
@@ -182,6 +210,9 @@ fn eval(e: &Expression<'_>, sc: &Scope<'_, '_, '_>, depth: u32) -> Result<Value,
         Expression::Identifier(id) => {
             if let Some(v) = sc.locals.get(id.name.as_str()) {
                 return Ok(v.clone());
+            }
+            if id.name == "undefined" && !sc.globals.contains_key("undefined") {
+                return Ok(Value::Undef);
             }
             match sc.globals.get(id.name.as_str()) {
                 Some(Binding::Expr(target)) => {
@@ -246,20 +277,64 @@ fn eval(e: &Expression<'_>, sc: &Scope<'_, '_, '_>, depth: u32) -> Result<Value,
                 (BinaryOperator::Multiplication, Value::Num(x), Value::Num(y)) => {
                     Ok(Value::Num(x * y))
                 }
+                (BinaryOperator::Division, Value::Num(x), Value::Num(y)) if *y != 0.0 => {
+                    Ok(Value::Num(x / y))
+                }
+                (BinaryOperator::Remainder, Value::Num(x), Value::Num(y)) if *y != 0.0 => {
+                    Ok(Value::Num(x % y))
+                }
+                (BinaryOperator::StrictEquality | BinaryOperator::Equality, _, _) => {
+                    Ok(Value::Bool(same(&l, &r, at)?))
+                }
+                (BinaryOperator::StrictInequality | BinaryOperator::Inequality, _, _) => {
+                    Ok(Value::Bool(!same(&l, &r, at)?))
+                }
+                (BinaryOperator::LessThan, Value::Num(x), Value::Num(y)) => Ok(Value::Bool(x < y)),
+                (BinaryOperator::LessEqualThan, Value::Num(x), Value::Num(y)) => {
+                    Ok(Value::Bool(x <= y))
+                }
+                (BinaryOperator::GreaterThan, Value::Num(x), Value::Num(y)) => {
+                    Ok(Value::Bool(x > y))
+                }
+                (BinaryOperator::GreaterEqualThan, Value::Num(x), Value::Num(y)) => {
+                    Ok(Value::Bool(x >= y))
+                }
                 _ => unsupported(
                     at,
-                    "only string/number `+`, number `-` and `*` are supported",
+                    "supported operators: string/number `+`, number `- * / %`, `=== !== == !=`, number `< <= > >=`, `&& || ??` and `!`",
                 ),
             }
         }
-        Expression::ConditionalExpression(c) => match eval(&c.test, sc, depth + 1)? {
-            Value::Bool(true) => eval(&c.consequent, sc, depth + 1),
-            Value::Bool(false) => eval(&c.alternate, sc, depth + 1),
-            _ => unsupported(
-                c.test.span().start,
-                "a condition must be a statically known boolean",
-            ),
-        },
+        Expression::ConditionalExpression(c) => {
+            if truthy(&eval(&c.test, sc, depth + 1)?) {
+                eval(&c.consequent, sc, depth + 1)
+            } else {
+                eval(&c.alternate, sc, depth + 1)
+            }
+        }
+        Expression::LogicalExpression(l) => {
+            let left = eval(&l.left, sc, depth + 1)?;
+            let take_left = match l.operator {
+                LogicalOperator::And => !truthy(&left),
+                LogicalOperator::Or => truthy(&left),
+                LogicalOperator::Coalesce => !matches!(left, Value::Undef),
+            };
+            if take_left {
+                Ok(left)
+            } else {
+                eval(&l.right, sc, depth + 1)
+            }
+        }
+        Expression::UnaryExpression(u) => {
+            let v = eval(&u.argument, sc, depth + 1)?;
+            match (u.operator, &v) {
+                (UnaryOperator::LogicalNot, _) => Ok(Value::Bool(!truthy(&v))),
+                (UnaryOperator::UnaryNegation, Value::Num(n)) => Ok(Value::Num(-n)),
+                (UnaryOperator::UnaryPlus, Value::Num(n)) => Ok(Value::Num(*n)),
+                _ => unsupported(at, "supported unary operators: `!`, and `-`/`+` on numbers"),
+            }
+        }
+        Expression::NullLiteral(_) => Ok(Value::Undef),
         Expression::ArrayExpression(a) => {
             let mut items = Vec::new();
             for el in &a.elements {
@@ -282,15 +357,31 @@ fn eval(e: &Expression<'_>, sc: &Scope<'_, '_, '_>, depth: u32) -> Result<Value,
         Expression::ObjectExpression(o) => {
             let mut map = BTreeMap::new();
             for p in &o.properties {
-                let ObjectPropertyKind::ObjectProperty(p) = p else {
-                    return unsupported(o.span.start, "spread in object");
+                let p = match p {
+                    ObjectPropertyKind::ObjectProperty(p) => p,
+                    ObjectPropertyKind::SpreadProperty(sp) => {
+                        // spreading a statically known object (e.g. shared event maps)
+                        match eval(&sp.argument, sc, depth + 1)? {
+                            Value::Obj(_, inner) => map.extend(inner),
+                            Value::Undef => {}
+                            _ => return unsupported(sp.span.start, "spread of a non-object"),
+                        }
+                        continue;
+                    }
                 };
                 let key = match &p.key {
                     PropertyKey::StaticIdentifier(i) => i.name.to_string(),
                     PropertyKey::StringLiteral(s) => s.value.to_string(),
                     other => return unsupported(other.span().start, "computed property key"),
                 };
-                map.insert(key, eval(&p.value, sc, depth + 1)?);
+                match eval(&p.value, sc, depth + 1)? {
+                    Value::Undef => {
+                        map.remove(&key);
+                    }
+                    v => {
+                        map.insert(key, v);
+                    }
+                }
             }
             Ok(Value::Obj(o.span.start, map))
         }
@@ -306,6 +397,29 @@ fn eval(e: &Expression<'_>, sc: &Scope<'_, '_, '_>, depth: u32) -> Result<Value,
                 _ => unsupported(
                     at,
                     "member access is supported on known objects and `.length`",
+                ),
+            }
+        }
+        Expression::ComputedMemberExpression(m) => {
+            let obj = eval(&m.object, sc, depth + 1)?;
+            let idx = eval(&m.expression, sc, depth + 1)?;
+            match (&obj, &idx) {
+                (Value::Arr(items), Value::Num(i)) if *i >= 0.0 && i.fract() == 0.0 => items
+                    .get(*i as usize)
+                    .cloned()
+                    .map_or_else(|| unsupported(at, "array index out of range"), Ok),
+                (Value::Str(s), Value::Num(i)) if *i >= 0.0 && i.fract() == 0.0 => s
+                    .chars()
+                    .nth(*i as usize)
+                    .map(|c| Value::Str(c.to_string()))
+                    .map_or_else(|| unsupported(at, "string index out of range"), Ok),
+                (Value::Obj(_, map), Value::Str(k)) => map.get(k).cloned().map_or_else(
+                    || unsupported(at, &format!("the object has no field `{k}`")),
+                    Ok,
+                ),
+                _ => unsupported(
+                    at,
+                    "indexing is supported on known arrays/strings with a number and objects with a string",
                 ),
             }
         }
@@ -331,17 +445,16 @@ fn call(
     sc: &Scope<'_, '_, '_>,
     depth: u32,
     at: u32,
+    outer: Option<&Locals>,
 ) -> Result<Value, Unsupported> {
     let (params, arrow, body) = match f {
         Callable::Arrow(p, e) => (p, Some(*e), None),
         Callable::Body(p, b) => (p, None, Some(*b)),
     };
-    let mut locals = Locals::new();
+    // an inline callback sees the enclosing function's parameters and consts (closure)
+    let mut locals = outer.cloned().unwrap_or_default();
     for (i, p) in params.iter().enumerate() {
-        locals.insert(
-            p.clone(),
-            args.get(i).cloned().unwrap_or(Value::Bool(false)),
-        );
+        locals.insert(p.clone(), args.get(i).cloned().unwrap_or(Value::Undef));
     }
     if args.len() > params.len() {
         // extra arguments (like the index passed to `.map`) are ignored
@@ -400,10 +513,50 @@ fn eval_call(
     let at = c.span.start;
     // `array.map(fn)` over a statically known array.
     if let Expression::StaticMemberExpression(m) = &c.callee {
-        if m.property.name == "map" {
-            return eval_map(c, &m.object, sc, depth);
+        if let (Expression::Identifier(o), "from") = (&m.object, m.property.name.as_str()) {
+            if o.name == "Array" {
+                return eval_array_from(c, sc, depth);
+            }
         }
-        return unsupported(at, &format!("method call `.{}`", m.property.name));
+        return match m.property.name.as_str() {
+            "map" | "filter" => eval_map(c, &m.object, sc, depth, m.property.name == "filter"),
+            "join" => {
+                let Value::Arr(items) = eval(&m.object, sc, depth + 1)? else {
+                    return unsupported(at, "`.join` is supported on statically known arrays");
+                };
+                let sep = match c.arguments.first() {
+                    Some(a) => as_text(&eval(arg_expr(a, at)?, sc, depth + 1)?, at)?,
+                    None => ",".to_string(),
+                };
+                let parts: Result<Vec<String>, _> = items.iter().map(|v| as_text(v, at)).collect();
+                Ok(Value::Str(parts?.join(&sep)))
+            }
+            "includes" => {
+                let hay = eval(&m.object, sc, depth + 1)?;
+                let Some(a) = c.arguments.first() else {
+                    return unsupported(at, "`.includes` needs an argument");
+                };
+                let needle = eval(arg_expr(a, at)?, sc, depth + 1)?;
+                match (&hay, &needle) {
+                    (Value::Arr(items), _) => {
+                        for it in items {
+                            if same(it, &needle, at)? {
+                                return Ok(Value::Bool(true));
+                            }
+                        }
+                        Ok(Value::Bool(false))
+                    }
+                    (Value::Str(h), Value::Str(n)) => Ok(Value::Bool(h.contains(n.as_str()))),
+                    _ => unsupported(at, "`.includes` is supported on arrays and strings"),
+                }
+            }
+            other => unsupported(
+                at,
+                &format!(
+                    "method call `.{other}` (supported: map, filter, join, includes, Array.from)"
+                ),
+            ),
+        };
     }
     let Expression::Identifier(callee) = &c.callee else {
         return unsupported(at, "call to a non-identifier");
@@ -415,7 +568,7 @@ fn eval_call(
         for a in &c.arguments {
             args.push(eval(arg_expr(a, at)?, sc, depth + 1)?);
         }
-        return call(f, args, sc, depth, at);
+        return call(f, args, sc, depth, at, None);
     }
     let Some(arg) = c.arguments.first() else {
         return unsupported(at, "constructor call without argument");
@@ -441,33 +594,95 @@ fn eval_map(
     object: &Expression<'_>,
     sc: &Scope<'_, '_, '_>,
     depth: u32,
+    filter: bool,
 ) -> Result<Value, Unsupported> {
     let at = c.span.start;
     let Value::Arr(items) = eval(object, sc, depth + 1)? else {
-        return unsupported(at, "`.map` is supported on statically known arrays");
+        return unsupported(
+            at,
+            "`.map`/`.filter` are supported on statically known arrays",
+        );
     };
-    let Some(first) = c.arguments.first() else {
-        return unsupported(at, "`.map` needs a function argument");
+    let (callable, inline) = callback(c, sc, at)?;
+    let outer = inline.then_some(sc.locals);
+    let mut out = Vec::new();
+    for (i, item) in items.into_iter().enumerate() {
+        let r = call(
+            &callable,
+            vec![item.clone(), Value::Num(i as f64)],
+            sc,
+            depth + 1,
+            at,
+            outer,
+        )?;
+        if filter {
+            if truthy(&r) {
+                out.push(item);
+            }
+        } else {
+            out.push(r);
+        }
+    }
+    Ok(Value::Arr(out))
+}
+
+/// The callback argument of `.map`/`.filter`/`Array.from`: an inline function (which closes over
+/// the enclosing locals) or a helper name. The flag says whether it is inline.
+fn callback<'a, 'b>(
+    c: &'b CallExpression<'a>,
+    sc: &Scope<'_, 'a, 'b>,
+    at: u32,
+) -> Result<(Callable<'a, 'b>, bool), Unsupported> {
+    let Some(first) = c.arguments.get(if is_array_from(c) { 1 } else { 0 }) else {
+        return unsupported(at, "a function argument is needed");
     };
     let f = arg_expr(first, at)?;
-    let callable = match (callable_from_expr(f), f) {
-        (Some(cb), _) => cb,
+    match (callable_from_expr(f), f) {
+        (Some(cb), _) => Ok((cb, true)),
         (None, Expression::Identifier(id)) => match sc.globals.get(id.name.as_str()) {
-            Some(Binding::Func(cb)) => cb.clone(),
+            Some(Binding::Func(cb)) => Ok((cb.clone(), false)),
+            _ => unsupported(f.span().start, "needs an inline function or a helper name"),
+        },
+        _ => unsupported(f.span().start, "needs an inline function or a helper name"),
+    }
+}
+
+fn is_array_from(c: &CallExpression<'_>) -> bool {
+    matches!(&c.callee, Expression::StaticMemberExpression(m)
+        if m.property.name == "from" && matches!(&m.object, Expression::Identifier(o) if o.name == "Array"))
+}
+
+/// `Array.from({ length: n }, (_, i) => ...)` or `Array.from(array)`.
+fn eval_array_from(
+    c: &CallExpression<'_>,
+    sc: &Scope<'_, '_, '_>,
+    depth: u32,
+) -> Result<Value, Unsupported> {
+    let at = c.span.start;
+    let Some(first) = c.arguments.first() else {
+        return unsupported(at, "`Array.from` needs an argument");
+    };
+    let src = eval(arg_expr(first, at)?, sc, depth + 1)?;
+    let items: Vec<Value> = match src {
+        Value::Arr(items) => items,
+        Value::Obj(_, m) => match m.get("length") {
+            Some(Value::Num(n)) if *n >= 0.0 && *n <= 1000.0 => {
+                vec![Value::Undef; *n as usize]
+            }
             _ => {
                 return unsupported(
-                    f.span().start,
-                    "`.map` needs an inline function or a helper name",
+                    at,
+                    "`Array.from` needs an array or { length: n } (n <= 1000)",
                 )
             }
         },
-        _ => {
-            return unsupported(
-                f.span().start,
-                "`.map` needs an inline function or a helper name",
-            )
-        }
+        _ => return unsupported(at, "`Array.from` needs an array or { length: n }"),
     };
+    if c.arguments.len() < 2 {
+        return Ok(Value::Arr(items));
+    }
+    let (callable, inline) = callback(c, sc, at)?;
+    let outer = inline.then_some(sc.locals);
     let mut out = Vec::new();
     for (i, item) in items.into_iter().enumerate() {
         out.push(call(
@@ -476,6 +691,7 @@ fn eval_map(
             sc,
             depth + 1,
             at,
+            outer,
         )?);
     }
     Ok(Value::Arr(out))
