@@ -25,8 +25,7 @@ which layer produced the verdict:
 4. **Computed-style oracle (new):** every node's computed style (colour, background, font, border,
    radius, opacity, display, z-order, pointer-events) equals the prediction, so a breakage that keeps the
    rectangles but changes the look is caught.
-5. **Pixel snapshots (new):** deterministic rendering (pinned Chromium + pinned fonts) of the states
-   matrix (default/hover/focus/active/disabled/error/empty/loading x viewport x theme x locale);
+5. **Pixel snapshots (new):** the checker's own deterministic rasterisation of the states matrix, calibrated against pinned Chromium + pinned fonts within a tolerance: (default/hover/focus/active/disabled/error/empty/loading x viewport x theme x locale);
    snapshot changes need maintainer approval (already a rule in CLAUDE.md).
 6. **Interactive-state matrix (new):** hover/focus/active/disabled/focus-visible are first-class states
    of every control, rendered and checked like any other variant.
