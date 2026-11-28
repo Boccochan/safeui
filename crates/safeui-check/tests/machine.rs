@@ -1688,3 +1688,41 @@ fn computed_property_keys_are_evaluated_when_static() {
         "{d:?}"
     );
 }
+
+#[test]
+fn builtins_are_evaluated_and_val_on_a_string_key_points_to_choice() {
+    // SUI-SPEC-M-EVAL-BUILTINS, SUI-SPEC-M-VAL-KEY-HELP
+    let rules = rules_with_layers();
+    let view = |content: &str| {
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", context: {{ plan: \"None\" }}, states: {{ a: {{ view: text({{ id: \"t\", content: {content}, cols: 8 }}), on: {{}} }} }} }});"
+        )
+    };
+    let l = |content: &str| safeui_check::machine_layouts("m.ts", &view(content), &rules);
+    // String/Number/Math produce the text the layout is computed from (cols fixes the width: check no SUI0105)
+    for ok in [
+        "String(7) + \"x\"",
+        "String(Math.max(3, 9)) + \"%\"",
+        "\"n\" + Number(\"4\")",
+        "String(Math.round(2.5)) + String(Math.floor(2.9)) + String(Math.abs(-1))",
+    ] {
+        let d = check_source("m.ts", &view(ok), &rules);
+        assert!(d.iter().all(|x| x.code != "SUI0105"), "{ok}: {d:?}");
+        assert_eq!(l(ok).len(), 1);
+    }
+    // a non-static argument is still asked for review and names what is supported
+    let d = check_source("m.ts", &view("String(Math.sqrt(4))"), &rules);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0105" && x.message.contains("Math")),
+        "{d:?}"
+    );
+    // val on a plain string key: the help names choice
+    let d = check_source("m.ts", &view("[val({ key: \"plan\" })]"), &rules);
+    let hit = d.iter().find(|x| x.code == "SUI0124").expect("SUI0124");
+    assert!(
+        hit.help.as_deref().unwrap().contains("choice("),
+        "{:?}",
+        hit.help
+    );
+}
