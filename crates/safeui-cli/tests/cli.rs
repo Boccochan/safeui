@@ -110,3 +110,18 @@ fn output_is_identical_for_any_thread_count() {
         assert_eq!(one, with_threads(n), "threads={n}");
     }
 }
+
+#[test]
+fn project_rules_file_is_the_same_as_the_example_rules() {
+    // SUI-SPEC-RULES-SYNC
+    let read = |p: &str| {
+        std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(p),
+        )
+        .unwrap()
+        .replace("\r\n", "\n")
+    };
+    assert_eq!(read("safeui.rules.yaml"), read("examples/rules.yaml"));
+}
