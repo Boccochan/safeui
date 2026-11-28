@@ -1129,3 +1129,29 @@ fn many_when_conditions_are_checked_by_sampling_and_reported_for_review() {
         .iter()
         .any(|x| x.code == "SUI0118"));
 }
+
+#[test]
+fn compact_buttons_fit_a_seven_column_calendar() {
+    // SUI-SPEC-M-COMPACT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/calendar.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    let r = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    // "1" is one cell: 8 + 16 wide, 32 high; "21" is two cells: 32 wide
+    assert_eq!((r("d1").w, r("d1").h), (24.0, 32.0));
+    assert_eq!(r("d21").w, 32.0);
+    // seven equal columns: (360 - 2*12) / 7 = 48 each, the last column ends inside the viewport
+    assert_eq!(r("c1").w, 48.0);
+    assert!(r("c7").x + r("c7").w <= 360.0);
+    // with regular buttons a two-digit day fills its whole 48px column (cells touch); compact leaves air
+    let regular = src.replace(", size: \"compact\"", "");
+    let lr = safeui_check::machine_layouts("c.ts", &regular, &rules);
+    let rr = |id: &str| lr[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(rr("d21").w, rr("c21").w);
+    assert!(r("d21").w < r("c21").w);
+}

@@ -122,6 +122,8 @@ export type ButtonView = {
   readonly label: string;
   /** Name of the statechart event sent when pressed. The state's `on` must handle it. */
   readonly onPress: string;
+  /** `compact`: 8px per cell + 16px wide and 32px high instead of + 32px and 40px (dense grids, SUI-SPEC-M-COMPACT). */
+  readonly size?: "regular" | "compact";
   /** Value passed with the event; a transition can store it with `set: { key: "$arg" }` (SUI-SPEC-M-EVENT-ARG). */
   readonly arg?: string | number;
   readonly background?: ColorToken;

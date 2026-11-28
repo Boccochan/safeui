@@ -24,6 +24,8 @@ impl Rect {
 const MARGIN: f64 = 16.0;
 const TEXT_H: f64 = 20.0;
 const BUTTON_H: f64 = 40.0;
+/// Compact button: 8px per cell + 16px wide, 32px high.
+const COMPACT_H: f64 = 32.0;
 /// Toggle: a 20px square, an 8px gap, then the label (SUI-SPEC-M-TOGGLE).
 const TOGGLE_BOX: f64 = 20.0;
 const TOGGLE_GAP: f64 = 8.0;
@@ -171,6 +173,7 @@ fn layer_content(n: &Node) -> (f64, f64) {
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
         Kind::Text => text_size(n),
+        Kind::Button if n.compact => (8.0 * cells(&n.label) + 16.0, COMPACT_H),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
