@@ -8,80 +8,120 @@ use std::collections::BTreeMap;
 /// Most int values enumerated per text; more is SUI0124.
 const MAX_INT_VALUES: i64 = 256;
 
-/// Render the parts of a context-dependent text for one assignment of values (ints are printed as
-/// `key * times + plus`, choices as the option itself).
+/// Values a key can take when a text is rendered for every combination.
+fn domain(
+    key: &str,
+    ints: &BTreeMap<String, IntSpec>,
+    choices: &BTreeMap<String, ChoiceSpec>,
+) -> Vec<String> {
+    if let Some(i) = ints.get(key) {
+        ((i.min as i64)..=(i.max as i64))
+            .map(|v| v.to_string())
+            .collect()
+    } else if let Some(c) = choices.get(key) {
+        c.options.clone()
+    } else {
+        // plain string key used only through `count`: empty or non-empty is all that matters
+        vec![String::new(), "on".to_string()]
+    }
+}
+
+/// Render the parts of a context-dependent text for one assignment of values.
 fn render_parts(
     parts: &[Part],
     values: &BTreeMap<String, String>,
     ints: &BTreeMap<String, IntSpec>,
 ) -> String {
+    let num = |k: &String| values[k].parse::<f64>().unwrap_or(0.0);
     parts
         .iter()
         .map(|p| match p {
             Part::Lit(s) => s.clone(),
             Part::Val { key, times, plus } if ints.contains_key(key) => {
-                let v: f64 = values[key].parse().unwrap_or(0.0);
-                format!("{}", (v * times + plus) as i64)
+                format!("{}", (num(key) * times + plus) as i64)
             }
             Part::Val { key, .. } => values[key].clone(),
+            Part::Sum { terms, plus } => {
+                let t: f64 = terms.iter().map(|(k, x)| num(k) * x).sum();
+                format!("{}", (t + plus) as i64)
+            }
+            Part::Count { keys, empty } => {
+                let n = keys
+                    .iter()
+                    .filter(|k| values[*k].is_empty() == *empty)
+                    .count();
+                format!("{n}")
+            }
         })
         .collect()
 }
 
 /// For texts with context-dependent parts: set `label` to the widest rendering over every reachable
-/// combination of int values and choice options (so the usual width checks apply), or record why
-/// that is impossible.
+/// combination of int values, choice options and on/off keys (so the usual width checks apply), or
+/// record why that is impossible.
 fn widen_texts(
     n: &mut Node,
     ints: &BTreeMap<String, IntSpec>,
     choices: &BTreeMap<String, ChoiceSpec>,
 ) {
     if n.kind == Kind::Text && !n.parts.is_empty() {
-        let mut keys: Vec<&String> = n
-            .parts
-            .iter()
-            .filter_map(|p| match p {
-                Part::Val { key, .. } => Some(key),
-                Part::Lit(_) => None,
-            })
-            .collect();
-        keys.sort();
-        keys.dedup();
+        let mut keys: Vec<String> = Vec::new();
         let mut problem = None;
         for p in &n.parts {
-            if let Part::Val { key, times, plus } = p {
-                if !ints.contains_key(key) && !choices.contains_key(key) {
-                    problem = Some(format!("`{key}` is not an int or choice in `context`"));
-                } else if ints.contains_key(key) && (times.fract() != 0.0 || plus.fract() != 0.0) {
-                    problem = Some("`times` and `plus` must be integers".to_string());
-                } else if choices.contains_key(key) && (*times != 1.0 || *plus != 0.0) {
-                    problem = Some("a choice is shown as is: no `times`/`plus`".to_string());
+            match p {
+                Part::Lit(_) => {}
+                Part::Val { key, times, plus } => {
+                    keys.push(key.clone());
+                    if !ints.contains_key(key) && !choices.contains_key(key) {
+                        problem = Some(format!("`{key}` is not an int or choice in `context`"));
+                    } else if ints.contains_key(key)
+                        && (times.fract() != 0.0 || plus.fract() != 0.0)
+                    {
+                        problem = Some("`times` and `plus` must be integers".to_string());
+                    } else if choices.contains_key(key) && (*times != 1.0 || *plus != 0.0) {
+                        problem = Some("a choice is shown as is: no `times`/`plus`".to_string());
+                    }
+                }
+                Part::Sum { terms, plus } => {
+                    for (k, x) in terms {
+                        keys.push(k.clone());
+                        if !ints.contains_key(k) {
+                            problem = Some(format!("`{k}` in `terms` is not an int in `context`"));
+                        } else if x.fract() != 0.0 {
+                            problem = Some("`times` must be an integer".to_string());
+                        }
+                    }
+                    if plus.fract() != 0.0 {
+                        problem = Some("`plus` must be an integer".to_string());
+                    }
+                }
+                Part::Count { keys: ks, .. } => {
+                    for k in ks {
+                        keys.push(k.clone());
+                        if ints.contains_key(k) || choices.contains_key(k) {
+                            problem = Some(format!("`count` needs plain string keys (toggles, inputs); `{k}` is an int or choice"));
+                        }
+                    }
                 }
             }
         }
+        keys.sort();
+        keys.dedup();
         if n.wrap {
             problem = Some("context-dependent text cannot `wrap`".to_string());
         } else if n.cols.is_none() {
             problem = Some("context-dependent text needs a fixed `cols` width".to_string());
         }
         if problem.is_none() {
-            let value_lists: Vec<Vec<String>> = keys
-                .iter()
-                .map(|k| match ints.get(*k) {
-                    Some(i) => ((i.min as i64)..=(i.max as i64))
-                        .map(|v| v.to_string())
-                        .collect(),
-                    None => choices[*k].options.clone(),
-                })
-                .collect();
-            let total: i64 = value_lists
+            let lists: Vec<Vec<String>> = keys.iter().map(|k| domain(k, ints, choices)).collect();
+            let total: i64 = lists
                 .iter()
                 .map(|l| l.len().max(1) as i64)
                 .try_fold(1i64, |a, c| a.checked_mul(c))
                 .unwrap_or(i64::MAX);
             if total > MAX_INT_VALUES {
                 problem = Some(format!(
-                    "its ints/choices have {total} combinations; at most {MAX_INT_VALUES} are checked"
+                    "its ints/choices/keys have {total} combinations; at most {MAX_INT_VALUES} are checked"
                 ));
             } else {
                 let mut cur = vec![0usize; keys.len()];
@@ -92,7 +132,7 @@ fn widen_texts(
                         .iter()
                         .zip(&cur)
                         .enumerate()
-                        .map(|(i, (k, j))| ((*k).clone(), value_lists[i][*j].clone()))
+                        .map(|(i, (k, j))| (k.clone(), lists[i][*j].clone()))
                         .collect();
                     let s = render_parts(&n.parts, &assign, ints);
                     let w = crate::machine_check::cells(&s);
@@ -107,7 +147,7 @@ fn widen_texts(
                         }
                         i -= 1;
                         cur[i] += 1;
-                        if cur[i] < value_lists[i].len() {
+                        if cur[i] < lists[i].len() {
                             break;
                         }
                         cur[i] = 0;
@@ -209,11 +249,21 @@ pub enum Kind {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Part {
     Lit(String),
-    /// `key * times + plus`, printed as an integer.
+    /// `key * times + plus`, printed as an integer (an int), or a choice printed as is.
     Val {
         key: String,
         times: f64,
         plus: f64,
+    },
+    /// `sum(key * times) + plus` over several ints (SUI-SPEC-M-VAL-SUM).
+    Sum {
+        terms: Vec<(String, f64)>,
+        plus: f64,
+    },
+    /// How many of the keys are non-empty (or empty when `empty`), e.g. toggles that are on.
+    Count {
+        keys: Vec<String>,
+        empty: bool,
     },
 }
 
@@ -433,6 +483,34 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     for it in items {
                         n.parts.push(match it {
                             Value::Str(s) => Part::Lit(s.clone()),
+                            Value::Obj(_, o) if o.contains_key("terms") => {
+                                let Some(Value::Arr(ts)) = o.get("terms") else {
+                                    return unsupported(at, "`terms` must be an array of { key, times? }");
+                                };
+                                let mut terms = Vec::new();
+                                for t in ts {
+                                    let Value::Obj(_, to) = t else {
+                                        return unsupported(at, "`terms` must be an array of { key, times? }");
+                                    };
+                                    terms.push((
+                                        string(field(to, "key", at)?, at)?,
+                                        to.get("times").map_or(Ok(1.0), |v| number(v, at))?,
+                                    ));
+                                }
+                                Part::Sum {
+                                    terms,
+                                    plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
+                                }
+                            }
+                            Value::Obj(_, o) if o.contains_key("count") => {
+                                let Some(Value::Arr(ks)) = o.get("count") else {
+                                    return unsupported(at, "`count` must be an array of context keys");
+                                };
+                                Part::Count {
+                                    keys: ks.iter().map(|k| string(k, at)).collect::<Result<_, _>>()?,
+                                    empty: matches!(o.get("is"), Some(Value::Str(i)) if i == "empty"),
+                                }
+                            }
                             Value::Obj(_, o) => Part::Val {
                                 key: string(field(o, "key", at)?, at)?,
                                 times: o.get("times").map_or(Ok(1.0), |v| number(v, at))?,
@@ -441,7 +519,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                             _ => {
                                 return unsupported(
                                     at,
-                                    "text content parts must be strings or val({ key })",
+                                    "text content parts must be strings or val({ key } | { terms } | { count })",
                                 )
                             }
                         });

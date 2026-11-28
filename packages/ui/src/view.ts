@@ -64,9 +64,14 @@ export type RowView = {
 /** A value shown in text: `key * times + plus` of an int context key (SUI-SPEC-M-INT-TEXT), or the option of a choice key as is. */
 export type ValExpr = {
   readonly kind: "val";
-  readonly key: string;
+  readonly key?: string;
   readonly times?: number;
   readonly plus?: number;
+  /** `sum(key * times) + plus` over several int keys (SUI-SPEC-M-VAL-SUM); use instead of `key`. */
+  readonly terms?: readonly { readonly key: string; readonly times?: number }[];
+  /** How many of these plain keys (e.g. toggles) are non-empty, or empty with `is: "empty"`. */
+  readonly count?: readonly string[];
+  readonly is?: "nonempty" | "empty";
 };
 export const val = (p: Omit<ValExpr, "kind">): ValExpr => ({ kind: "val", ...p });
 /** Resolve a text's content for a context (ints are stored as numeric strings). */
@@ -76,9 +81,15 @@ export function resolveText(content: string | readonly (string | ValExpr)[], ctx
     .map((p) =>
       typeof p === "string"
         ? p
-        : p.times === undefined && p.plus === undefined
-          ? (ctx[p.key] ?? "")
-          : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0)),
+        : p.terms !== undefined
+          ? String(p.terms.reduce((n, t) => n + Number(ctx[t.key] ?? 0) * (t.times ?? 1), p.plus ?? 0))
+          : p.count !== undefined
+            ? String(p.count.filter((k) => ((ctx[k] ?? "") === "") === (p.is === "empty")).length)
+            : p.key === undefined
+              ? ""
+              : p.times === undefined && p.plus === undefined
+              ? (ctx[p.key] ?? "")
+              : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0)),
     )
     .join("");
 }
