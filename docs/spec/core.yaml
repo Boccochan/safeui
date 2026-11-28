@@ -51,3 +51,5 @@
   summary: "Deterministic layout with fixed metrics: text w=8*chars,h=20; button w=8*chars+32,h=40; stack is a column (w=max child, h=sum+gaps); a layer is placed in the viewport by `place` (top-start|top-end|bottom-start|bottom-end|center) with 16px margin and its declared width/height."
 - id: SUI-SPEC-M-OCCLUSION
   summary: "SUI0100 (error): in some reachable state a layer's rect intersects a button in the base view and the layer does not list that id in mayCover. The diagnostic carries a shortest repro_path of events from the initial state. SUI0106 (error): a layer rect is not fully inside the viewport."
+- id: SUI-SPEC-ORACLE
+  summary: "`safeui layout --rules <file> <paths>` prints the predicted rectangles per machine/state as JSON; `cargo xtask oracle` renders the same states in a real browser and fails if any rectangle differs by more than 0.5px."

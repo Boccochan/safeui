@@ -11,6 +11,7 @@ fn main() -> ExitCode {
     let cmd = std::env::args().nth(1).unwrap_or_default();
     match cmd.as_str() {
         "verify" => verify(),
+        "oracle" => oracle(),
         _ => {
             eprintln!("usage: cargo xtask verify   (alias: cargo verify)");
             ExitCode::from(2)
@@ -199,6 +200,69 @@ fn check_no_disabled_tests(root: &Path) -> Vec<String> {
         }
     }
     failures
+}
+
+/// `cargo xtask oracle`: compare predicted layout with a real browser (SUI-SPEC-ORACLE).
+/// Not part of `verify` because it needs a browser; run it locally and in a browser-equipped CI job.
+fn oracle() -> ExitCode {
+    let root = root();
+    let mut failures = Vec::new();
+    let npm = if cfg!(windows) { "npm.cmd" } else { "npm" };
+    if !root.join("tools/oracle/node_modules").exists() {
+        run_step(
+            &root,
+            "oracle npm install",
+            npm,
+            &["--prefix", "tools/oracle", "install"],
+            &mut failures,
+        );
+    }
+    let out = Command::new("cargo")
+        .args([
+            "run",
+            "--quiet",
+            "-p",
+            "safeui-cli",
+            "--",
+            "layout",
+            "--rules",
+            "examples/rules.yaml",
+            "examples/dynamic-ok",
+            "examples/dynamic-bad",
+        ])
+        .current_dir(&root)
+        .output();
+    let layout = match out {
+        Ok(o) if o.status.success() => o.stdout,
+        _ => {
+            eprintln!("oracle: `safeui layout` failed");
+            return ExitCode::from(1);
+        }
+    };
+    let tmp = std::env::temp_dir().join("safeui-oracle-layout.json");
+    if fs::write(&tmp, layout).is_err() {
+        eprintln!("oracle: cannot write {}", tmp.display());
+        return ExitCode::from(1);
+    }
+    let tmp = tmp.to_string_lossy().into_owned();
+    run_step(
+        &root,
+        "browser oracle",
+        "node",
+        &[
+            "--experimental-strip-types",
+            "--no-warnings",
+            "tools/oracle/run.mjs",
+            &tmp,
+        ],
+        &mut failures,
+    );
+    if failures.is_empty() {
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("oracle failed: {failures:?}");
+        ExitCode::from(1)
+    }
 }
 
 #[cfg(test)]

@@ -56,3 +56,29 @@ fn output_is_identical_across_runs_and_path_order() {
     assert_eq!(first, args("examples/clean", "examples/violations"));
     assert_eq!(first, args("examples/violations", "examples/clean"));
 }
+
+#[test]
+fn layout_subcommand_reports_predicted_rectangles() {
+    // SUI-SPEC-ORACLE
+    let (code, out) = run(&[
+        "layout",
+        "--rules",
+        "examples/rules.yaml",
+        "examples/dynamic-ok",
+    ]);
+    assert_eq!(code, 0);
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    assert_eq!(v["viewport"]["width"], 360);
+    let toast = &v["states"][1];
+    assert_eq!(toast["state"], "toast");
+    let notice = toast["nodes"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|n| n["id"] == "notice")
+        .unwrap();
+    assert_eq!(
+        (notice["x"].as_f64(), notice["y"].as_f64()),
+        (Some(144.0), Some(564.0))
+    );
+}

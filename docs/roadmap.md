@@ -21,4 +21,10 @@ One item = one spec id = one PR. `cargo verify` must be green.
 
 ## M2: dynamic UI
 - [x] statechart T2 checks, Layer, T3 layout (fixed metrics, see ADR 0002) occlusion check with repro path
-- [ ] real-browser oracle comparison (Playwright)
+- [x] real-browser oracle comparison (`cargo xtask oracle`, Edge via playwright-core; not in verify because it needs a browser)
+
+## Next
+- [ ] CI job that runs `cargo xtask oracle` with a pinned browser
+- [ ] machine(): resolve `const` references instead of reporting SUI0105
+- [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)
+- [ ] review viewer, structural diff, SARIF

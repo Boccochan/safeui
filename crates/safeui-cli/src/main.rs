@@ -82,6 +82,11 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             println!("{}", components::SPEC);
             Ok(0)
         }
+        "layout" => {
+            let rules = load_rules(&rules_path()?)?;
+            println!("{}", layout_json(&rules, &opts.paths)?);
+            Ok(0)
+        }
         "hook" => hook(&opts),
         "mcp" => {
             let rules = load_rules(&rules_path()?)?;
@@ -127,6 +132,39 @@ fn hook_decision(input: &str, rules: &Rules) -> u8 {
     } else {
         0
     }
+}
+
+/// Predicted layout as JSON (SUI-SPEC-ORACLE): file -> machine -> state -> node rects.
+fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
+    let mut files = Vec::new();
+    for p in paths {
+        collect(Path::new(p), &mut files);
+    }
+    files.sort();
+    files.dedup();
+    let mut out = Vec::new();
+    for f in &files {
+        let source =
+            std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+        let name = f.to_string_lossy().replace('\\', "/");
+        for sl in safeui_check::machine_layouts(&name, &source, rules) {
+            let nodes: Vec<_> = sl
+                .nodes
+                .iter()
+                .map(
+                    |(id, r)| serde_json::json!({"id": id, "x": r.x, "y": r.y, "w": r.w, "h": r.h}),
+                )
+                .collect();
+            out.push(serde_json::json!({
+                "file": name, "machine": sl.machine, "state": sl.state, "nodes": nodes
+            }));
+        }
+    }
+    Ok(serde_json::json!({
+        "viewport": {"width": rules.viewport.width, "height": rules.viewport.height},
+        "states": out
+    })
+    .to_string())
 }
 
 pub fn rules_json(r: &Rules) -> String {

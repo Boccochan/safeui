@@ -211,6 +211,38 @@ fn join_steps(steps: &[u32]) -> String {
         .join(", ")
 }
 
+struct Collector {
+    machines: Vec<model::Machine>,
+}
+
+impl<'a> Visit<'a> for Collector {
+    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
+            if let Ok(m) = model::eval_machine_call(it).and_then(|v| model::machine_from_value(&v))
+            {
+                self.machines.push(m);
+            }
+        }
+        walk::walk_call_expression(self, it);
+    }
+}
+
+/// Predicted layout of every statically analysable machine in `source` (SUI-SPEC-ORACLE).
+pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_check::StateLayout> {
+    let allocator = Allocator::default();
+    let source_type = SourceType::from_path(file).unwrap_or_else(|_| SourceType::ts());
+    let parsed = Parser::new(&allocator, source, source_type).parse();
+    if parsed.diagnostics.has_errors() {
+        return vec![];
+    }
+    let mut c = Collector { machines: vec![] };
+    c.visit_program(&parsed.program);
+    c.machines
+        .iter()
+        .flat_map(|m| machine_check::layouts(m, rules))
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,27 +1,34 @@
 // Spec: SUI-SPEC-UI-RENDER. The renderer is the only place raw CSS is produced.
+// Text and buttons get fixed boxes (SUI-SPEC-M-LAYOUT metrics) so the checker's predicted
+// geometry is a contract the real browser can be compared against (SUI-SPEC-ORACLE).
 import type { View } from "./view.ts";
 
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+const chars = (s: string): number => [...s].length;
 
 export function renderToHtml(v: View): string {
   const id = `data-safeui-id="${esc(v.id)}"`;
   switch (v.kind) {
     case "stack": {
       const bg = v.background ? `;background:${esc(String(v.background))}` : "";
-      const css = `display:flex;flex-direction:column;gap:${v.gap}px${bg}`;
-      return `<div ${id} style="${css}">${v.children.map(renderToHtml).join("")}</div>`;
+      const css = `display:flex;flex-direction:column;align-items:flex-start;width:max-content;gap:${v.gap}px${bg}`;
+      return `<div ${id} style="${css}">${v.children.filter((c) => c.kind !== "layer").map(renderToHtml).join("")}</div>${v.children.filter((c) => c.kind === "layer").map(renderToHtml).join("")}`;
     }
     case "text": {
-      const css = v.color ? ` style="color:${esc(String(v.color))}"` : "";
-      return `<span ${id}${css}>${esc(v.content)}</span>`;
+      const color = v.color ? `;color:${esc(String(v.color))}` : "";
+      const css = `display:block;box-sizing:border-box;width:${8 * chars(v.content)}px;height:20px;line-height:20px;white-space:nowrap;overflow:hidden${color}`;
+      return `<span ${id} style="${css}">${esc(v.content)}</span>`;
     }
     case "layer": {
-      const pos = `position:fixed;width:${v.width}px;height:${v.height}px;${placeCss(v.place)}`;
+      const pos = `position:fixed;box-sizing:border-box;width:${v.width}px;height:${v.height}px;${placeCss(v.place)}`;
       return `<div ${id} data-safeui-layer="${esc(v.layer)}" style="${pos}">${v.children.map(renderToHtml).join("")}</div>`;
     }
-    case "button":
-      return `<button ${id} data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+    case "button": {
+      const css = `display:block;box-sizing:border-box;width:${8 * chars(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;white-space:nowrap;overflow:hidden`;
+      return `<button ${id} style="${css}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+    }
   }
 }
 

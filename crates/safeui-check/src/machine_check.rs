@@ -248,3 +248,40 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
     }
     out
 }
+
+/// Predicted rectangles for every node of one state (SUI-SPEC-ORACLE).
+#[derive(Debug, Clone, PartialEq)]
+pub struct StateLayout {
+    pub machine: String,
+    pub state: String,
+    pub nodes: Vec<(String, Rect)>,
+}
+
+/// Flow nodes plus placed layers, per state, in sorted state order.
+pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
+    let (vw, vh) = (
+        f64::from(rules.viewport.width),
+        f64::from(rules.viewport.height),
+    );
+    m.states
+        .iter()
+        .map(|(name, s)| {
+            let mut flow = Vec::new();
+            layout_flow(&s.view, 0.0, 0.0, &mut flow);
+            let mut nodes: Vec<(String, Rect)> =
+                flow.into_iter().map(|(id, _, r)| (id, r)).collect();
+            let mut layers = Vec::new();
+            collect_layers(&s.view, &mut layers);
+            for l in layers {
+                if let Some(r) = place(l, vw, vh) {
+                    nodes.push((l.id.clone(), r));
+                }
+            }
+            StateLayout {
+                machine: m.id.clone(),
+                state: name.clone(),
+                nodes,
+            }
+        })
+        .collect()
+}
