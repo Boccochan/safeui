@@ -61,6 +61,9 @@ pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
 
 /// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
 pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    if has_wide(s) {
+        return wrap_lines_chars(s, cols);
+    }
     let (mut lines, mut cur) = (1usize, 0.0f64);
     let mut any = false;
     for word in s.split_whitespace() {
@@ -81,6 +84,36 @@ pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
         }
     }
     Ok(if any { lines } else { 1 })
+}
+
+fn has_wide(s: &str) -> bool {
+    s.chars().any(|c| cells(&c.to_string()) > 1.0)
+}
+
+/// Text with wide (East Asian) characters wraps between any two characters (SUI-SPEC-M-WRAP);
+/// whitespace runs collapse to one space and a space that does not fit hangs at the line end.
+fn wrap_lines_chars(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let norm = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    for ch in norm.chars() {
+        let w = cells(&ch.to_string());
+        if w > cols {
+            return Err(format!(
+                "character `{ch}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if ch == ' ' {
+            if cur + w <= cols {
+                cur += w;
+            }
+        } else if cur + w > cols {
+            lines += 1;
+            cur = w;
+        } else {
+            cur += w;
+        }
+    }
+    Ok(lines)
 }
 
 fn text_size(n: &Node) -> (f64, f64) {
@@ -198,6 +231,17 @@ fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
     for c in &n.children {
         collect_layers(c, out);
     }
+}
+
+/// Layers drawn after the layer `id` (tree order is draw order).
+fn layers_after<'n>(root: &'n Node, id: &str) -> Vec<&'n Node> {
+    let mut all = Vec::new();
+    collect_layers(root, &mut all);
+    let at = all
+        .iter()
+        .position(|l| l.id == id)
+        .map_or(all.len(), |i| i + 1);
+    all.split_off(at)
 }
 
 fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
@@ -427,10 +471,6 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     Some(c) if c > 30.0 => {
                         Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
                     }
-                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
-                        "wrapping text with wide (East Asian) characters is not supported"
-                            .to_string(),
-                    ),
                     Some(c) => wrap_lines(&t.label, c).err(),
                 };
                 if let Some(p) = problem {
@@ -439,7 +479,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         Severity::Error,
                         t.offset,
                         format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
-                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        "give `cols` (at most 30) and keep Latin words within it, or remove `wrap`"
+                            .into(),
                         vec![],
                     );
                 }
@@ -546,6 +587,31 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, &mut flow);
+            // SUI0118: base content wider than the viewport (SUI-SPEC-M-OVERFLOW).
+            if let Some((id, _, r)) = flow.iter().find(|(_, _, r)| r.x + r.w > vw) {
+                let leaves: Vec<String> = flow
+                    .iter()
+                    .filter(|(_, k, r)| {
+                        matches!(k, Kind::Button | Kind::Input | Kind::Text) && r.x + r.w > vw
+                    })
+                    .take(5)
+                    .map(|(i, _, r)| format!("{i} (right edge {})", r.x + r.w))
+                    .collect();
+                emit(
+                    "SUI0118",
+                    Severity::Error,
+                    s.view.offset,
+                    format!(
+                        "`{id}` is {}px wide from x={} and overflows the {vw}px viewport by {}px in state `{name}`; overflowing: {}",
+                        r.w,
+                        r.x,
+                        r.x + r.w - vw,
+                        leaves.join(", ")
+                    ),
+                    "shorten text/`cols`, drop a column, or split the row into a stack of rows".into(),
+                    repro.clone(),
+                );
+            }
             let mut layers = Vec::new();
             collect_layers(&vview, &mut layers);
             for l in layers {
@@ -597,6 +663,26 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     "omit width/height to size the layer to its content, or enlarge it".into(),
                     repro.clone(),
                 );
+                }
+                // SUI0117: a later layer drawn over this one (SUI-SPEC-M-LAYER-OVERLAP).
+                for upper in layers_after(&vview, &l.id) {
+                    let Some(ur) = place(upper, vw, vh) else {
+                        continue;
+                    };
+                    let on_purpose = covers(upper).is_none_or(|a| a.contains(&l.id));
+                    if rect.overlaps(&ur) && !on_purpose {
+                        emit(
+                            "SUI0117",
+                            Severity::Error,
+                            upper.offset,
+                            format!(
+                                "layer `{}` covers layer `{}` in state `{name}`",
+                                upper.id, l.id
+                            ),
+                            format!("give the layers different `place`s, show one at a time, or add \"{}\" to the upper layer's mayCover (or use scrim: true) if covering is intended", l.id),
+                            repro.clone(),
+                        );
+                    }
                 }
                 // SUI0100: occlusion of base-view leaves (button, input, text).
                 if let Some(allowed) = covers(l) {
