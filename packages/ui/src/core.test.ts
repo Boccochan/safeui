@@ -141,4 +141,13 @@ test("SUI-SPEC-M-ANCHOR: nodes are anchors and an anchored layer uses CSS anchor
   const html = renderToHtml(stack({ id: "r", gap: space(0), children: [button({ id: "more", label: "More", onPress: "open" }), layer({ id: "menu", layer: "dropdown", anchor: "more", side: "bottom-end", children: [] })] }));
   assert.match(html, /anchor-name:--safeui-more/);
   assert.match(html, /position-anchor:--safeui-more;top:calc\(anchor\(bottom\) \+ 4px\);right:anchor\(right\)/);
+test("SUI-SPEC-M-WHEN-VALUES: whenHolds evaluates length and comparison conditions", async () => {
+  const { whenHolds } = await import("./index.ts");
+  const ctx = { pw: "abc", pw2: "abd" };
+  assert.equal(whenHolds({ key: "pw", is: "shorterThan", n: 8 }, ctx), true);
+  assert.equal(whenHolds({ key: "pw", is: "shorterThan", n: 3 }, ctx), false);
+  assert.equal(whenHolds({ key: "pw2", is: "differs", from: "pw" }, ctx), true);
+  assert.equal(whenHolds({ key: "pw2", is: "same", from: "pw" }, { pw: "a", pw2: "a" }), true);
+  const html = renderToHtml(text({ id: "m", content: "no", when: { key: "pw2", is: "differs", from: "pw" } }), undefined, { pw: "a", pw2: "a" });
+  assert.equal(html, "");
 });
