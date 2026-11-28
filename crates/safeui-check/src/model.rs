@@ -255,12 +255,24 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
     match m.get("when") {
         Some(Value::Obj(_, w)) => {
             let key = string(field(w, "key", at)?, at)?;
-            let nonempty = match string(field(w, "is", at)?, at)?.as_str() {
-                "nonempty" => true,
-                "empty" => false,
-                _ => return unsupported(at, "`when.is` must be \"empty\" or \"nonempty\""),
-            };
-            n.when = Some((key, nonempty));
+            n.when = Some(match string(field(w, "is", at)?, at)?.as_str() {
+                "nonempty" => (key, true),
+                "empty" => (key, false),
+                "shorterThan" => {
+                    let len = number(field(w, "n", at)?, at)?;
+                    (format!("{key}<{len}"), true)
+                }
+                is @ ("differs" | "same") => {
+                    let from = string(field(w, "from", at)?, at)?;
+                    (format!("{key}!={from}"), is == "differs")
+                }
+                _ => {
+                    return unsupported(
+                        at,
+                        "`when.is` must be empty, nonempty, shorterThan (with n), differs or same (with from)",
+                    )
+                }
+            });
         }
         Some(_) => return unsupported(at, "`when` must be { key, is }"),
         None => {}
@@ -326,4 +338,53 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         context,
         states: out,
     })
+}
+
+/// A `when` condition as the checker sees it (SUI-SPEC-M-WHEN-VALUES). `Node::when` stores the
+/// atom's canonical name plus the truth value the node needs: `key` (non-empty), `key<n`
+/// (shorter than n) or `key!=other` (differs from `other`).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Atom {
+    NonEmpty(String),
+    Shorter(String, usize),
+    Differs(String, String),
+}
+
+impl Atom {
+    pub fn parse(name: &str) -> Atom {
+        if let Some((k, o)) = name.split_once("!=") {
+            Atom::Differs(k.into(), o.into())
+        } else if let Some((k, n)) = name.split_once('<') {
+            Atom::Shorter(k.into(), n.parse().unwrap_or(0))
+        } else {
+            Atom::NonEmpty(name.into())
+        }
+    }
+
+    /// Context keys the condition reads.
+    pub fn keys(&self) -> Vec<&str> {
+        match self {
+            Atom::NonEmpty(k) | Atom::Shorter(k, _) => vec![k],
+            Atom::Differs(k, o) => vec![k, o],
+        }
+    }
+
+    pub fn holds(&self, ctx: &BTreeMap<String, String>) -> bool {
+        let get = |k: &str| ctx.get(k).map_or("", String::as_str);
+        match self {
+            Atom::NonEmpty(k) => !get(k).is_empty(),
+            Atom::Shorter(k, n) => get(k).chars().count() < *n,
+            Atom::Differs(k, o) => get(k) != get(o),
+        }
+    }
+
+    /// Label of a truth value in a state name, e.g. `email=empty` or `pw<8=yes`.
+    pub fn label(&self, value: bool) -> &'static str {
+        match (self, value) {
+            (Atom::NonEmpty(_), true) => "nonempty",
+            (Atom::NonEmpty(_), false) => "empty",
+            (_, true) => "yes",
+            (_, false) => "no",
+        }
+    }
 }
