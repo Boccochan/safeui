@@ -324,3 +324,210 @@ fn bound_inputs_must_name_declared_context_keys() {
     let name = l[0].nodes.iter().find(|(i, _)| i == "name").unwrap().1;
     assert_eq!(name.w, 8.0 * 28.0 + 16.0);
 }
+
+#[test]
+fn when_expands_each_combination_into_a_checked_variant() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("s.ts", &screen("signup"), &rules);
+    let names: Vec<_> = l.iter().map(|s| s.state.as_str()).collect();
+    assert_eq!(names, vec!["form[email=empty]", "form[email=nonempty]"]);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(has(&l[0], "required") && !has(&l[0], "next"));
+    assert!(has(&l[1], "next") && !has(&l[1], "required"));
+    assert_eq!(l[0].when.get("email"), Some(&false));
+    assert!(check_source("s.ts", &screen("signup"), &rules).is_empty());
+}
+
+#[test]
+fn conditional_overlap_is_found_only_in_the_variant_where_it_happens() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let src = r#"machine({ id: "m", initial: "a", context: { t: "" }, states: { a: {
+      view: stack({ id: "root", gap: space(1), children: [
+        button({ id: "go", label: "Go", onPress: "x", when: { key: "t", is: "nonempty" } }),
+        layer({ id: "banner", layer: "toast", place: "top-start", width: 100, height: 30, when: { key: "t", is: "empty" }, children: [] }),
+      ] }), on: { x: "a" } } } });"#;
+    assert!(check_source("m.ts", src, &rules).is_empty());
+    let both = src.replace(
+        "when: { key: \"t\", is: \"empty\" }",
+        "when: { key: \"t\", is: \"nonempty\" }",
+    );
+    let d = check_source("m.ts", &both, &rules);
+    assert_eq!(codes(&d), vec!["SUI0100"], "{d:?}");
+    assert!(
+        d[0].message.contains("state `a[t=nonempty]`"),
+        "{}",
+        d[0].message
+    );
+}
+
+#[test]
+fn when_keys_must_be_declared_and_limited() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let bad = screen("signup").replace(
+        "key: \"email\", is: \"empty\"",
+        "key: \"emial\", is: \"empty\"",
+    );
+    assert!(check_source("s.ts", &bad, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0110" && x.message.contains("`emial`")));
+    let many = (0..5)
+        .map(|i| format!("text({{ id: \"t{i}\", content: \"x\", when: {{ key: \"k{i}\", is: \"empty\" }} }})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let ctx = (0..5)
+        .map(|i| format!("k{i}: \"\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let src = format!("machine({{ id: \"m\", initial: \"a\", context: {{ {ctx} }}, states: {{ a: {{ view: stack({{ id: \"r\", gap: space(1), children: [{many}] }}), on: {{}} }} }} }});");
+    assert!(check_source("m.ts", &src, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0116"));
+}
+
+#[test]
+fn variants_have_fixed_metrics_and_unknown_ones_are_errors() {
+    // SUI-SPEC-M-TYPO
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("a.ts", &screen("article"), &rules);
+    let get = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!((get("headline").w, get("headline").h), (11.0 * 13.0, 28.0));
+    assert_eq!((get("byline").w, get("byline").h), (7.0 * 21.0, 16.0));
+    let bad = screen("article").replace("variant: \"caption\"", "variant: \"huge\"");
+    let d = check_source("a.ts", &bad, &rules);
+    assert!(d.iter().any(|x| x.code == "SUI0114"), "{d:?}");
+}
+
+#[test]
+fn wrapping_is_greedy_and_validated() {
+    // SUI-SPEC-M-WRAP
+    use safeui_check::machine_check::wrap_lines;
+    assert_eq!(wrap_lines("aa bb cc", 5.0), Ok(2));
+    assert_eq!(wrap_lines("aa bb cc", 8.0), Ok(1));
+    assert_eq!(wrap_lines("", 8.0), Ok(1));
+    assert!(wrap_lines("abcdefghij", 5.0).is_err());
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("a.ts", &screen("article"), &rules);
+    let summary = l[0].nodes.iter().find(|(i, _)| i == "summary").unwrap().1;
+    assert_eq!((summary.w, summary.h), (8.0 * 28.0, 4.0 * 20.0));
+    let no_cols = screen("article").replace("cols: 28,", "");
+    assert!(check_source("a.ts", &no_cols, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0115"));
+    let wide = screen("article")
+        .replace("Release notes", "x")
+        .replace("This release adds", "注文確認 adds");
+    assert!(check_source("a.ts", &wide, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0115"));
+}
+
+fn tiny(view: &str) -> String {
+    format!(
+        "machine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: {view}, on: {{}} }} }} }});"
+    )
+}
+
+#[test]
+fn low_contrast_text_is_an_error_with_candidates() {
+    // SUI-SPEC-CONTRAST
+    let src = tiny(
+        "stack({ id: \"root\", gap: space(1), background: color(\"surface\"), children: [text({ id: \"t\", content: \"Hi\", color: color(\"white\") })] })",
+    );
+    let d = check_source("c.ts", &src, &rules_with_layers());
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert_eq!(d[0].code, "SUI0111");
+    assert_eq!(d[0].expected.as_deref(), Some(">= 4.5:1"));
+    assert!(
+        d[0].found
+            .as_deref()
+            .unwrap()
+            .contains("#ffffff on #f1f3f4"),
+        "{:?}",
+        d[0].found
+    );
+    let help = d[0].help.as_deref().unwrap();
+    assert!(
+        help.contains("text (") && help.contains("success ("),
+        "{help}"
+    );
+    // The same text on the default page background (white) is the same colour on itself: also fails.
+    let on_page = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"white\") })");
+    assert_eq!(
+        check_source("c.ts", &on_page, &rules_with_layers())[0].code,
+        "SUI0111"
+    );
+    // Good pairs pass.
+    let ok = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"text\") })");
+    assert!(check_source("c.ts", &ok, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn buttons_use_their_own_background_and_layers_their_own_fill() {
+    // SUI-SPEC-CONTRAST
+    let white_on_default =
+        tiny("button({ id: \"b\", label: \"Go\", onPress: \"x\", color: color(\"white\") })")
+            .replace("on: {}", "on: { x: \"a\" }");
+    let d = check_source("c.ts", &white_on_default, &rules_with_layers());
+    assert_eq!(
+        d[0].code, "SUI0111",
+        "white on the default grey button fails: {d:?}"
+    );
+    let toast = tiny(
+        "stack({ id: \"root\", gap: space(1), children: [layer({ id: \"l\", layer: \"toast\", place: \"bottom-end\", background: color(\"danger\"), children: [text({ id: \"t\", content: \"x\", color: color(\"white\") })] })] })",
+    );
+    assert!(check_source("c.ts", &toast, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn unresolvable_colours_need_review_and_empty_colors_skips_the_check() {
+    // SUI-SPEC-CONTRAST
+    let rules = safeui_rules::parse(
+        "version: 1\npalette: [a, b]\ncolors: {a: '#000000'}\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n",
+    )
+    .unwrap();
+    let src = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"b\") })");
+    let d = check_source("c.ts", &src, &rules);
+    assert_eq!(codes(&d), vec!["SUI0112"]);
+    assert_eq!(d[0].severity, Severity::NeedsReview);
+    let none = safeui_rules::parse(
+        "version: 1\npalette: [a]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n",
+    )
+    .unwrap();
+    assert!(check_source(
+        "c.ts",
+        &tiny("text({ id: \"t\", content: \"Hi\", color: color(\"a\") })"),
+        &none
+    )
+    .is_empty());
+}
+
+#[test]
+fn min_contrast_is_configurable() {
+    // SUI-SPEC-CONTRAST
+    let src = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"primary\") })");
+    assert!(check_source("c.ts", &src, &rules_with_layers()).is_empty());
+    let strict =
+        safeui_rules::parse(&format!("{}min_contrast: 7\n", read("examples/rules.yaml"))).unwrap();
+    assert_eq!(check_source("c.ts", &src, &strict)[0].code, "SUI0111");
+}
+
+#[test]
+fn radius_steps_are_validated_and_cards_render_without_layout_change() {
+    // SUI-SPEC-CHECK-RADIUS, SUI-SPEC-UI-BORDER
+    let rules = rules_with_layers();
+    assert!(check_source("a.ts", "radius(2);", &rules).is_empty());
+    let d = check_source("a.ts", "radius(9);", &rules);
+    assert_eq!(codes(&d), vec!["SUI0113"]);
+    assert_eq!(d[0].expected.as_deref(), Some("one of: 0, 1, 2, 3, 4"));
+    assert!(check_source("card.ts", &screen("card"), &rules).is_empty());
+    // border/radius are evaluated as constructors and do not change geometry (padding 16 each side).
+    let l = safeui_check::machine_layouts("card.ts", &screen("card"), &rules);
+    let panel = l[0].nodes.iter().find(|(i, _)| i == "panel").unwrap().1;
+    let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
+    assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
+}

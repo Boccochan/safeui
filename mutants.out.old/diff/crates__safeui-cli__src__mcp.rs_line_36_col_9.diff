@@ -1,0 +1,25 @@
+--- crates/safeui-cli/src/mcp.rs
++++ delete match arm "initialize" in handle_line
+@@ -28,21 +28,17 @@
+     let req: Value = match serde_json::from_str(line) {
+         Ok(v) => v,
+         Err(e) => return Some(error(Value::Null, -32700, &format!("parse error: {e}"))),
+     };
+     let id = req.get("id").cloned()?;
+     let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+     let params = req.get("params").cloned().unwrap_or(Value::Null);
+     let result = match method {
+-        "initialize" => json!({
+-            "protocolVersion": "2024-11-05",
+-            "capabilities": {"tools": {}},
+-            "serverInfo": {"name": "safeui", "version": env!("CARGO_PKG_VERSION")}
+-        }),
++         /* ~ changed by cargo-mutants ~ */
+         "tools/list" => json!({"tools": tools()}),
+         "tools/call" => call_tool(&params, rules),
+         _ => return Some(error(id, -32601, "method not found")),
+     };
+     Some(json!({"jsonrpc": "2.0", "id": id, "result": result}).to_string())
+ }
+ 
+ fn error(id: Value, code: i32, message: &str) -> String {

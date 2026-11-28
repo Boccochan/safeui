@@ -1,0 +1,2 @@
+crates/safeui-check/src/machine_check.rs:216:46: replace && with || in paths
+crates/safeui-check/src/machine_check.rs:216:49: delete ! in paths

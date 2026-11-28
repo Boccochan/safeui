@@ -1,0 +1,6335 @@
+{
+  "outcomes": [
+    {
+      "scenario": "Baseline",
+      "summary": "Success",
+      "log_path": "log/baseline.log",
+      "diff_path": null,
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 83.6716096,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0",
+            "--package=safeui-cli@0.0.0",
+            "--package=safeui-rules@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.9777024,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0",
+            "--package=safeui-cli@0.0.0",
+            "--package=safeui-rules@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/lib.rs:199:70: replace == with != in Checker<'_, '_>::check_machine_call",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/lib.rs",
+          "function": {
+            "function_name": "Checker<'_, '_>::check_machine_call",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 186,
+                "column": 5
+              },
+              "end": {
+                "line": 206,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 199,
+              "column": 70
+            },
+            "end": {
+              "line": 199,
+              "column": 72
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__lib.rs_line_199_col_70.log",
+      "diff_path": "diff/crates__safeui-check__src__lib.rs_line_199_col_70.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.4210354,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 10.0700241,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:16: replace < with <= in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 16
+            },
+            "end": {
+              "line": 20,
+              "column": 17
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_16.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_16.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 23.3587947,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 9.3715379,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:35: replace < with <= in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 35
+            },
+            "end": {
+              "line": 20,
+              "column": 36
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_35.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 35.324225,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.1496764,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:44: replace + with * in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 44
+            },
+            "end": {
+              "line": 20,
+              "column": 45
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_44.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_44.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.9342857,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 10.1403688,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:63: replace < with <= in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 63
+            },
+            "end": {
+              "line": 20,
+              "column": 64
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_63.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_63.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.5703794,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 10.688325,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with \"xyzzy\".into()",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/lib.rs",
+          "function": {
+            "function_name": "join_steps",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 209,
+                "column": 1
+              },
+              "end": {
+                "line": 215,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 210,
+              "column": 5
+            },
+            "end": {
+              "line": 214,
+              "column": 20
+            }
+          },
+          "replacement": "\"xyzzy\".into()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__lib.rs_line_210_col_5_001.log",
+      "diff_path": "diff/crates__safeui-check__src__lib.rs_line_210_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 131.9329937,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6512425,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with String::new()",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/lib.rs",
+          "function": {
+            "function_name": "join_steps",
+            "return_type": "-> String",
+            "span": {
+              "start": {
+                "line": 209,
+                "column": 1
+              },
+              "end": {
+                "line": 215,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 210,
+              "column": 5
+            },
+            "end": {
+              "line": 214,
+              "column": 20
+            }
+          },
+          "replacement": "String::new()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__lib.rs_line_210_col_5.log",
+      "diff_path": "diff/crates__safeui-check__src__lib.rs_line_210_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 134.6094064,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.4928069,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:82: replace < with <= in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 82
+            },
+            "end": {
+              "line": 20,
+              "column": 83
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_82.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_82.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 4.7654834,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.2574557,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:20:91: replace + with * in Rect::overlaps",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "Rect::overlaps",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 19,
+                "column": 5
+              },
+              "end": {
+                "line": 21,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 20,
+              "column": 91
+            },
+            "end": {
+              "line": 20,
+              "column": 92
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_20_col_91.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_20_col_91.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.9947715,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6042535,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:59:9: delete match arm \"end\" in align_offset",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "align_offset",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 62,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 59,
+              "column": 9
+            },
+            "end": {
+              "line": 59,
+              "column": 32
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_59_col_9.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_59_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.4485654,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.5436677,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:59:24: replace - with + in align_offset",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "align_offset",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 62,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 59,
+              "column": 24
+            },
+            "end": {
+              "line": 59,
+              "column": 25
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_59_col_24.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_59_col_24.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.3470698,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.7552769999999995,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:59:24: replace - with / in align_offset",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "align_offset",
+            "return_type": "-> f64",
+            "span": {
+              "start": {
+                "line": 55,
+                "column": 1
+              },
+              "end": {
+                "line": 62,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 59,
+              "column": 24
+            },
+            "end": {
+              "line": 59,
+              "column": 25
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_59_col_24_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_59_col_24_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.879738,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.353887,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:83:8: replace + with - in layer_content",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layer_content",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 80,
+                "column": 1
+              },
+              "end": {
+                "line": 84,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 83,
+              "column": 8
+            },
+            "end": {
+              "line": 83,
+              "column": 9
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_83_col_8.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_83_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.2130001,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.0730889,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:83:14: replace * with + in layer_content",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layer_content",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 80,
+                "column": 1
+              },
+              "end": {
+                "line": 84,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 83,
+              "column": 14
+            },
+            "end": {
+              "line": 83,
+              "column": 15
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_83_col_14.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_83_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.7911023,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4722347,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:89:30: replace * with + in size",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "size",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 86,
+                "column": 1
+              },
+              "end": {
+                "line": 100,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 89,
+              "column": 30
+            },
+            "end": {
+              "line": 89,
+              "column": 31
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_89_col_30.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_89_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.6465286,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.30383,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:89:30: replace * with / in size",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "size",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 86,
+                "column": 1
+              },
+              "end": {
+                "line": 100,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 89,
+              "column": 30
+            },
+            "end": {
+              "line": 89,
+              "column": 31
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_89_col_30_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_89_col_30_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.1476675,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.2890491,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:109:29: replace - with + in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 29
+            },
+            "end": {
+              "line": 109,
+              "column": 30
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_109_col_29.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_109_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.977773,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.9532796,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:109:29: replace - with / in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 29
+            },
+            "end": {
+              "line": 109,
+              "column": 30
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_109_col_29_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_109_col_29_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 15.4080324,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 13.3247063,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:109:35: replace * with + in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 35
+            },
+            "end": {
+              "line": 109,
+              "column": 36
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_109_col_35.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_109_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 16.195723,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 10.7719929,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:109:35: replace * with / in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 109,
+              "column": 35
+            },
+            "end": {
+              "line": 109,
+              "column": 36
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_109_col_35_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_109_col_35_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 17.4522385,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 8.6059149,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:114:35: replace + with - in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 114,
+              "column": 35
+            },
+            "end": {
+              "line": 114,
+              "column": 36
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_114_col_35.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_114_col_35.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.3116122,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.2183849,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:122:28: replace + with - in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 122,
+              "column": 28
+            },
+            "end": {
+              "line": 122,
+              "column": 29
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_122_col_28.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_122_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.6647689,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.615232,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:122:28: replace + with * in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 122,
+              "column": 28
+            },
+            "end": {
+              "line": 122,
+              "column": 29
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_122_col_28_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_122_col_28_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.6992075,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 8.4365087,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:123:29: replace - with + in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 123,
+              "column": 29
+            },
+            "end": {
+              "line": 123,
+              "column": 30
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_123_col_29.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_123_col_29.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 12.2522114,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.2519295,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:129:23: replace + with - in layout_flow",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_flow",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 102,
+                "column": 1
+              },
+              "end": {
+                "line": 137,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 129,
+              "column": 23
+            },
+            "end": {
+              "line": 129,
+              "column": 24
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_129_col_23.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_129_col_23.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.4016201,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.6487752,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:141:5: replace layout_layer_children with ()",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 141,
+              "column": 5
+            },
+            "end": {
+              "line": 145,
+              "column": 6
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_141_col_5.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_141_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.3492447,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4150388,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:141:25: replace + with - in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 141,
+              "column": 25
+            },
+            "end": {
+              "line": 141,
+              "column": 26
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_141_col_25.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_141_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.5733544,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.5236025,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:141:25: replace + with * in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 141,
+              "column": 25
+            },
+            "end": {
+              "line": 141,
+              "column": 26
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_141_col_25_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_141_col_25_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.7485894,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.3436316,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:143:31: replace + with - in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 143,
+              "column": 31
+            },
+            "end": {
+              "line": 143,
+              "column": 32
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_143_col_31.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_143_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.9260568,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.7892281,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:143:31: replace + with * in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 143,
+              "column": 31
+            },
+            "end": {
+              "line": 143,
+              "column": 32
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_143_col_31_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_143_col_31_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.7037834,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.4717848,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:144:12: replace += with -= in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 144,
+              "column": 12
+            },
+            "end": {
+              "line": 144,
+              "column": 14
+            }
+          },
+          "replacement": "-=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_144_col_12.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_144_col_12.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.3083925,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.3198441,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:144:12: replace += with *= in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 144,
+              "column": 12
+            },
+            "end": {
+              "line": 144,
+              "column": 14
+            }
+          },
+          "replacement": "*=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_144_col_12_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_144_col_12_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.1943283,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.7080562,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:144:25: replace + with - in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 144,
+              "column": 25
+            },
+            "end": {
+              "line": 144,
+              "column": 26
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_144_col_25.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_144_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.5395494,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.0447418,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:144:25: replace + with * in layout_layer_children",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "layout_layer_children",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 139,
+                "column": 1
+              },
+              "end": {
+                "line": 146,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 144,
+              "column": 25
+            },
+            "end": {
+              "line": 144,
+              "column": 26
+            }
+          },
+          "replacement": "*",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_144_col_25_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_144_col_25_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.4950204,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.3117344,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:161:9: delete match arm \"top-end\" in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 161,
+              "column": 9
+            },
+            "end": {
+              "line": 161,
+              "column": 48
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_161_col_9.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_161_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.5987326,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.9280707,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:162:9: delete match arm \"bottom-start\" in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 162,
+              "column": 9
+            },
+            "end": {
+              "line": 162,
+              "column": 53
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_162_col_9.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_162_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.1418328,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.7153231,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:161:30: replace - with + in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 161,
+              "column": 30
+            },
+            "end": {
+              "line": 161,
+              "column": 31
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_161_col_30.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_161_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.0237319,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6825074,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:161:30: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 161,
+              "column": 30
+            },
+            "end": {
+              "line": 161,
+              "column": 31
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_161_col_30_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_161_col_30_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.9042022,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.1043336,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:161:26: replace - with + in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 161,
+              "column": 26
+            },
+            "end": {
+              "line": 161,
+              "column": 27
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_161_col_26.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_161_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.4067954,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.3897682,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:161:26: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 161,
+              "column": 26
+            },
+            "end": {
+              "line": 161,
+              "column": 27
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_161_col_26_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_161_col_26_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.4141396,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.9239193,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:162:43: replace - with + in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 162,
+              "column": 43
+            },
+            "end": {
+              "line": 162,
+              "column": 44
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_162_col_43.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_162_col_43.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.9677578,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.149606,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:162:43: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 162,
+              "column": 43
+            },
+            "end": {
+              "line": 162,
+              "column": 44
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_162_col_43_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_162_col_43_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.1102786,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.5678043,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:162:39: replace - with + in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 162,
+              "column": 39
+            },
+            "end": {
+              "line": 162,
+              "column": 40
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_162_col_39.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_162_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.8825978,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.1249,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:162:39: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 162,
+              "column": 39
+            },
+            "end": {
+              "line": 162,
+              "column": 40
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_162_col_39_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_162_col_39_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.1615246,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.3183585,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:164:31: replace / with % in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 164,
+              "column": 31
+            },
+            "end": {
+              "line": 164,
+              "column": 32
+            }
+          },
+          "replacement": "%",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_164_col_31.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_164_col_31.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.8161997,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.7557145,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:164:26: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 164,
+              "column": 26
+            },
+            "end": {
+              "line": 164,
+              "column": 27
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_164_col_26.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_164_col_26.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.3479143,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.4066507,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:164:47: replace / with % in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 164,
+              "column": 47
+            },
+            "end": {
+              "line": 164,
+              "column": 48
+            }
+          },
+          "replacement": "%",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_164_col_47.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_164_col_47.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.4532281000000005,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.7800807,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:164:42: replace - with + in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 164,
+              "column": 42
+            },
+            "end": {
+              "line": 164,
+              "column": 43
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_164_col_42.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_164_col_42.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.475853,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.7508569000000005,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:164:42: replace - with / in place",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "place",
+            "return_type": "-> Option<Rect>",
+            "span": {
+              "start": {
+                "line": 157,
+                "column": 1
+              },
+              "end": {
+                "line": 168,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 164,
+              "column": 42
+            },
+            "end": {
+              "line": 164,
+              "column": 43
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_164_col_42_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_164_col_42_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.2151716,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.3308534,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:245:5: replace subtree_has -> bool with false",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "subtree_has",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 244,
+                "column": 1
+              },
+              "end": {
+                "line": 246,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 245,
+              "column": 5
+            },
+            "end": {
+              "line": 245,
+              "column": 64
+            }
+          },
+          "replacement": "false",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_245_col_5.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_245_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 9.2590484,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 13.1368497,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:245:16: replace || with && in subtree_has",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "subtree_has",
+            "return_type": "-> bool",
+            "span": {
+              "start": {
+                "line": 244,
+                "column": 1
+              },
+              "end": {
+                "line": 246,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 245,
+              "column": 16
+            },
+            "end": {
+              "line": 245,
+              "column": 18
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_245_col_16.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_245_col_16.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 15.2166996,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 14.4445271,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:363:36: replace > with >= in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 363,
+              "column": 36
+            },
+            "end": {
+              "line": 363,
+              "column": 37
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_363_col_36.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_363_col_36.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 15.3627671,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 22.2441156,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:216:46: replace && with || in paths",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "paths",
+            "return_type": "-> BTreeMap<String, Vec<String>>",
+            "span": {
+              "start": {
+                "line": 206,
+                "column": 1
+              },
+              "end": {
+                "line": 233,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 216,
+              "column": 46
+            },
+            "end": {
+              "line": 216,
+              "column": 48
+            }
+          },
+          "replacement": "||",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_216_col_46.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_216_col_46.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.0934727,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 120.094966,
+          "process_status": "Timeout",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:216:49: delete ! in paths",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "paths",
+            "return_type": "-> BTreeMap<String, Vec<String>>",
+            "span": {
+              "start": {
+                "line": 206,
+                "column": 1
+              },
+              "end": {
+                "line": 233,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 216,
+              "column": 49
+            },
+            "end": {
+              "line": 216,
+              "column": 50
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "Timeout",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_216_col_49.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_216_col_49.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.0178228,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 120.0889334,
+          "process_status": "Timeout",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:69: replace || with && in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 69
+            },
+            "end": {
+              "line": 448,
+              "column": 71
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_69.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_69.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 24.7992299,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 13.3199762,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:45: replace || with && in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 45
+            },
+            "end": {
+              "line": 448,
+              "column": 47
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_45.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_45.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.1001902,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.8022294,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:23: replace < with <= in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 23
+            },
+            "end": {
+              "line": 448,
+              "column": 24
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_23.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_23.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.7120572,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.5661235,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:39: replace < with == in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 39
+            },
+            "end": {
+              "line": 448,
+              "column": 40
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_39.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_39.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.0100424,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.5686532,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:39: replace < with <= in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 39
+            },
+            "end": {
+              "line": 448,
+              "column": 40
+            }
+          },
+          "replacement": "<=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_39_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_39_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.6381931,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.8058092,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:64: replace > with == in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 64
+            },
+            "end": {
+              "line": 448,
+              "column": 65
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_64.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_64.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.0824904,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.3992589,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:64: replace > with >= in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 64
+            },
+            "end": {
+              "line": 448,
+              "column": 65
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_64_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_64_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.1584549,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.1540717,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:55: replace + with - in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 55
+            },
+            "end": {
+              "line": 448,
+              "column": 56
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_55.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_55.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.2402078,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.6436551,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:88: replace > with == in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 88
+            },
+            "end": {
+              "line": 448,
+              "column": 89
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_88.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_88.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.4580051,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 8.1339059,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:88: replace > with >= in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 88
+            },
+            "end": {
+              "line": 448,
+              "column": 89
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_88_001.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_88_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 14.0374604,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.1198437,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:448:79: replace + with - in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 448,
+              "column": 79
+            },
+            "end": {
+              "line": 448,
+              "column": 80
+            }
+          },
+          "replacement": "-",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_448_col_79.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_448_col_79.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.621281100000001,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4761652,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:463:28: replace || with && in check_machine",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "check_machine",
+            "return_type": "-> Vec<Diagnostic>",
+            "span": {
+              "start": {
+                "line": 248,
+                "column": 1
+              },
+              "end": {
+                "line": 499,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 463,
+              "column": 28
+            },
+            "end": {
+              "line": 463,
+              "column": 30
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_463_col_28.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_463_col_28.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.5421256,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.4158872,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/machine_check.rs:512:5: replace collect_parents with ()",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/machine_check.rs",
+          "function": {
+            "function_name": "collect_parents",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 511,
+                "column": 1
+              },
+              "end": {
+                "line": 516,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 512,
+              "column": 5
+            },
+            "end": {
+              "line": 515,
+              "column": 6
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__machine_check.rs_line_512_col_5.log",
+      "diff_path": "diff/crates__safeui-check__src__machine_check.rs_line_512_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.5273756,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.7465059,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/model.rs:66:14: replace > with == in eval",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/model.rs",
+          "function": {
+            "function_name": "eval",
+            "return_type": "-> Result<Value, Unsupported>",
+            "span": {
+              "start": {
+                "line": 65,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 66,
+              "column": 14
+            },
+            "end": {
+              "line": 66,
+              "column": 15
+            }
+          },
+          "replacement": "==",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__model.rs_line_66_col_14.log",
+      "diff_path": "diff/crates__safeui-check__src__model.rs_line_66_col_14.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.0397946,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4178764,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/model.rs:66:14: replace > with >= in eval",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/model.rs",
+          "function": {
+            "function_name": "eval",
+            "return_type": "-> Result<Value, Unsupported>",
+            "span": {
+              "start": {
+                "line": 65,
+                "column": 1
+              },
+              "end": {
+                "line": 122,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 66,
+              "column": 14
+            },
+            "end": {
+              "line": 66,
+              "column": 15
+            }
+          },
+          "replacement": ">=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__model.rs_line_66_col_14_001.log",
+      "diff_path": "diff/crates__safeui-check__src__model.rs_line_66_col_14_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.7142488,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.5568715,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-check/src/model.rs:347:40: replace match guard s == \"all\" with true in node",
+          "package": "safeui-check",
+          "file": "crates/safeui-check/src/model.rs",
+          "function": {
+            "function_name": "node",
+            "return_type": "-> Result<Node, Unsupported>",
+            "span": {
+              "start": {
+                "line": 241,
+                "column": 1
+              },
+              "end": {
+                "line": 354,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 347,
+              "column": 40
+            },
+            "end": {
+              "line": 347,
+              "column": 50
+            }
+          },
+          "replacement": "true",
+          "genre": "MatchArmGuard"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-check__src__model.rs_line_347_col_40.log",
+      "diff_path": "diff/crates__safeui-check__src__model.rs_line_347_col_40.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.8551139,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.0827852,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-check@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:40:17: delete match arm Some(\"sarif\") in parse_flags",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "parse_flags",
+            "return_type": "-> Result<Options, String>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 53,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 40,
+              "column": 17
+            },
+            "end": {
+              "line": 40,
+              "column": 47
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_40_col_17.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_40_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 13.0508906,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.9238696,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:88:9: delete match arm \"rules-check\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 88,
+              "column": 9
+            },
+            "end": {
+              "line": 93,
+              "column": 10
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_88_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_88_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.2795289,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.6805343,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:41:17: delete match arm Some(\"human\") in parse_flags",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "parse_flags",
+            "return_type": "-> Result<Options, String>",
+            "span": {
+              "start": {
+                "line": 32,
+                "column": 1
+              },
+              "end": {
+                "line": 53,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 41,
+              "column": 17
+            },
+            "end": {
+              "line": 41,
+              "column": 47
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_41_col_17.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_41_col_17.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 33.4583796,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 8.4204359,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:79:9: delete match arm \"explain\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 79,
+              "column": 9
+            },
+            "end": {
+              "line": 87,
+              "column": 10
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_79_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_79_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 37.5272845,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.1881359,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:94:9: delete match arm \"rules\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 94,
+              "column": 9
+            },
+            "end": {
+              "line": 97,
+              "column": 10
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_94_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_94_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.7524879,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.519462,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:98:9: delete match arm \"components\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 98,
+              "column": 9
+            },
+            "end": {
+              "line": 101,
+              "column": 10
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_98_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_98_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.5580904,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.9853851,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:121:9: delete match arm \"hook\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 121,
+              "column": 9
+            },
+            "end": {
+              "line": 121,
+              "column": 31
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_121_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_121_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.9356974000000005,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4816548,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:122:9: delete match arm \"mcp\" in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 122,
+              "column": 9
+            },
+            "end": {
+              "line": 126,
+              "column": 10
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_122_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_122_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.7782389,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.0601032,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:92:25: delete ! in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 92,
+              "column": 25
+            },
+            "end": {
+              "line": 92,
+              "column": 26
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_92_col_25.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_92_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 5.5597647,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.0732113,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:108:51: replace == with != in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 108,
+              "column": 51
+            },
+            "end": {
+              "line": 108,
+              "column": 53
+            }
+          },
+          "replacement": "!=",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_108_col_51.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_108_col_51.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.6440732,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 7.281179,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:119:25: delete ! in run",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "run",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 61,
+                "column": 1
+              },
+              "end": {
+                "line": 129,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 119,
+              "column": 25
+            },
+            "end": {
+              "line": 119,
+              "column": 26
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_119_col_25.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_119_col_25.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.7639116999999995,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.5669029,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(0)",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "hook",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 131,
+                "column": 1
+              },
+              "end": {
+                "line": 143,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 133,
+              "column": 5
+            },
+            "end": {
+              "line": 142,
+              "column": 57
+            }
+          },
+          "replacement": "Ok(0)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_133_col_5.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_133_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.0745901,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.4621025,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:139:8: delete ! in hook",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "hook",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 131,
+                "column": 1
+              },
+              "end": {
+                "line": 143,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 139,
+              "column": 8
+            },
+            "end": {
+              "line": 139,
+              "column": 9
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_139_col_8.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_139_col_8.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.1300844,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.5427502,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(1)",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "hook",
+            "return_type": "-> Result<u8, String>",
+            "span": {
+              "start": {
+                "line": 131,
+                "column": 1
+              },
+              "end": {
+                "line": 143,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 133,
+              "column": 5
+            },
+            "end": {
+              "line": 142,
+              "column": 57
+            }
+          },
+          "replacement": "Ok(1)",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_133_col_5_001.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_133_col_5_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 8.6222901,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6439753,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:250:54: replace || with && in collect",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "collect",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 240,
+                "column": 1
+              },
+              "end": {
+                "line": 261,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 250,
+              "column": 54
+            },
+            "end": {
+              "line": 250,
+              "column": 56
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_250_col_54.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_250_col_54.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.289107,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6604916,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:264:5: replace print_human with ()",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "print_human",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 263,
+                "column": 1
+              },
+              "end": {
+                "line": 265,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 264,
+              "column": 5
+            },
+            "end": {
+              "line": 264,
+              "column": 56
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_264_col_5.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_264_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 10.2364863,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.2832379,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:289:12: delete ! in render_human",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "render_human",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 289,
+              "column": 12
+            },
+            "end": {
+              "line": 289,
+              "column": 13
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_289_col_12.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_289_col_12.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 9.8746504,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.1251616,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/main.rs:268:5: replace render_human with ()",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/main.rs",
+          "function": {
+            "function_name": "render_human",
+            "return_type": "",
+            "span": {
+              "start": {
+                "line": 267,
+                "column": 1
+              },
+              "end": {
+                "line": 295,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 268,
+              "column": 5
+            },
+            "end": {
+              "line": 294,
+              "column": 83
+            }
+          },
+          "replacement": "()",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__main.rs_line_268_col_5.log",
+      "diff_path": "diff/crates__safeui-cli__src__main.rs_line_268_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 11.5128781,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.2459628,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/diff.rs:46:21: replace - with + in delta",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/diff.rs",
+          "function": {
+            "function_name": "delta",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 45,
+                "column": 1
+              },
+              "end": {
+                "line": 47,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 46,
+              "column": 21
+            },
+            "end": {
+              "line": 46,
+              "column": 22
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__diff.rs_line_46_col_21.log",
+      "diff_path": "diff/crates__safeui-cli__src__diff.rs_line_46_col_21.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.5641282,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.4027644,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/diff.rs:46:21: replace - with / in delta",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/diff.rs",
+          "function": {
+            "function_name": "delta",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 45,
+                "column": 1
+              },
+              "end": {
+                "line": 47,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 46,
+              "column": 21
+            },
+            "end": {
+              "line": 46,
+              "column": 22
+            }
+          },
+          "replacement": "/",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__diff.rs_line_46_col_21_001.log",
+      "diff_path": "diff/crates__safeui-cli__src__diff.rs_line_46_col_21_001.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.3197782,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 2.1914166,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/diff.rs:46:10: replace - with + in delta",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/diff.rs",
+          "function": {
+            "function_name": "delta",
+            "return_type": "-> (f64, f64)",
+            "span": {
+              "start": {
+                "line": 45,
+                "column": 1
+              },
+              "end": {
+                "line": 47,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 46,
+              "column": 10
+            },
+            "end": {
+              "line": 46,
+              "column": 11
+            }
+          },
+          "replacement": "+",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-cli__src__diff.rs_line_46_col_10.log",
+      "diff_path": "diff/crates__safeui-cli__src__diff.rs_line_46_col_10.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.2722743,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 5.4483788,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/mcp.rs:30:50: delete - in handle_line",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/mcp.rs",
+          "function": {
+            "function_name": "handle_line",
+            "return_type": "-> Option<String>",
+            "span": {
+              "start": {
+                "line": 26,
+                "column": 1
+              },
+              "end": {
+                "line": 46,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 30,
+              "column": 50
+            },
+            "end": {
+              "line": 30,
+              "column": 51
+            }
+          },
+          "replacement": "",
+          "genre": "UnaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__mcp.rs_line_30_col_50.log",
+      "diff_path": "diff/crates__safeui-cli__src__mcp.rs_line_30_col_50.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 7.7007625,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.7468141,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/diff.rs:63:52: replace || with && in diff",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/diff.rs",
+          "function": {
+            "function_name": "diff",
+            "return_type": "-> Result<Vec<Value>, String>",
+            "span": {
+              "start": {
+                "line": 49,
+                "column": 1
+              },
+              "end": {
+                "line": 94,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 63,
+              "column": 52
+            },
+            "end": {
+              "line": 63,
+              "column": 54
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "MissedMutant",
+      "log_path": "log/crates__safeui-cli__src__diff.rs_line_63_col_52.log",
+      "diff_path": "diff/crates__safeui-cli__src__diff.rs_line_63_col_52.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.6175016,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 6.3452943,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/mcp.rs:11:5: replace serve -> std::io::Result<()> with Ok(())",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/mcp.rs",
+          "function": {
+            "function_name": "serve",
+            "return_type": "-> std::io::Result<()>",
+            "span": {
+              "start": {
+                "line": 10,
+                "column": 1
+              },
+              "end": {
+                "line": 24,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 11,
+              "column": 5
+            },
+            "end": {
+              "line": 23,
+              "column": 11
+            }
+          },
+          "replacement": "Ok(())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__mcp.rs_line_11_col_5.log",
+      "diff_path": "diff/crates__safeui-cli__src__mcp.rs_line_11_col_5.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 9.2861736,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 3.3945987,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-cli/src/mcp.rs:36:9: delete match arm \"initialize\" in handle_line",
+          "package": "safeui-cli",
+          "file": "crates/safeui-cli/src/mcp.rs",
+          "function": {
+            "function_name": "handle_line",
+            "return_type": "-> Option<String>",
+            "span": {
+              "start": {
+                "line": 26,
+                "column": 1
+              },
+              "end": {
+                "line": 46,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 36,
+              "column": 9
+            },
+            "end": {
+              "line": 40,
+              "column": 12
+            }
+          },
+          "replacement": "",
+          "genre": "MatchArm"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-cli__src__mcp.rs_line_36_col_9.log",
+      "diff_path": "diff/crates__safeui-cli__src__mcp.rs_line_36_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 6.5227023,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 4.6248721,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-cli@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-rules/src/lib.rs:55:9: replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())",
+          "package": "safeui-rules",
+          "file": "crates/safeui-rules/src/lib.rs",
+          "function": {
+            "function_name": "<impl std::fmt::Display for RulesError>::fmt",
+            "return_type": "-> std::fmt::Result",
+            "span": {
+              "start": {
+                "line": 54,
+                "column": 5
+              },
+              "end": {
+                "line": 61,
+                "column": 6
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 55,
+              "column": 9
+            },
+            "end": {
+              "line": 60,
+              "column": 10
+            }
+          },
+          "replacement": "Ok(Default::default())",
+          "genre": "FnValue"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-rules__src__lib.rs_line_55_col_9.log",
+      "diff_path": "diff/crates__safeui-rules__src__lib.rs_line_55_col_9.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 22.6628467,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-rules@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.7238464,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-rules@0.0.0"
+          ]
+        }
+      ]
+    },
+    {
+      "scenario": {
+        "Mutant": {
+          "name": "crates/safeui-rules/src/lib.rs:172:30: replace || with && in lint",
+          "package": "safeui-rules",
+          "file": "crates/safeui-rules/src/lib.rs",
+          "function": {
+            "function_name": "lint",
+            "return_type": "-> Vec<String>",
+            "span": {
+              "start": {
+                "line": 121,
+                "column": 1
+              },
+              "end": {
+                "line": 177,
+                "column": 2
+              }
+            }
+          },
+          "span": {
+            "start": {
+              "line": 172,
+              "column": 30
+            },
+            "end": {
+              "line": 172,
+              "column": 32
+            }
+          },
+          "replacement": "&&",
+          "genre": "BinaryOperator"
+        }
+      },
+      "summary": "CaughtMutant",
+      "log_path": "log/crates__safeui-rules__src__lib.rs_line_172_col_30.log",
+      "diff_path": "diff/crates__safeui-rules__src__lib.rs_line_172_col_30.diff",
+      "phase_results": [
+        {
+          "phase": "Build",
+          "duration": 22.5239521,
+          "process_status": "Success",
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--no-run",
+            "--verbose",
+            "--package=safeui-rules@0.0.0"
+          ]
+        },
+        {
+          "phase": "Test",
+          "duration": 0.6702753,
+          "process_status": {
+            "Failure": 101
+          },
+          "argv": [
+            "C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe",
+            "test",
+            "--verbose",
+            "--package=safeui-rules@0.0.0"
+          ]
+        }
+      ]
+    }
+  ],
+  "total_mutants": 97,
+  "missed": 7,
+  "caught": 88,
+  "timeout": 2,
+  "unviable": 0,
+  "success": 0,
+  "start_time": "2026-11-28T09:17:21.3301211Z",
+  "end_time": "2026-11-28T09:30:35.0256283Z",
+  "cargo_mutants_version": "27.1.0"
+}

@@ -5,7 +5,7 @@
 
 use serde::Deserialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
     pub version: u32,
@@ -26,6 +26,20 @@ pub struct Rules {
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
+    /// Minimum WCAG contrast ratio for text and button labels (SUI-SPEC-CONTRAST).
+    #[serde(default = "default_min_contrast")]
+    pub min_contrast: f64,
+    /// Allowed steps for `radius(n)` (one step = 4px). Default 0-4 (SUI-SPEC-CHECK-RADIUS).
+    #[serde(default = "default_radius_steps")]
+    pub radius_steps: Vec<u32>,
+}
+
+fn default_min_contrast() -> f64 {
+    4.5
+}
+
+fn default_radius_steps() -> Vec<u32> {
+    vec![0, 1, 2, 3, 4]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
@@ -169,6 +183,12 @@ pub fn lint(r: &Rules) -> Vec<String> {
             }
         }
     }
+    if !(1.0..=21.0).contains(&r.min_contrast) {
+        out.push(format!(
+            "min_contrast must be between 1 and 21, got {}",
+            r.min_contrast
+        ));
+    }
     if r.viewport.width == 0 || r.viewport.height == 0 {
         out.push("viewport must be non-zero".into());
     }
@@ -231,5 +251,71 @@ mod color_tests {
         let bad = parse(&format!("{BASE}colors: {{primary: red, ghost: '#fff'}}\n")).unwrap();
         let p = lint(&bad);
         assert_eq!(p.len(), 3, "{p:?}");
+    }
+}
+
+#[cfg(test)]
+mod contrast_rule_tests {
+    use super::*;
+
+    #[test]
+    fn min_contrast_defaults_and_is_linted() {
+        // SUI-SPEC-CONTRAST
+        let base =
+            "version: 1\npalette: [a]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n";
+        assert_eq!(parse(base).unwrap().min_contrast, 4.5);
+        let low = parse(&format!("{base}min_contrast: 0.5\n")).unwrap();
+        assert_eq!(lint(&low).len(), 1);
+        assert!(lint(&parse(&format!("{base}min_contrast: 3\n")).unwrap()).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod mutation_followups {
+    use super::*;
+
+    const BASE: &str = "version: 1
+palette: [a]
+space_steps: [1]
+forbidden_apis: []
+forbidden_props: []
+";
+
+    #[test]
+    fn errors_display_their_cause() {
+        // SUI-SPEC-RULES-SCHEMA
+        let unsupported = parse(&BASE.replace("version: 1", "version: 3")).unwrap_err();
+        assert_eq!(
+            unsupported.to_string(),
+            "unsupported rules.yaml version 3, expected 1"
+        );
+        let bad = parse(
+            "version: 1
+palette: nope
+",
+        )
+        .unwrap_err();
+        assert!(bad.to_string().starts_with("invalid rules.yaml: "), "{bad}");
+    }
+
+    #[test]
+    fn a_zero_viewport_side_is_a_problem_on_its_own() {
+        // SUI-SPEC-RULES-LINT
+        for v in ["{width: 0, height: 10}", "{width: 10, height: 0}"] {
+            let r = parse(&format!(
+                "{BASE}viewport: {v}
+"
+            ))
+            .unwrap();
+            assert!(lint(&r).iter().any(|p| p.contains("viewport")), "{v}");
+        }
+        assert!(lint(
+            &parse(&format!(
+                "{BASE}viewport: {{width: 1, height: 1}}
+"
+            ))
+            .unwrap()
+        )
+        .is_empty());
     }
 }

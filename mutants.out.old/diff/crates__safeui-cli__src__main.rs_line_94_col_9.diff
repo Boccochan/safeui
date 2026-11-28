@@ -1,0 +1,24 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm "rules" in run
+@@ -86,20 +86,17 @@
+             Ok(0)
+         }
+         "rules-check" => {
+             let rules = load_rules(&rules_path()?)?;
+             let problems = safeui_rules::lint(&rules);
+             println!("{}", serde_json::json!({ "problems": problems }));
+             Ok(u8::from(!problems.is_empty()))
+         }
+-        "rules" => {
+-            println!("{}", rules_json(&load_rules(&rules_path()?)?));
+-            Ok(0)
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         "components" => {
+             println!("{}", components::SPEC);
+             Ok(0)
+         }
+         "layout" => {
+             let rules = load_rules(&rules_path()?)?;
+             println!("{}", layout_json(&rules, &opts.paths)?);
+             Ok(0)

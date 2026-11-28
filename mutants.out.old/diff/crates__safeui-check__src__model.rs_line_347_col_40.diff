@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/model.rs
++++ replace match guard s == "all" with true in node
+@@ -339,17 +339,17 @@
+             }
+             match m.get("mayCover") {
+                 Some(Value::Arr(ids)) => {
+                     n.may_cover = ids
+                         .iter()
+                         .map(|i| string(i, at))
+                         .collect::<Result<_, _>>()?;
+                 }
+-                Some(Value::Str(s)) if s == "all" => n.cover_all = true,
++                Some(Value::Str(s)) if true /* ~ changed by cargo-mutants ~ */ => n.cover_all = true,
+                 Some(_) => return unsupported(at, "`mayCover` must be an array of ids or \"all\""),
+                 None => {}
+             }
+         }
+     }
+     Ok(n)
+ }
+ 

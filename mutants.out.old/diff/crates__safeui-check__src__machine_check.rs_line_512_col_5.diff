@@ -1,0 +1,24 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace collect_parents with ()
+@@ -504,20 +504,17 @@
+     pub machine: String,
+     pub state: String,
+     pub nodes: Vec<(String, Rect)>,
+     /// child id -> parent id (the containing stack, row or layer).
+     pub parents: BTreeMap<String, String>,
+ }
+ 
+ fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
+-    for c in &n.children {
+-        out.insert(c.id.clone(), n.id.clone());
+-        collect_parents(c, out);
+-    }
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Flow nodes plus placed layers and their children, per state, in sorted state order.
+ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
+     let (vw, vh) = (
+         f64::from(rules.viewport.width),
+         f64::from(rules.viewport.height),
+     );

@@ -1,0 +1,4 @@
+# cargo-mutants configuration (see docs/mutation-testing.md).
+# xtask is a development tool exercised end to end by `cargo verify`, not unit-tested code.
+exclude_globs = ["xtask/**"]
+minimum_test_timeout = 60

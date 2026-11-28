@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/diff.rs
++++ replace || with && in diff
+@@ -55,17 +55,17 @@
+     keys.dedup();
+     let mut out = Vec::new();
+     for k in keys {
+         let (kind, x, y, derived) = match (a.get(k), b.get(k)) {
+             (None, Some(n)) => ("added", None, Some(n), false),
+             (Some(n), None) => ("removed", Some(n), None, false),
+             (Some(x), Some(y)) if x.rect != y.rect => {
+                 let moved = x.rect.0 != y.rect.0 || x.rect.1 != y.rect.1;
+-                let resized = x.rect.2 != y.rect.2 || x.rect.3 != y.rect.3;
++                let resized = x.rect.2 != y.rect.2 && /* ~ changed by cargo-mutants ~ */ x.rect.3 != y.rect.3;
+                 let kind = match (moved, resized) {
+                     (true, true) => "moved_resized",
+                     (true, false) => "moved",
+                     _ => "resized",
+                 };
+                 // Derived: only moved, and the parent moved by exactly the same delta.
+                 let derived = kind == "moved"
+                     && y.parent.as_ref().is_some_and(|p| {
