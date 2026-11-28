@@ -885,13 +885,22 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 }
             }
         }
-        if keys.len() > MAX_WHEN_KEYS {
+        if keys.len() > MAX_SAMPLED_WHEN_KEYS {
             emit(
                 "SUI0116",
                 Severity::Error,
                 s.view.offset,
-                format!("state `{name}` has {} distinct `when` conditions; at most {MAX_WHEN_KEYS} are supported (each combination is checked)", keys.len()),
+                format!("state `{name}` has {} distinct `when` conditions; at most {MAX_SAMPLED_WHEN_KEYS} are supported", keys.len()),
                 "split the view into more states, or reduce the number of conditional keys".into(),
+                vec![],
+            );
+        } else if keys.len() > MAX_WHEN_KEYS {
+            emit(
+                "SUI0116",
+                Severity::NeedsReview,
+                s.view.offset,
+                format!("state `{name}` has {} distinct `when` conditions; all combinations are checked only up to {MAX_WHEN_KEYS}, so {} sampled variants were checked (all off, all on, and each condition flipped alone)", keys.len(), 2 + 2 * keys.len()),
+                "if the conditions can change each other's layout, split the view into more states; otherwise a human can accept this".into(),
                 vec![],
             );
         }
@@ -1141,6 +1150,8 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
 
 /// Maximum distinct `when` conditions of one state (2^N variants).
 pub const MAX_WHEN_KEYS: usize = 4;
+/// Up to this many conditions are checked by sampling (SUI-SPEC-M-WHEN-SAMPLED); more is an error.
+pub const MAX_SAMPLED_WHEN_KEYS: usize = 16;
 
 fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
     if let Some((k, _)) = &n.when {
@@ -1285,14 +1296,33 @@ pub fn view_variants(
 ) -> Vec<Variant> {
     let mut keys = BTreeSet::new();
     collect_when_keys(view, &mut keys);
-    let keys: Vec<String> = keys.into_iter().take(MAX_WHEN_KEYS).collect();
+    let keys: Vec<String> = keys.into_iter().take(MAX_SAMPLED_WHEN_KEYS).collect();
+    let assignments: Vec<BTreeMap<String, bool>> = if keys.len() <= MAX_WHEN_KEYS {
+        // exhaustive: every combination
+        (0..(1u32 << keys.len()))
+            .map(|bits| {
+                keys.iter()
+                    .enumerate()
+                    .map(|(i, k)| (k.clone(), bits & (1 << i) != 0))
+                    .collect()
+            })
+            .collect()
+    } else {
+        // sampled: all off, all on, and each condition flipped alone (from either base)
+        let all =
+            |v: bool| -> BTreeMap<String, bool> { keys.iter().map(|k| (k.clone(), v)).collect() };
+        let mut v = vec![all(false), all(true)];
+        for k in &keys {
+            for base in [false, true] {
+                let mut a = all(base);
+                a.insert(k.clone(), !base);
+                v.push(a);
+            }
+        }
+        v
+    };
     let mut out = Vec::new();
-    for bits in 0..(1u32 << keys.len()) {
-        let assign: BTreeMap<String, bool> = keys
-            .iter()
-            .enumerate()
-            .map(|(i, k)| (k.clone(), bits & (1 << i) != 0))
-            .collect();
+    for assign in assignments {
         let Some(ctx) = (if keys.is_empty() {
             Some(BTreeMap::new())
         } else {

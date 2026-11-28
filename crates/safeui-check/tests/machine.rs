@@ -1036,3 +1036,30 @@ fn val_sums_and_counts_are_checked_for_every_combination() {
     // "3 tasks left" is 12 cells
     assert!(has(&src.replace("cols: 12 })", "cols: 11 })"), "SUI0109"));
 }
+
+#[test]
+fn many_when_conditions_are_checked_by_sampling_and_reported_for_review() {
+    // SUI-SPEC-M-WHEN-SAMPLED
+    let rules = rules_with_layers();
+    let src = read("examples/screens/board.ts");
+    let d = check_source("b.ts", &src, &rules);
+    let review: Vec<_> = d.iter().filter(|x| x.code == "SUI0116").collect();
+    assert_eq!(review.len(), 1, "{d:?}");
+    assert_eq!(review[0].severity, Severity::NeedsReview);
+    assert!(
+        review[0].message.contains("20 sampled variants"),
+        "{}",
+        review[0].message
+    );
+    assert!(
+        d.iter().all(|x| x.code == "SUI0116"),
+        "no other diagnostics: {d:?}"
+    );
+    let l = safeui_check::machine_layouts("b.ts", &src, &rules);
+    assert_eq!(l.len(), 20);
+    // a layout problem is still found in the sampled variants: a cell mark wider than its button
+    let wide = src.replace("label: \"X\"", "label: \"XXXXXXXXXXXXXXXXXXXX\"");
+    assert!(check_source("b.ts", &wide, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0118"));
+}
