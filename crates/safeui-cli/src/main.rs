@@ -187,7 +187,8 @@ fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
                 )
                 .collect();
             out.push(serde_json::json!({
-                "file": name, "machine": sl.machine, "state": sl.state, "nodes": nodes
+                "file": name, "machine": sl.machine, "state": sl.state, "nodes": nodes,
+                "when": sl.when.iter().map(|(k, v)| (k.clone(), if *v { "nonempty" } else { "empty" })).collect::<std::collections::BTreeMap<_, _>>()
             }));
         }
     }

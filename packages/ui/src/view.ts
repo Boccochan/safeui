@@ -2,9 +2,13 @@
 import type { ColorToken, RadiusToken, SpaceToken } from "./tokens.ts";
 
 export type Align = "start" | "center" | "end";
+/** Condition on a machine context value; the node is shown only when it holds. */
+export type When = { readonly key: string; readonly is: "empty" | "nonempty" };
 export type StackView = {
   readonly kind: "stack";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly gap: SpaceToken;
   /** Space inside the box around the children. */
   readonly padding?: SpaceToken;
@@ -20,6 +24,8 @@ export type StackView = {
 export type RowView = {
   readonly kind: "row";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly gap: SpaceToken;
   readonly padding?: SpaceToken;
   /** Vertical alignment of children (default start). */
@@ -32,6 +38,8 @@ export type RowView = {
 export type TextView = {
   readonly kind: "text";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly content: string;
   /** Fixed width in display columns (>= content); lets rows line up in columns. */
   readonly cols?: number;
@@ -44,6 +52,8 @@ export type TextView = {
 export type ButtonView = {
   readonly kind: "button";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly label: string;
   /** Name of the statechart event sent when pressed. The state's `on` must handle it. */
   readonly onPress: string;
@@ -55,6 +65,8 @@ export type ButtonView = {
 export type InputView = {
   readonly kind: "input";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly placeholder?: string;
   /** Width in display columns (default 20). */
   readonly cols?: number;
@@ -94,6 +106,8 @@ export type Place = "top-start" | "top-end" | "bottom-start" | "bottom-end" | "c
 export type LayerView = {
   readonly kind: "layer";
   readonly id: string;
+  /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
+  readonly when?: When;
   readonly layer: LayerName;
   readonly place: Place;
   readonly width?: number;

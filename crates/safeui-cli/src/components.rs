@@ -17,6 +17,7 @@ pub const SPEC: &str = r#"{
       "declare everything as literals or top-level consts; arrays of known consts may be spread"
     ]
   },
+  "when": "any node may set when: { key, is: \"empty\"|\"nonempty\" } on a machine context key; every combination of keys is checked as its own variant (max 4 keys, SUI0116)",
   "rules": [
     "every node needs a unique id within its state's view",
     "styles use only color() and space() tokens",

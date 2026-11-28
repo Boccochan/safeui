@@ -96,6 +96,13 @@ test("SUI-SPEC-M-BIND: bound inputs show context values; applyInput is pure", as
   assert.match(renderToHtml(input({ id: "n", bind: "name" }), undefined, next), /value="Bo&lt;b&gt;"/);
 });
 
+test("SUI-SPEC-M-WHEN: nodes with a false condition are not rendered", () => {
+  const t = text({ id: "req", content: "Required", when: { key: "email", is: "empty" } });
+  assert.match(renderToHtml(t, undefined, { email: "" }), /data-safeui-id="req"/);
+  assert.equal(renderToHtml(t, undefined, { email: "a@b" }), "");
+  assert.equal(renderToHtml(t, undefined, {}), renderToHtml(t, undefined, { email: "" }));
+});
+
 test("SUI-SPEC-M-TYPO: variants set fixed cell width, line height and weight; wrap uses a free-height box", () => {
   const h = renderToHtml(text({ id: "h", content: "Hi", variant: "heading" }));
   assert.match(h, /width:22px/);

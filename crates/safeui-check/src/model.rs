@@ -217,6 +217,8 @@ pub struct Node {
     pub on_input: Option<String>,
     /// Context key an input is bound to.
     pub bind: Option<String>,
+    /// Show this node only when context[key] is non-empty (true) or empty (false) (SUI-SPEC-M-WHEN).
+    pub when: Option<(String, bool)>,
     /// Palette token of the text colour (text, button label).
     pub color: Option<String>,
     /// Palette token of the background (stack, row, button, layer).
@@ -288,6 +290,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         wrap: false,
         on_input: None,
         bind: None,
+        when: None,
         color: None,
         background: None,
         on_press: String::new(),
@@ -367,6 +370,19 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 None => {}
             }
         }
+    }
+    match m.get("when") {
+        Some(Value::Obj(_, w)) => {
+            let key = string(field(w, "key", at)?, at)?;
+            let nonempty = match string(field(w, "is", at)?, at)?.as_str() {
+                "nonempty" => true,
+                "empty" => false,
+                _ => return unsupported(at, "`when.is` must be \"empty\" or \"nonempty\""),
+            };
+            n.when = Some((key, nonempty));
+        }
+        Some(_) => return unsupported(at, "`when` must be { key, is }"),
+        None => {}
     }
     for (key, slot) in [("color", &mut n.color), ("background", &mut n.background)] {
         if let Some(v) = m.get(key) {

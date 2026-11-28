@@ -48,6 +48,10 @@ export function renderToHtml(
     const name = String(token);
     return esc(theme[name] ?? name);
   };
+  if (v.when) {
+    const nonempty = (ctx[v.when.key] ?? "") !== "";
+    if (nonempty !== (v.when.is === "nonempty")) return "";
+  }
   const render = (n: View): string => renderToHtml(n, theme, ctx);
   const id = `data-safeui-id="${esc(v.id)}"`;
   switch (v.kind) {
