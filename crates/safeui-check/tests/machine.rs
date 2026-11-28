@@ -1199,3 +1199,67 @@ fn fill_height_pins_the_last_child_to_the_bottom() {
     );
     assert!(has(&tall, "SUI0125"));
 }
+
+#[test]
+fn when_logic_and_int_comparison_drive_the_variants() {
+    // SUI-SPEC-M-WHEN-LOGIC
+    let rules = rules_with_layers();
+    let src = read("examples/screens/transfer-numeric.ts");
+    assert!(
+        check_source("t.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("t.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("t.ts", &src, &rules);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    let ctx = |s: &safeui_check::machine_check::StateLayout, k: &str| -> i64 {
+        s.context[k].parse().unwrap()
+    };
+    // the amount is above the balance: the error shows and Send is hidden
+    let over = l
+        .iter()
+        .find(|s| ctx(s, "amount") > ctx(s, "balance"))
+        .expect("an over-balance variant");
+    assert!(has(over, "over") && !has(over, "send"));
+    // a valid amount with a recipient: Send shows, no error
+    let ok = l
+        .iter()
+        .find(|s| {
+            ctx(s, "amount") >= 1
+                && ctx(s, "amount") <= ctx(s, "balance")
+                && !s.context["to"].is_empty()
+        })
+        .expect("a valid variant");
+    assert!(has(ok, "send") && !has(ok, "over") && !has(ok, "zero"));
+    // a zero amount hides Send and shows the hint
+    let zero = l.iter().find(|s| ctx(s, "amount") == 0).unwrap();
+    assert!(has(zero, "zero") && !has(zero, "send"));
+    // undeclared compared key
+    let bad = src.replace(
+        "than: \"balance\" } }),\n        text({ id: \"zero\"",
+        "than: \"nope\" } }),\n        text({ id: \"zero\"",
+    );
+    assert!(check_source("t.ts", &bad, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+    // an input bound to a key that is neither string nor int is still an error
+    let undeclared = src.replace("bind: \"amount\"", "bind: \"nope\"");
+    assert!(check_source("t.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+}
+
+#[test]
+fn wide_range_int_text_is_checked_at_digit_boundaries() {
+    // SUI-SPEC-M-INT-TEXT-WIDE
+    let rules = rules_with_layers();
+    let src = read("examples/screens/transfer-numeric.ts");
+    // "Balance $9999" is 13 cells: 14 fits, 12 does not, although 0..9999 has 10000 values
+    assert!(check_source("t.ts", &src, &rules).is_empty());
+    let narrow = src.replace("cols: 14 })", "cols: 12 })");
+    assert!(check_source("t.ts", &narrow, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0109"));
+}

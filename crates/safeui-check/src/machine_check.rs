@@ -647,7 +647,9 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         collect_all(&s.view, &mut all);
         for i in all {
             if let (Kind::Input | Kind::Toggle | Kind::Select, Some(key)) = (&i.kind, &i.bind) {
-                if !m.context.contains_key(key) {
+                // a text input may also edit an int: the typed digits are clamped to its range
+                let int_input = i.kind == Kind::Input && m.ints.contains_key(key);
+                if !m.context.contains_key(key) && !int_input {
                     emit(
                         "SUI0110",
                         Severity::Error,
@@ -925,9 +927,18 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         collect_all(&s.view, &mut all);
         let mut keys = BTreeSet::new();
         for n in all {
-            if let Some((atom, _)) = &n.when {
-                keys.insert(atom.clone());
-                for key in crate::model::Atom::parse(atom).keys() {
+            if let Some(expr) = &n.when {
+                let mut atoms = BTreeSet::new();
+                expr.atoms(&mut atoms);
+                keys.extend(atoms.iter().cloned());
+                for key in atoms.iter().flat_map(|a| {
+                    crate::model::Atom::parse(a)
+                        .keys()
+                        .into_iter()
+                        .map(String::from)
+                        .collect::<Vec<_>>()
+                }) {
+                    let key = &key;
                     if !m.context.contains_key(key) && !m.ints.contains_key(key) {
                         emit(
                             "SUI0110",
@@ -1210,8 +1221,8 @@ pub const MAX_WHEN_KEYS: usize = 4;
 pub const MAX_SAMPLED_WHEN_KEYS: usize = 16;
 
 fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
-    if let Some((k, _)) = &n.when {
-        out.insert(k.clone());
+    if let Some(e) = &n.when {
+        e.atoms(out);
     }
     for c in &n.children {
         collect_when_keys(c, out);
@@ -1220,8 +1231,8 @@ fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
 
 /// Copy of `n` with nodes whose condition is false under `assign` removed.
 fn filter_when(n: &Node, assign: &BTreeMap<String, bool>) -> Option<Node> {
-    if let Some((k, want)) = &n.when {
-        if assign.get(k).copied().unwrap_or(*want) != *want {
+    if let Some(e) = &n.when {
+        if !e.eval(assign) {
             return None;
         }
     }
@@ -1272,6 +1283,21 @@ fn witness(
                         if let Atom::AtLeast(ak, n) = a {
                             if ak == k {
                                 v.extend([*n as i64 - 1, *n as i64]);
+                            }
+                        }
+                        // compared with another int: its boundary values and their neighbours
+                        if let Atom::Gt(a1, a2) = a {
+                            let other = if a1 == k {
+                                a2
+                            } else if a2 == k {
+                                a1
+                            } else {
+                                continue;
+                            };
+                            if let Some(o) = ints.get(other) {
+                                for b in [o.min, o.initial, o.max] {
+                                    v.extend([b as i64 - 1, b as i64, b as i64 + 1]);
+                                }
                             }
                         }
                     }

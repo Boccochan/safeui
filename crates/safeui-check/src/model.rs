@@ -113,7 +113,29 @@ fn widen_texts(
             problem = Some("context-dependent text needs a fixed `cols` width".to_string());
         }
         if problem.is_none() {
-            let lists: Vec<Vec<String>> = keys.iter().map(|k| domain(k, ints, choices)).collect();
+            let lists: Vec<Vec<String>> = keys
+                .iter()
+                .map(|k| match ints.get(k) {
+                    // one int with a wide range: its printed width only changes where the digit
+                    // count changes, so the ends and the powers of ten (and their neighbours) are exact
+                    Some(i) if keys.len() == 1 && (i.max - i.min) as i64 >= MAX_INT_VALUES => {
+                        let (lo, hi) = (i.min as i64, i.max as i64);
+                        let mut v = vec![lo, hi, i.initial as i64, 0];
+                        let mut p = 1i64;
+                        for _ in 0..15 {
+                            for b in [p - 1, p, -(p - 1), -p] {
+                                v.push(b);
+                            }
+                            p = p.saturating_mul(10);
+                        }
+                        v.retain(|x| (lo..=hi).contains(x));
+                        v.sort_unstable();
+                        v.dedup();
+                        v.iter().map(|x| x.to_string()).collect()
+                    }
+                    _ => domain(k, ints, choices),
+                })
+                .collect();
             let total: i64 = lists
                 .iter()
                 .map(|l| l.len().max(1) as i64)
@@ -319,7 +341,7 @@ pub struct Node {
     /// Context key an input is bound to.
     pub bind: Option<String>,
     /// Show this node only when context[key] is non-empty (true) or empty (false) (SUI-SPEC-M-WHEN).
-    pub when: Option<(String, bool)>,
+    pub when: Option<WhenExpr>,
     /// Palette token of the text colour (text, button label).
     pub color: Option<String>,
     /// Palette token of the background (stack, row, button, layer).
@@ -606,38 +628,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         }
     }
     match m.get("when") {
-        Some(Value::Obj(_, w)) => {
-            let key = string(field(w, "key", at)?, at)?;
-            n.when = Some(match string(field(w, "is", at)?, at)?.as_str() {
-                "nonempty" => (key, true),
-                "empty" => (key, false),
-                "shorterThan" => {
-                    let len = number(field(w, "n", at)?, at)?;
-                    (format!("{key}<{len}"), true)
-                }
-                "equals" => (format!("{key}=={}", string(field(w, "value", at)?, at)?), true),
-                "notEquals" => (format!("{key}=={}", string(field(w, "value", at)?, at)?), false),
-                "atLeast" => {
-                    let n = number(field(w, "n", at)?, at)?;
-                    (format!("{key}>={n}"), true)
-                }
-                "atMost" => {
-                    let n = number(field(w, "n", at)?, at)?;
-                    (format!("{key}>={}", n + 1.0), false)
-                }
-                is @ ("differs" | "same") => {
-                    let from = string(field(w, "from", at)?, at)?;
-                    (format!("{key}!={from}"), is == "differs")
-                }
-                _ => {
-                    return unsupported(
-                        at,
-                        "`when.is` must be empty, nonempty, shorterThan/atLeast/atMost (with n), equals/notEquals (with value), differs or same (with from)",
-                    )
-                }
-            });
-        }
-        Some(_) => return unsupported(at, "`when` must be { key, is }"),
+        Some(Value::Obj(_, w)) => n.when = Some(parse_when(w, at)?),
+        Some(_) => return unsupported(at, "`when` must be { key, is } or { all | any | not }"),
         None => {}
     }
     for (key, slot) in [("color", &mut n.color), ("background", &mut n.background)] {
@@ -784,6 +776,8 @@ pub enum Atom {
     AtLeast(String, f64),
     /// The value is exactly this string (SUI-SPEC-M-WHEN-EQUALS).
     Equals(String, String),
+    /// An int is greater than another int (SUI-SPEC-M-WHEN-LOGIC).
+    Gt(String, String),
 }
 
 impl Atom {
@@ -797,6 +791,8 @@ impl Atom {
             Atom::Differs(k.into(), o.into())
         } else if let Some(n) = rest.strip_prefix(">=") {
             Atom::AtLeast(k.into(), n.parse().unwrap_or(0.0))
+        } else if let Some(o) = rest.strip_prefix('>') {
+            Atom::Gt(k.into(), o.into())
         } else if let Some(n) = rest.strip_prefix('<') {
             Atom::Shorter(k.into(), n.parse().unwrap_or(0))
         } else if let Some(v) = rest.strip_prefix("==") {
@@ -812,7 +808,7 @@ impl Atom {
             Atom::NonEmpty(k) | Atom::Shorter(k, _) | Atom::AtLeast(k, _) | Atom::Equals(k, _) => {
                 vec![k]
             }
-            Atom::Differs(k, o) => vec![k, o],
+            Atom::Differs(k, o) | Atom::Gt(k, o) => vec![k, o],
         }
     }
 
@@ -824,6 +820,10 @@ impl Atom {
             Atom::Differs(k, o) => get(k) != get(o),
             Atom::AtLeast(k, n) => get(k).parse::<f64>().is_ok_and(|v| v >= *n),
             Atom::Equals(k, v) => get(k) == v,
+            Atom::Gt(k, o) => match (get(k).parse::<f64>(), get(o).parse::<f64>()) {
+                (Ok(a), Ok(b)) => a > b,
+                _ => false,
+            },
         }
     }
 
@@ -836,4 +836,101 @@ impl Atom {
             (_, false) => "no",
         }
     }
+}
+
+/// A `when` condition: one atom with the truth value the node needs, or a logical combination
+/// (SUI-SPEC-M-WHEN-LOGIC).
+#[derive(Debug, Clone, PartialEq)]
+pub enum WhenExpr {
+    Atom(String, bool),
+    All(Vec<WhenExpr>),
+    Any(Vec<WhenExpr>),
+    Not(Box<WhenExpr>),
+}
+
+impl WhenExpr {
+    /// Canonical names of every atom the expression reads.
+    pub fn atoms(&self, out: &mut std::collections::BTreeSet<String>) {
+        match self {
+            WhenExpr::Atom(a, _) => {
+                out.insert(a.clone());
+            }
+            WhenExpr::All(v) | WhenExpr::Any(v) => v.iter().for_each(|e| e.atoms(out)),
+            WhenExpr::Not(e) => e.atoms(out),
+        }
+    }
+
+    /// Truth under an assignment of atoms; atoms outside the assignment count as satisfied.
+    pub fn eval(&self, assign: &BTreeMap<String, bool>) -> bool {
+        match self {
+            WhenExpr::Atom(a, want) => assign.get(a).is_none_or(|v| v == want),
+            WhenExpr::All(v) => v.iter().all(|e| e.eval(assign)),
+            WhenExpr::Any(v) => v.iter().any(|e| e.eval(assign)),
+            WhenExpr::Not(e) => !e.eval(assign),
+        }
+    }
+}
+
+fn parse_when(w: &BTreeMap<String, Value>, at: u32) -> Result<WhenExpr, Unsupported> {
+    let list = |v: &Value| -> Result<Vec<WhenExpr>, Unsupported> {
+        let Value::Arr(items) = v else {
+            return unsupported(at, "`all`/`any` take an array of conditions");
+        };
+        items
+            .iter()
+            .map(|i| match i {
+                Value::Obj(_, o) => parse_when(o, at),
+                _ => unsupported(at, "a condition must be an object"),
+            })
+            .collect()
+    };
+    if let Some(v) = w.get("all") {
+        return Ok(WhenExpr::All(list(v)?));
+    }
+    if let Some(v) = w.get("any") {
+        return Ok(WhenExpr::Any(list(v)?));
+    }
+    if let Some(Value::Obj(_, o)) = w.get("not") {
+        return Ok(WhenExpr::Not(Box::new(parse_when(o, at)?)));
+    }
+    let key = string(field(w, "key", at)?, at)?;
+    let (atom, want) = match string(field(w, "is", at)?, at)?.as_str() {
+        "nonempty" => (key, true),
+        "empty" => (key, false),
+        "shorterThan" => {
+            let len = number(field(w, "n", at)?, at)?;
+            (format!("{key}<{len}"), true)
+        }
+        "equals" => (
+            format!("{key}=={}", string(field(w, "value", at)?, at)?),
+            true,
+        ),
+        "notEquals" => (
+            format!("{key}=={}", string(field(w, "value", at)?, at)?),
+            false,
+        ),
+        "atLeast" => {
+            let n = number(field(w, "n", at)?, at)?;
+            (format!("{key}>={n}"), true)
+        }
+        "atMost" => {
+            let n = number(field(w, "n", at)?, at)?;
+            (format!("{key}>={}", n + 1.0), false)
+        }
+        is @ ("above" | "notAbove") => {
+            let than = string(field(w, "than", at)?, at)?;
+            (format!("{key}>{than}"), is == "above")
+        }
+        is @ ("differs" | "same") => {
+            let from = string(field(w, "from", at)?, at)?;
+            (format!("{key}!={from}"), is == "differs")
+        }
+        _ => {
+            return unsupported(
+                at,
+                "`when.is` must be empty, nonempty, shorterThan/atLeast/atMost (with n), above/notAbove (with than), equals/notEquals (with value), differs or same (with from); or use all/any/not",
+            )
+        }
+    };
+    Ok(WhenExpr::Atom(atom, want))
 }

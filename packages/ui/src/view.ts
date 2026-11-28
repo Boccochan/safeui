@@ -12,9 +12,18 @@ export type When =
   /** Numeric comparison on an int context key (SUI-SPEC-M-INT-WHEN). */
   | { readonly key: string; readonly is: "atLeast" | "atMost"; readonly n: number }
   /** The value is (not) exactly `value`, e.g. the option picked in a `select` (SUI-SPEC-M-WHEN-EQUALS). */
-  | { readonly key: string; readonly is: "equals" | "notEquals"; readonly value: string };
+  | { readonly key: string; readonly is: "equals" | "notEquals"; readonly value: string }
+  /** One int compared with another (SUI-SPEC-M-WHEN-LOGIC). */
+  | { readonly key: string; readonly is: "above" | "notAbove"; readonly than: string }
+  /** Logical combinations of conditions. */
+  | { readonly all: readonly When[] }
+  | { readonly any: readonly When[] }
+  | { readonly not: When };
 /** Whether a `when` holds for a context (SUI-SPEC-M-WHEN-VALUES); keys that are missing count as "". */
 export function whenHolds(w: When, ctx: Readonly<Record<string, string>>): boolean {
+  if ("all" in w) return w.all.every((c) => whenHolds(c, ctx));
+  if ("any" in w) return w.any.some((c) => whenHolds(c, ctx));
+  if ("not" in w) return !whenHolds(w.not, ctx);
   const v = ctx[w.key] ?? "";
   switch (w.is) {
     case "empty": return v === "";
@@ -26,6 +35,8 @@ export function whenHolds(w: When, ctx: Readonly<Record<string, string>>): boole
     case "notEquals": return v !== w.value;
     case "atLeast": return Number(v) >= w.n;
     case "atMost": return Number(v) <= w.n;
+    case "above": return Number(v) > Number(ctx[w.than] ?? 0);
+    case "notAbove": return !(Number(v) > Number(ctx[w.than] ?? 0));
   }
 }
 export type StackView = {
