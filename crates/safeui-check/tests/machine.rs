@@ -652,6 +652,9 @@ fn layer_covering_layer_is_reported_unless_intended() {
         "id: \"toast-b\", layer: \"toast\", scrim: true,",
     );
     assert!(run(&scrim).iter().all(|x| x.code != "SUI0117"));
+}
+
+#[test]
 fn base_content_wider_than_viewport_is_reported() {
     // SUI-SPEC-M-OVERFLOW
     let bad = read("examples/dynamic-layers/wide-table.ts");
@@ -670,6 +673,9 @@ fn base_content_wider_than_viewport_is_reported() {
         "{:?}",
         run(&fixed)
     );
+}
+
+#[test]
 fn wide_character_text_wraps_between_characters() {
     // SUI-SPEC-M-WRAP
     use safeui_check::machine_check::wrap_lines;
@@ -686,6 +692,9 @@ fn wide_character_text_wraps_between_characters() {
     assert!(run(&read("examples/screens/japanese.ts"))
         .iter()
         .all(|x| x.code != "SUI0115"));
+}
+
+#[test]
 fn fill_and_justify_lay_out_against_the_viewport() {
     // SUI-SPEC-M-FILL
     let rules = rules_with_layers();
@@ -704,6 +713,9 @@ fn fill_and_justify_lay_out_against_the_viewport() {
         .iter()
         .any(|d| d.code == "SUI0119"));
     assert!(check_source("s.ts", &src, &rules).is_empty());
+}
+
+#[test]
 fn anchored_layer_hangs_off_its_anchor() {
     // SUI-SPEC-M-ANCHOR
     let rules = rules_with_layers();
@@ -722,6 +734,9 @@ fn anchored_layer_hangs_off_its_anchor() {
     assert!(check_source("d.ts", &covering, &rules)
         .iter()
         .any(|d| d.code == "SUI0100"));
+}
+
+#[test]
 fn value_conditions_expand_into_realisable_variants_with_witness_contexts() {
     // SUI-SPEC-M-WHEN-VALUES
     let rules = rules_with_layers();
