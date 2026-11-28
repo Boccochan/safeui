@@ -622,3 +622,31 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
     let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
     assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
 }
+
+#[test]
+fn layer_covering_layer_is_reported_unless_intended() {
+    // SUI-SPEC-M-LAYER-OVERLAP
+    let bad = read("examples/dynamic-layers/toasts.ts");
+    let d = run(&bad);
+    let hit: Vec<_> = d.iter().filter(|x| x.code == "SUI0117").collect();
+    assert_eq!(hit.len(), 1, "{d:?}");
+    assert!(hit[0].message.contains("`toast-b` covers layer `toast-a`"));
+    assert_eq!(hit[0].repro_path, vec!["initial: idle", "sync -> both"]);
+    // different places: clean
+    let moved = bad.replace(
+        "id: \"toast-b\", layer: \"toast\", place: \"bottom-end\"",
+        "id: \"toast-b\", layer: \"toast\", place: \"top-end\"",
+    );
+    assert!(run(&moved).iter().all(|x| x.code != "SUI0117"));
+    // on purpose: mayCover on the upper layer, or scrim
+    let may = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", mayCover: [\"toast-a\"],",
+    );
+    assert!(run(&may).iter().all(|x| x.code != "SUI0117"));
+    let scrim = bad.replace(
+        "id: \"toast-b\", layer: \"toast\",",
+        "id: \"toast-b\", layer: \"toast\", scrim: true,",
+    );
+    assert!(run(&scrim).iter().all(|x| x.code != "SUI0117"));
+}
