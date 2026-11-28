@@ -81,3 +81,21 @@ const errHtml = errors.length
 const legend = Object.entries(COLORS).map(([k, c]) => `<span style="border:2px solid ${c};padding:0 6px;margin-right:6px">${k}</span>`).join("");
 writeFileSync(join(outDir, "index.html"), `<!doctype html><meta charset="utf-8"><title>safeui review</title><style>body{font:14px system-ui;margin:16px}.pair{display:flex;gap:16px;flex-wrap:wrap}figure{margin:0}img{border:1px solid #ccc;max-width:100%}li.derived{opacity:.6}</style><h1>safeui review</h1><p>${legend} <span style="border:2px dashed #888;padding:0 6px">derived</span></p>${errHtml}${reviewHtml}${sections || "<p>No structural changes.</p>"}`);
 console.log(`review: ${groups.size} changed state(s), ${reviews.length} needs_review, written to ${join(outDir, "index.html")}`);
+
+// Machine-readable summary for CI comments (SUI-SPEC-REVIEW-CI).
+const counts = {};
+for (const c of diff) if (!c.derived) counts[c.change] = (counts[c.change] ?? 0) + 1;
+writeFileSync(
+  join(outDir, "summary.json"),
+  JSON.stringify(
+    {
+      changed_states: groups.size,
+      changes: counts,
+      derived: diff.filter((c) => c.derived).length,
+      needs_review: reviews.length,
+      errors: errors.length,
+    },
+    null,
+    2,
+  ),
+);

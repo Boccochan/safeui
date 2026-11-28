@@ -79,3 +79,5 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-REVIEW-CI
+  summary: "`cargo xtask review` also writes <out>/summary.json {changed_states, changes{added,removed,moved,resized,moved_resized}, derived, needs_review, errors}. The review workflow runs it on every pull request (base vs head of examples/screens), uploads <out> as an artifact, posts/updates one sticky PR comment from summary.json, labels the PR `needs-review` when needs_review > 0, and fails only in strict mode (repository variable SAFEUI_STRICT_REVIEW=true)."
