@@ -123,3 +123,11 @@ test("SUI-SPEC-UI-BORDER: border draws an inset ring and radius rounds corners w
   assert.match(html, /padding:16px/);
   assert.match(renderToHtml(button({ id: "b", label: "Go", onPress: "x", radius: radius(1) })), /border-radius:4px/);
 });
+
+test("SUI-SPEC-M-ALIGN: text align renders text-align inside the cols box without changing its size", () => {
+  const end = renderToHtml(text({ id: "n", content: "12", cols: 6, align: "end" }));
+  const plain = renderToHtml(text({ id: "n", content: "12", cols: 6 }));
+  assert.match(end, /text-align:right/);
+  assert.doesNotMatch(plain, /text-align/);
+  assert.match(end, /width:48px/);
+});
