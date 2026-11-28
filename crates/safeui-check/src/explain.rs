@@ -122,6 +122,20 @@ pub const ALL: &[Explanation] = &[
         good: "input({ id: 'name', bind: 'name' })",
     },
     Explanation {
+        code: "SUI0111",
+        title: "insufficient colour contrast",
+        why: "Text must reach the WCAG contrast ratio (rules.min_contrast, default 4.5:1) against its background so people can read it.",
+        bad: "text({ id: 't', content: 'Hi', color: color('white') }) on a `surface` background",
+        good: "use a palette colour that passes (the diagnostic lists candidates), or change the background",
+    },
+    Explanation {
+        code: "SUI0112",
+        title: "needs review: contrast could not be computed",
+        why: "A colour used for text or its background has no usable hex value in rules.colors, so the ratio cannot be calculated deterministically.",
+        bad: "color('brand') with no `brand` entry in rules.colors",
+        good: "add `brand: \"#0b57d0\"` to rules.colors",
+    },
+    Explanation {
         code: "SUI0113",
         title: "radius step not in scale",
         why: "Corner radii use a fixed scale (radius_steps in rules.yaml, one step = 4px) so cards and buttons stay consistent.",
@@ -144,7 +158,7 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0113",
+            "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

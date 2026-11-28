@@ -79,6 +79,9 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-CONTRAST
+  summary: "WCAG 2.x contrast (relative luminance, ratio 1..21) is checked for every text and button label against its background. Background = nearest ancestor stack/row/layer `background`, else the page background #ffffff (a layer without background shows the page); a button uses its own `background` or #e8e8e8; default text colour is #000000. Ratios are compared at 2 decimals against rules.min_contrast (default 4.5). SUI0111 (error) carries expected `>= N:1`, found `R:1 (fg on bg)` and palette colours that pass, best first. SUI0112 (needs_review) when a used token has no #rgb/#rrggbb entry in rules.colors. Skipped entirely when rules.colors is empty."
+
 - id: SUI-SPEC-CHECK-RADIUS
   summary: "SUI0113 (error): radius(n) with a literal step not in rules.radius_steps (default 0-4; one step = 4px). help lists allowed steps."
 - id: SUI-SPEC-UI-BORDER

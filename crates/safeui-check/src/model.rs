@@ -213,6 +213,10 @@ pub struct Node {
     pub on_input: Option<String>,
     /// Context key an input is bound to.
     pub bind: Option<String>,
+    /// Palette token of the text colour (text, button label).
+    pub color: Option<String>,
+    /// Palette token of the background (stack, row, button, layer).
+    pub background: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -278,6 +282,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cols: None,
         on_input: None,
         bind: None,
+        color: None,
+        background: None,
         on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
@@ -348,6 +354,11 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 Some(_) => return unsupported(at, "`mayCover` must be an array of ids or \"all\""),
                 None => {}
             }
+        }
+    }
+    for (key, slot) in [("color", &mut n.color), ("background", &mut n.background)] {
+        if let Some(v) = m.get(key) {
+            *slot = Some(string(v, at)?);
         }
     }
     Ok(n)

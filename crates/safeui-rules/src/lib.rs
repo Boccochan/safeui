@@ -5,7 +5,7 @@
 
 use serde::Deserialize;
 
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
     pub version: u32,
@@ -26,9 +26,16 @@ pub struct Rules {
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
+    /// Minimum WCAG contrast ratio for text and button labels (SUI-SPEC-CONTRAST).
+    #[serde(default = "default_min_contrast")]
+    pub min_contrast: f64,
     /// Allowed steps for `radius(n)` (one step = 4px). Default 0-4 (SUI-SPEC-CHECK-RADIUS).
     #[serde(default = "default_radius_steps")]
     pub radius_steps: Vec<u32>,
+}
+
+fn default_min_contrast() -> f64 {
+    4.5
 }
 
 fn default_radius_steps() -> Vec<u32> {
@@ -176,6 +183,12 @@ pub fn lint(r: &Rules) -> Vec<String> {
             }
         }
     }
+    if !(1.0..=21.0).contains(&r.min_contrast) {
+        out.push(format!(
+            "min_contrast must be between 1 and 21, got {}",
+            r.min_contrast
+        ));
+    }
     if r.viewport.width == 0 || r.viewport.height == 0 {
         out.push("viewport must be non-zero".into());
     }
@@ -238,6 +251,22 @@ mod color_tests {
         let bad = parse(&format!("{BASE}colors: {{primary: red, ghost: '#fff'}}\n")).unwrap();
         let p = lint(&bad);
         assert_eq!(p.len(), 3, "{p:?}");
+    }
+}
+
+#[cfg(test)]
+mod contrast_rule_tests {
+    use super::*;
+
+    #[test]
+    fn min_contrast_defaults_and_is_linted() {
+        // SUI-SPEC-CONTRAST
+        let base =
+            "version: 1\npalette: [a]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n";
+        assert_eq!(parse(base).unwrap().min_contrast, 4.5);
+        let low = parse(&format!("{base}min_contrast: 0.5\n")).unwrap();
+        assert_eq!(lint(&low).len(), 1);
+        assert!(lint(&parse(&format!("{base}min_contrast: 3\n")).unwrap()).is_empty());
     }
 }
 
