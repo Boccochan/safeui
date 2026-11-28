@@ -1,0 +1,29 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm "explain" in run
+@@ -71,25 +71,17 @@
+                 println!("{}", to_sarif(&diags));
+             } else if opts.json {
+                 println!("{}", to_json(&diags));
+             } else {
+                 print_human(&diags, files);
+             }
+             Ok(exit_code(&diags) as u8)
+         }
+-        "explain" => {
+-            let code = opts.paths.first().ok_or("usage: safeui explain <CODE>")?;
+-            let e = explain(code).ok_or_else(|| format!("unknown diagnostic code {code}"))?;
+-            println!(
+-                "{}: {}\n\n{}\n\nbad:  {}\ngood: {}",
+-                e.code, e.title, e.why, e.bad, e.good
+-            );
+-            Ok(0)
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         "rules-check" => {
+             let rules = load_rules(&rules_path()?)?;
+             let problems = safeui_rules::lint(&rules);
+             println!("{}", serde_json::json!({ "problems": problems }));
+             Ok(u8::from(!problems.is_empty()))
+         }
+         "rules" => {
+             println!("{}", rules_json(&load_rules(&rules_path()?)?));

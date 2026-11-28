@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace || with && in subtree_has
+@@ -237,17 +237,17 @@
+     if l.cover_all || l.scrim {
+         None
+     } else {
+         Some(&l.may_cover)
+     }
+ }
+ 
+ fn subtree_has(n: &Node, id: &str) -> bool {
+-    n.id == id || n.children.iter().any(|c| subtree_has(c, id))
++    n.id == id && /* ~ changed by cargo-mutants ~ */ n.children.iter().any(|c| subtree_has(c, id))
+ }
+ 
+ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+     let mut out = Vec::new();
+     let mut emit = |code: &str,
+                     sev: Severity,
+                     offset: u32,
+                     message: String,

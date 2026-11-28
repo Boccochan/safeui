@@ -10,4 +10,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo install cargo-mutants --locked
-      - run: cargo mutants --workspace --exclude xtask --timeout 60
+      - run: cargo mutants --workspace --timeout 120 -j 2

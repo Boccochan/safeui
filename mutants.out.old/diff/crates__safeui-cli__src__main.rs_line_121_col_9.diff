@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm "hook" in run
+@@ -113,17 +113,17 @@
+             let read = |p: &&String| -> Result<serde_json::Value, String> {
+                 let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
+                 serde_json::from_str(&t).map_err(|e| format!("{p} is not valid JSON: {e}"))
+             };
+             let changes = diff::diff(&read(a)?, &read(b)?, all)?;
+             println!("{}", serde_json::json!({ "changes": changes }));
+             Ok(u8::from(!changes.is_empty()))
+         }
+-        "hook" => hook(&opts),
++         /* ~ changed by cargo-mutants ~ */
+         "mcp" => {
+             let rules = load_rules(&rules_path()?)?;
+             mcp::serve(&rules).map_err(|e| e.to_string())?;
+             Ok(0)
+         }
+         _ => Err(usage.into()),
+     }
+ }
