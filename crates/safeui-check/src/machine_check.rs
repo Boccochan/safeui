@@ -1435,7 +1435,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 }
             }
         }
-        if keys.len() > MAX_SAMPLED_WHEN_KEYS {
+        let coverage = when_coverage(&s.view, &m.context, &m.ints, &m.choices, &s.invariants);
+        if let Coverage::TooMany(_) = coverage {
             emit(
                 "SUI0116",
                 Severity::Error,
@@ -1444,7 +1445,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 "split the view into more states, or reduce the number of conditional keys".into(),
                 vec![],
             );
-        } else if keys.len() > MAX_WHEN_KEYS {
+        } else if let Coverage::Sampled(_) = coverage {
             emit(
                 "SUI0116",
                 Severity::NeedsReview,
@@ -1741,6 +1742,125 @@ pub type Variant = (
 /// A context realising `assign` (every atom evaluates to its assigned value), searched over a
 /// small deterministic candidate set per key; `None` when the combination is impossible
 /// (e.g. `pw` is empty but not shorter than 8).
+/// Candidate values of context key `k` for rendering/enumerating: ints (the whole range when small,
+/// else boundary values), choices (their options), strings (lengths and compared values).
+fn cands_for(
+    k: &str,
+    atoms: &[crate::model::Atom],
+    initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
+) -> Vec<String> {
+    use crate::model::{Atom, Inv};
+    // does the state's invariant allow this value of this key?
+    let allowed = |k: &str, v: &str| match inv.get(k) {
+        Some(Inv::Range(lo, hi)) => v.parse::<f64>().is_ok_and(|x| x >= *lo && x <= *hi),
+        Some(Inv::OneOf(opts)) => opts.iter().any(|o| o == v),
+        None => true,
+    };
+    if let Some(spec) = ints.get(k) {
+        // ints: every value of a small range, else the interesting boundary values
+        let (lo, hi) = (spec.min as i64, spec.max as i64);
+        let mut vals: Vec<i64> = if hi - lo < 64 {
+            (lo..=hi).collect()
+        } else {
+            let mut v = vec![lo, spec.initial as i64, hi];
+            for a in atoms {
+                if let Atom::AtLeast(ak, n) = a {
+                    if ak == k {
+                        v.extend([*n as i64 - 1, *n as i64]);
+                    }
+                }
+                // compared with another int: its boundary values and their neighbours
+                if let Atom::Gt(a1, a2) = a {
+                    let other = if a1 == k {
+                        a2
+                    } else if a2 == k {
+                        a1
+                    } else {
+                        continue;
+                    };
+                    if let Some(o) = ints.get(other) {
+                        for b in [o.min, o.initial, o.max] {
+                            v.extend([b as i64 - 1, b as i64, b as i64 + 1]);
+                        }
+                    }
+                }
+            }
+            v.retain(|x| (lo..=hi).contains(x));
+            v
+        };
+        // start from the initial value so unconditioned keys keep it
+        if let Some(p) = vals.iter().position(|v| *v == spec.initial as i64) {
+            let first = vals.remove(p);
+            vals.insert(0, first);
+        }
+        let mut seen = BTreeSet::new();
+        vals.retain(|v| seen.insert(*v));
+        return vals
+            .iter()
+            .map(|v| v.to_string())
+            .filter(|v| allowed(k, v))
+            .collect();
+    }
+    if let Some(ch) = choices.get(k) {
+        // enums: only their options are possible values, the initial one first
+        let mut v = vec![ch.initial.clone()];
+        v.extend(ch.options.iter().cloned());
+        let mut seen = BTreeSet::new();
+        v.retain(|x| seen.insert(x.clone()));
+        return v.into_iter().filter(|x| allowed(k, x)).collect();
+    }
+    let mut c = vec![String::new()];
+    if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
+        c.push(v.clone());
+    }
+    c.push("x".into());
+    for a in atoms {
+        // every key gets every mentioned length so `differs`/`same` can be equal at length n
+        if let Atom::Shorter(_, n) = a {
+            c.push("x".repeat(n.saturating_sub(1)));
+            c.push("x".repeat(*n));
+        }
+        // every key gets the values it is compared with, so `equals` can hold
+        if let Atom::Equals(_, v) = a {
+            c.push(v.clone());
+        }
+    }
+    c.push("y".into());
+    let mut seen = BTreeSet::new();
+    c.retain(|v| seen.insert(v.clone()));
+    c
+}
+
+/// Groups of atom indices that share context keys (they must be solved together).
+fn atom_groups(atoms: &[crate::model::Atom]) -> Vec<Vec<usize>> {
+    let n = atoms.len();
+    let mut group: Vec<usize> = (0..n).collect();
+    fn find(g: &[usize], mut i: usize) -> usize {
+        while g[i] != i {
+            i = g[i];
+        }
+        i
+    }
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let (ki, kj) = (atoms[i].keys(), atoms[j].keys());
+            if ki.iter().any(|k| kj.contains(k)) {
+                let (ri, rj) = (find(&group, i), find(&group, j));
+                group[rj] = ri;
+            }
+        }
+    }
+    let roots: BTreeSet<usize> = (0..n).map(|i| find(&group, i)).collect();
+    roots
+        .into_iter()
+        .map(|r| (0..n).filter(|i| find(&group, *i) == r).collect())
+        .collect()
+}
+
+/// A context realising `assign`, solved group by group so independent conditions do not multiply.
 fn witness(
     assign: &BTreeMap<String, bool>,
     initial: &BTreeMap<String, String>,
@@ -1748,97 +1868,34 @@ fn witness(
     choices: &BTreeMap<String, crate::model::ChoiceSpec>,
     inv: &BTreeMap<String, crate::model::Inv>,
 ) -> Option<BTreeMap<String, String>> {
-    use crate::model::Inv;
-    // does the state's invariant allow this value of this key?
-    let allowed = |k: &str, v: &str| match inv.get(k) {
-        Some(Inv::Range(lo, hi)) => v.parse::<f64>().is_ok_and(|x| x >= *lo && x <= *hi),
-        Some(Inv::OneOf(opts)) => opts.iter().any(|o| o == v),
-        None => true,
-    };
     use crate::model::Atom;
     let atoms: Vec<(Atom, bool)> = assign.iter().map(|(a, v)| (Atom::parse(a), *v)).collect();
+    let plain: Vec<Atom> = atoms.iter().map(|(a, _)| a.clone()).collect();
+    let mut ctx = BTreeMap::new();
+    for g in atom_groups(&plain) {
+        let part: Vec<(Atom, bool)> = g.iter().map(|i| atoms[*i].clone()).collect();
+        ctx.extend(witness_group(&part, initial, ints, choices, inv)?);
+    }
+    Some(ctx)
+}
+
+fn witness_group(
+    atoms: &[(crate::model::Atom, bool)],
+    initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
+) -> Option<BTreeMap<String, String>> {
+    use crate::model::Atom;
     let mut keys: BTreeSet<String> = BTreeSet::new();
-    for (a, _) in &atoms {
+    for (a, _) in atoms {
         keys.extend(a.keys().into_iter().map(String::from));
     }
     let keys: Vec<String> = keys.into_iter().collect();
+    let atom_list: Vec<Atom> = atoms.iter().map(|(a, _)| a.clone()).collect();
     let cands: Vec<Vec<String>> = keys
         .iter()
-        .map(|k| {
-            if let Some(spec) = ints.get(k) {
-                // ints: every value of a small range, else the interesting boundary values
-                let (lo, hi) = (spec.min as i64, spec.max as i64);
-                let mut vals: Vec<i64> = if hi - lo < 64 {
-                    (lo..=hi).collect()
-                } else {
-                    let mut v = vec![lo, spec.initial as i64, hi];
-                    for (a, _) in &atoms {
-                        if let Atom::AtLeast(ak, n) = a {
-                            if ak == k {
-                                v.extend([*n as i64 - 1, *n as i64]);
-                            }
-                        }
-                        // compared with another int: its boundary values and their neighbours
-                        if let Atom::Gt(a1, a2) = a {
-                            let other = if a1 == k {
-                                a2
-                            } else if a2 == k {
-                                a1
-                            } else {
-                                continue;
-                            };
-                            if let Some(o) = ints.get(other) {
-                                for b in [o.min, o.initial, o.max] {
-                                    v.extend([b as i64 - 1, b as i64, b as i64 + 1]);
-                                }
-                            }
-                        }
-                    }
-                    v.retain(|x| (lo..=hi).contains(x));
-                    v
-                };
-                // start from the initial value so unconditioned keys keep it
-                if let Some(p) = vals.iter().position(|v| *v == spec.initial as i64) {
-                    let first = vals.remove(p);
-                    vals.insert(0, first);
-                }
-                let mut seen = BTreeSet::new();
-                vals.retain(|v| seen.insert(*v));
-                return vals
-                    .iter()
-                    .map(|v| v.to_string())
-                    .filter(|v| allowed(k, v))
-                    .collect();
-            }
-            if let Some(ch) = choices.get(k) {
-                // enums: only their options are possible values, the initial one first
-                let mut v = vec![ch.initial.clone()];
-                v.extend(ch.options.iter().cloned());
-                let mut seen = BTreeSet::new();
-                v.retain(|x| seen.insert(x.clone()));
-                return v.into_iter().filter(|x| allowed(k, x)).collect();
-            }
-            let mut c = vec![String::new()];
-            if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
-                c.push(v.clone());
-            }
-            c.push("x".into());
-            for (a, _) in &atoms {
-                // every key gets every mentioned length so `differs`/`same` can be equal at length n
-                if let Atom::Shorter(_, n) = a {
-                    c.push("x".repeat(n.saturating_sub(1)));
-                    c.push("x".repeat(*n));
-                }
-                // every key gets the values it is compared with, so `equals` can hold
-                if let Atom::Equals(_, v) = a {
-                    c.push(v.clone());
-                }
-            }
-            c.push("y".into());
-            let mut seen = BTreeSet::new();
-            c.retain(|v| seen.insert(v.clone()));
-            c
-        })
+        .map(|k| cands_for(k, &atom_list, initial, ints, choices, inv))
         .collect();
     if cands.iter().any(Vec::is_empty) {
         // the state invariant leaves a key no value at all: this combination cannot occur
@@ -1872,6 +1929,156 @@ fn witness(
     None
 }
 
+/// Cap on the contexts enumerated per group of related conditions, and on the variants built from them.
+const MAX_VALUE_CONTEXTS: usize = 20_000;
+const MAX_VALUE_VARIANTS: usize = 4_096;
+
+/// Every realisable truth assignment of the view's `when` atoms, found from the values the context
+/// keys can take instead of from 2^N combinations (SUI-SPEC-M-WHEN-BY-VALUE). Atoms that read no
+/// common key are independent groups; within a group the assignments are the distinct ones produced by
+/// the candidate values (so 21 conditions `picked == n` give 22 assignments, not 2^21). `None` when a
+/// group is too large to enumerate or the product of the groups exceeds the variant cap.
+fn value_assignments(
+    atoms: &BTreeSet<String>,
+    initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
+) -> Option<Vec<BTreeMap<String, bool>>> {
+    use crate::model::Atom;
+    let parsed: Vec<(String, Atom)> = atoms.iter().map(|a| (a.clone(), Atom::parse(a))).collect();
+    // union-find over atoms by shared context keys
+    let n = parsed.len();
+    let mut group: Vec<usize> = (0..n).collect();
+    fn find(g: &[usize], mut i: usize) -> usize {
+        while g[i] != i {
+            i = g[i];
+        }
+        i
+    }
+    for i in 0..n {
+        for j in (i + 1)..n {
+            let (ki, kj) = (parsed[i].1.keys(), parsed[j].1.keys());
+            if ki.iter().any(|k| kj.contains(k)) {
+                let (ri, rj) = (find(&group, i), find(&group, j));
+                group[rj] = ri;
+            }
+        }
+    }
+    let roots: BTreeSet<usize> = (0..n).map(|i| find(&group, i)).collect();
+    let mut per_group: Vec<Vec<BTreeMap<String, bool>>> = Vec::new();
+    for root in roots {
+        let members: Vec<&(String, Atom)> = (0..n)
+            .filter(|i| find(&group, *i) == root)
+            .map(|i| &parsed[i])
+            .collect();
+        let atom_list: Vec<Atom> = members.iter().map(|m| m.1.clone()).collect();
+        let mut keys: BTreeSet<String> = BTreeSet::new();
+        for a in &atom_list {
+            keys.extend(a.keys().into_iter().map(String::from));
+        }
+        let keys: Vec<String> = keys.into_iter().collect();
+        let cands: Vec<Vec<String>> = keys
+            .iter()
+            .map(|k| cands_for(k, &atom_list, initial, ints, choices, inv))
+            .collect();
+        if cands.iter().any(Vec::is_empty) {
+            return None;
+        }
+        let total = cands
+            .iter()
+            .try_fold(1usize, |a, c| a.checked_mul(c.len()))
+            .unwrap_or(usize::MAX);
+        if total > MAX_VALUE_CONTEXTS {
+            return None;
+        }
+        let mut seen: BTreeSet<Vec<bool>> = BTreeSet::new();
+        let mut idx = vec![0usize; keys.len()];
+        'all: loop {
+            let ctx: BTreeMap<String, String> = keys
+                .iter()
+                .zip(&idx)
+                .enumerate()
+                .map(|(i, (k, j))| (k.clone(), cands[i][*j].clone()))
+                .collect();
+            seen.insert(atom_list.iter().map(|a| a.holds(&ctx)).collect());
+            let mut i = keys.len();
+            loop {
+                if i == 0 {
+                    break 'all;
+                }
+                i -= 1;
+                idx[i] += 1;
+                if idx[i] < cands[i].len() {
+                    break;
+                }
+                idx[i] = 0;
+            }
+        }
+        per_group.push(
+            seen.into_iter()
+                .map(|bits| {
+                    members
+                        .iter()
+                        .zip(bits)
+                        .map(|(m, b)| (m.0.clone(), b))
+                        .collect()
+                })
+                .collect(),
+        );
+    }
+    let total = per_group
+        .iter()
+        .try_fold(1usize, |a, g| a.checked_mul(g.len().max(1)))
+        .unwrap_or(usize::MAX);
+    if total > MAX_VALUE_VARIANTS {
+        return None;
+    }
+    // product of the groups
+    let mut out: Vec<BTreeMap<String, bool>> = vec![BTreeMap::new()];
+    for g in per_group {
+        let mut next = Vec::with_capacity(out.len() * g.len());
+        for base in &out {
+            for add in &g {
+                let mut m = base.clone();
+                m.extend(add.clone());
+                next.push(m);
+            }
+        }
+        out = next;
+    }
+    Some(out)
+}
+
+/// How the checker covers the `when` conditions of a view: exhaustively (by value or by 2^N), by
+/// sampling, or not at all (too many conditions).
+#[derive(Debug, PartialEq, Eq)]
+pub enum Coverage {
+    Exhaustive,
+    Sampled(usize),
+    TooMany(usize),
+}
+
+pub fn when_coverage(
+    view: &Node,
+    initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
+) -> Coverage {
+    let mut atoms = BTreeSet::new();
+    collect_when_keys(view, &mut atoms);
+    if atoms.len() <= MAX_WHEN_KEYS
+        || value_assignments(&atoms, initial, ints, choices, inv).is_some()
+    {
+        Coverage::Exhaustive
+    } else if atoms.len() <= MAX_SAMPLED_WHEN_KEYS {
+        Coverage::Sampled(atoms.len())
+    } else {
+        Coverage::TooMany(atoms.len())
+    }
+}
+
 /// One concrete view per realisable combination of the `when` conditions it uses
 /// (SUI-SPEC-M-WHEN, SUI-SPEC-M-WHEN-VALUES). Each variant is `(assignment, label suffix, view,
 /// witness context)`; a view without conditions has one variant.
@@ -1882,10 +2089,25 @@ pub fn view_variants(
     choices: &BTreeMap<String, crate::model::ChoiceSpec>,
     inv: &BTreeMap<String, crate::model::Inv>,
 ) -> Vec<Variant> {
-    let mut keys = BTreeSet::new();
-    collect_when_keys(view, &mut keys);
-    let keys: Vec<String> = keys.into_iter().take(MAX_SAMPLED_WHEN_KEYS).collect();
-    let assignments: Vec<BTreeMap<String, bool>> = if keys.len() <= MAX_WHEN_KEYS {
+    let mut all_atoms = BTreeSet::new();
+    collect_when_keys(view, &mut all_atoms);
+    let by_value = if all_atoms.len() > MAX_WHEN_KEYS {
+        value_assignments(&all_atoms, initial, ints, choices, inv)
+    } else {
+        None
+    };
+    let keys: Vec<String> = if by_value.is_some() {
+        all_atoms.iter().cloned().collect()
+    } else {
+        all_atoms
+            .iter()
+            .take(MAX_SAMPLED_WHEN_KEYS)
+            .cloned()
+            .collect()
+    };
+    let assignments: Vec<BTreeMap<String, bool>> = if let Some(v) = by_value {
+        v
+    } else if keys.len() <= MAX_WHEN_KEYS {
         // exhaustive: every combination
         (0..(1u32 << keys.len()))
             .map(|bits| {
