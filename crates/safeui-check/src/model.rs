@@ -53,6 +53,10 @@ pub struct Node {
     pub cover_all: bool,
     /// Layer draws a backdrop over the whole viewport; implies covering everything.
     pub scrim: bool,
+    /// Id of a base-view node the layer hangs off (SUI-SPEC-M-ANCHOR).
+    pub anchor: Option<String>,
+    /// Where the layer sits relative to its anchor: bottom-start (default), bottom-end, top-start, top-end.
+    pub side: String,
     pub padding: f64,
     /// Cross-axis alignment of children: "start" (default), "center" or "end".
     pub align: String,
@@ -132,6 +136,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         may_cover: vec![],
         cover_all: false,
         scrim: false,
+        anchor: None,
+        side: "bottom-start".into(),
         padding: 0.0,
         align: "start".into(),
         cols: None,
@@ -191,7 +197,16 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         }
         Kind::Layer => {
             n.layer = string(field(m, "layer", at)?, at)?;
-            n.place = string(field(m, "place", at)?, at)?;
+            if let Some(v) = m.get("anchor") {
+                n.anchor = Some(string(v, at)?);
+            }
+            if let Some(v) = m.get("side") {
+                n.side = string(v, at)?;
+            }
+            n.place = match (m.get("place"), &n.anchor) {
+                (None, Some(_)) => String::new(),
+                _ => string(field(m, "place", at)?, at)?,
+            };
             if let Some(v) = m.get("width") {
                 n.width = Some(number(v, at)?);
             }

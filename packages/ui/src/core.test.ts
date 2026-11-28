@@ -123,3 +123,10 @@ test("SUI-SPEC-UI-BORDER: border draws an inset ring and radius rounds corners w
   assert.match(html, /padding:16px/);
   assert.match(renderToHtml(button({ id: "b", label: "Go", onPress: "x", radius: radius(1) })), /border-radius:4px/);
 });
+
+test("SUI-SPEC-M-ANCHOR: nodes are anchors and an anchored layer uses CSS anchor positioning", async () => {
+  const { layer, button } = await import("./index.ts");
+  const html = renderToHtml(stack({ id: "r", gap: space(0), children: [button({ id: "more", label: "More", onPress: "open" }), layer({ id: "menu", layer: "dropdown", anchor: "more", side: "bottom-end", children: [] })] }));
+  assert.match(html, /anchor-name:--safeui-more/);
+  assert.match(html, /position-anchor:--safeui-more;top:calc\(anchor\(bottom\) \+ 4px\);right:anchor\(right\)/);
+});

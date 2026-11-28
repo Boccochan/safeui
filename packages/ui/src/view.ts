@@ -109,7 +109,11 @@ export type LayerView = {
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
   readonly layer: LayerName;
-  readonly place: Place;
+  /** Viewport placement. Omit when `anchor` is set. */
+  readonly place?: Place;
+  /** Id of a base-view node the layer hangs off (dropdown, tooltip); placed `side` of it with a 4px gap. */
+  readonly anchor?: string;
+  readonly side?: "bottom-start" | "bottom-end" | "top-start" | "top-end";
   readonly width?: number;
   readonly height?: number;
   readonly padding?: SpaceToken;

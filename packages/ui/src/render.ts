@@ -66,7 +66,7 @@ export function renderToHtml(
       // Layers are overlays: emitted after the flow content, outside the flex box.
       const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
       const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");
-      return `<div ${id} style="${css}">${flow}</div>${overlays}`;
+      return `<div ${id} style="${css};anchor-name:${dashed(v.id)}">${flow}</div>${overlays}`;
     }
     case "text": {
       const t = VARIANTS[v.variant ?? "body"];
@@ -76,21 +76,21 @@ export function renderToHtml(
         ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden`
         : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
       const css = `display:block;box-sizing:border-box;${box};${font}${color}`;
-      return `<span ${id} style="${css}">${esc(v.content)}</span>`;
+      return `<span ${id} style="${css};anchor-name:${dashed(v.id)}">${esc(v.content)}</span>`;
     }
     case "button": {
       const bg = v.background ? col(v.background) : "#e8e8e8";
       const fg = v.color ? col(v.color) : "inherit";
       const rad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
       const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${rad}${FONT};white-space:nowrap;overflow:hidden`;
-      return `<button ${id} style="${css}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+      return `<button ${id} style="${css};anchor-name:${dashed(v.id)}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
     }
     case "input": {
       const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;
       const ph = v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "";
       const on = v.onInput ? ` data-safeui-on-input="${esc(v.onInput)}"` : "";
       const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
-      return `<input ${id} style="${css}"${ph}${on}${bound}>`;
+      return `<input ${id} style="${css};anchor-name:${dashed(v.id)}"${ph}${on}${bound}>`;
     }
     case "layer": {
       const pad = Number(v.padding ?? 0);
@@ -101,7 +101,7 @@ export function renderToHtml(
       const bg = v.background ? `background:${col(v.background)};` : "";
       const ring = v.border ? `inset 0 0 0 1px ${col(v.border)},` : "";
       const lrad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
-      const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}${lrad}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${placeCss(v.place)}`;
+      const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}${lrad}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${v.anchor ? anchorCss(v.anchor, v.side ?? "bottom-start") : placeCss(v.place ?? "center")}`;
       const scrim = v.scrim
         ? `<div data-safeui-scrim style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45)"></div>`
         : "";
@@ -120,4 +120,13 @@ function placeCss(p: string): string {
     case "bottom-end": return "bottom:16px;right:16px";
     default: return "top:50%;left:50%;transform:translate(-50%,-50%)";
   }
+}
+
+const dashed = (id: string): string => `--safeui-${id.replace(/[^A-Za-z0-9_-]/g, "_")}`;
+// CSS anchor positioning: every node is an anchor (see `anchor-name` on rendered nodes); 4px gap.
+function anchorCss(anchor: string, side: string): string {
+  const a = dashed(anchor);
+  const v = side.startsWith("bottom") ? `top:calc(anchor(bottom) + 4px)` : `bottom:calc(anchor(top) + 4px)`;
+  const h = side.endsWith("start") ? `left:anchor(left)` : `right:anchor(right)`;
+  return `position-anchor:${a};${v};${h}`;
 }

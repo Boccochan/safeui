@@ -622,3 +622,24 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
     let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
     assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
 }
+
+#[test]
+fn anchored_layer_hangs_off_its_anchor() {
+    // SUI-SPEC-M-ANCHOR
+    let rules = rules_with_layers();
+    let src = read("examples/screens/dropdown.ts");
+    let l = safeui_check::machine_layouts("d.ts", &src, &rules);
+    let open = l.iter().find(|s| s.state == "open").unwrap();
+    let r = |id: &str| open.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(r("menu").x, r("more").x);
+    assert_eq!(r("menu").y, r("more").y + r("more").h + 4.0);
+    assert!(check_source("d.ts", &src, &rules).is_empty());
+    let missing = src.replace("anchor: \"more\"", "anchor: \"nope\"");
+    assert!(check_source("d.ts", &missing, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0120"));
+    let covering = src.replace("mayCover: [\"body\", \"delete\"], ", "");
+    assert!(check_source("d.ts", &covering, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0100"));
+}
