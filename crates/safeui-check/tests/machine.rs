@@ -1574,3 +1574,33 @@ fn guard_conditions_narrow_the_source_range_of_an_invariant_check() {
         .iter()
         .any(|d| d.code == "SUI0127"));
 }
+
+#[test]
+fn set_works_on_plain_string_keys() {
+    // SUI-SPEC-M-SET-STRING
+    let rules = rules_with_layers();
+    let src = read("examples/screens/message-composer.ts");
+    assert!(
+        check_source("m.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("m.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("m.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // adding to a string, a sender without arg, and a key that is not declared at all
+    assert!(has(
+        &src.replace(
+            "set: { draft: \"\", last: \"yes\" }",
+            "set: { draft: \"+1\", last: \"yes\" }"
+        ),
+        "SUI0123"
+    ));
+    assert!(has(&src.replace(", arg: \"off\" })", " })"), "SUI0123"));
+    assert!(has(
+        &src.replace("set: { draft: \"\", last: \"yes\" }", "set: { nope: \"\" }"),
+        "SUI0123"
+    ));
+}

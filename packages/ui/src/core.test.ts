@@ -381,3 +381,15 @@ test("SUI-SPEC-M-GUARD-ARG: a guard sees the pressed button's arg", async () => 
   assert.equal(applyEvent(m, "ask", { score: "0" }, "answer", "Paris").ctx.score, "1");
   assert.equal(applyEvent(m, "ask", { score: "0" }, "answer", "Rome").state, "wrong");
 });
+
+test("SUI-SPEC-M-SET-STRING: applyEvent clears a string key and stores the arg", async () => {
+  const { applyEvent } = await import("./index.ts");
+  const m = machine({
+    id: "c",
+    initial: "a",
+    context: { draft: "", power: "on" },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { send: { to: "a", set: { draft: "" } }, mute: { to: "a", set: { power: "$arg" } } } } },
+  });
+  assert.equal(applyEvent(m, "a", { draft: "hello", power: "on" }, "send").ctx.draft, "");
+  assert.equal(applyEvent(m, "a", { draft: "", power: "on" }, "mute", "off").ctx.power, "off");
+});

@@ -180,7 +180,7 @@ pub const ALL: &[Explanation] = &[
     Explanation {
         code: "SUI0123",
         title: "invalid int context or set",
-        why: "A bounded integer is declared as int({ value, min, max }) and changed only by `set` on a transition (\"+1\", \"-1\" or a number), clamped to its range. The range must contain the initial value and every set key must be a declared int.",
+        why: "A bounded integer is declared as int({ value, min, max }) and changed only by `set` on a transition (\"+1\", \"-1\" or a number), clamped to its range; a choice takes one of its options; a plain string key (an input or toggle value) takes a text literal (\"\" clears it) or the pressed button's arg. The range must contain the initial value and every set key must be declared in `context`.",
         bad: "context: { qty: int({ value: 12, min: 0, max: 9 }) }",
         good: "context: { qty: int({ value: 1, min: 0, max: 9 }) }  with on: { inc: { to: 'cart', set: { qty: '+1' } } }",
     },
