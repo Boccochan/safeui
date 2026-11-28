@@ -424,7 +424,10 @@ fn eval_call(
     match (name, arg) {
         ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
-        ("stack" | "row" | "text" | "button" | "input" | "layer", Value::Obj(oat, mut map)) => {
+        (
+            "stack" | "row" | "text" | "button" | "input" | "toggle" | "layer",
+            Value::Obj(oat, mut map),
+        ) => {
             map.insert("kind".into(), Value::Str(name.into()));
             Ok(Value::Obj(oat, map))
         }

@@ -769,3 +769,31 @@ fn value_conditions_expand_into_realisable_variants_with_witness_contexts() {
         l2.iter().map(|s| &s.state).collect::<Vec<_>>()
     );
 }
+
+#[test]
+fn toggle_has_fixed_geometry_and_is_checked_like_input_and_button() {
+    // SUI-SPEC-M-TOGGLE
+    let rules = rules_with_layers();
+    let src = read("examples/screens/settings-toggles.ts");
+    let l = safeui_check::machine_layouts("t.ts", &src, &rules);
+    let r = |id: &str| {
+        l.iter()
+            .flat_map(|s| s.nodes.iter())
+            .find(|(i, _)| i == id)
+            .unwrap()
+            .1
+    };
+    assert_eq!((r("email").w, r("email").h), (20.0 + 8.0 + 8.0 * 8.0, 40.0));
+    assert!(check_source("t.ts", &src, &rules).is_empty());
+    let undeclared = src.replace("bind: \"push\"", "bind: \"nope\"");
+    assert!(check_source("t.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+    let dead = src.replace(
+        "on: { flip: \"main\", save: \"main\" }",
+        "on: { save: \"main\" }",
+    );
+    assert!(check_source("t.ts", &dead, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0107"));
+}

@@ -158,3 +158,13 @@ test("SUI-SPEC-M-WHEN-VALUES: whenHolds evaluates length and comparison conditio
   const html = renderToHtml(text({ id: "m", content: "no", when: { key: "pw2", is: "differs", from: "pw" } }), undefined, { pw: "a", pw2: "a" });
   assert.equal(html, "");
 });
+
+test("SUI-SPEC-M-TOGGLE: toggle renders a switch reflecting context and applyToggle flips it", async () => {
+  const { toggle, applyToggle } = await import("./index.ts");
+  const t = toggle({ id: "t", label: "Email me", bind: "email", onToggle: "flip" });
+  assert.match(renderToHtml(t, undefined, { email: "on" }), /aria-checked="true"/);
+  assert.match(renderToHtml(t, undefined, { email: "" }), /aria-checked="false"/);
+  assert.match(renderToHtml(t), /width:92px/); // 28 + 8 * 8
+  assert.deepEqual(applyToggle({ email: "" }, "email"), { email: "on" });
+  assert.deepEqual(applyToggle({ email: "on" }, "email"), { email: "" });
+});
