@@ -117,6 +117,21 @@ export const applyToggle = (ctx: Context, key: string): Context => ({
   [key]: (ctx[key] ?? "") === "" ? "on" : "",
 });
 
+/**
+ * Pure update for an input that edits an int (SUI-SPEC-M-WHEN-LOGIC): digits only, clamped to the
+ * int's min..max; anything else (or empty) keeps the previous value.
+ */
+export function applyIntInput<S extends string, E extends string>(
+  m: Machine<S, E>,
+  ctx: Context,
+  key: string,
+  text: string,
+): Context {
+  const spec = m.context?.[key];
+  if (typeof spec !== "object" || spec.kind !== "int" || !/^\d+$/.test(text)) return ctx;
+  return { ...ctx, [key]: String(Math.min(spec.max, Math.max(spec.min, Number(text)))) };
+}
+
 /** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
 export const applyInput = (ctx: Context, key: string, value: string): Context => ({
   ...ctx,

@@ -282,3 +282,20 @@ test("SUI-SPEC-M-FILL-HEIGHT: a fillHeight stack renders as tall as the viewport
   assert.match(html, /height:100vh/);
   assert.match(html, /justify-content:space-between/);
 });
+
+test("SUI-SPEC-M-WHEN-LOGIC: all/any/not, int comparison and numeric input", async () => {
+  const { whenHolds, applyIntInput, int } = await import("./index.ts");
+  const ctx = { amount: "50", balance: "40", to: "bob" };
+  const over = { key: "amount", is: "above", than: "balance" } as const;
+  assert.equal(whenHolds(over, ctx), true);
+  assert.equal(whenHolds({ all: [over, { key: "to", is: "nonempty" }] }, ctx), true);
+  assert.equal(whenHolds({ all: [over, { key: "to", is: "empty" }] }, ctx), false);
+  assert.equal(whenHolds({ any: [{ key: "to", is: "empty" }, over] }, ctx), true);
+  assert.equal(whenHolds({ not: over }, ctx), false);
+  assert.equal(whenHolds({ key: "amount", is: "notAbove", than: "balance" }, { amount: "40", balance: "40" }), true);
+  const m = machine({ id: "n", initial: "a", context: { amount: int({ value: 0, min: 0, max: 100 }) }, states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } } });
+  assert.equal(applyIntInput(m, { amount: "0" }, "amount", "250").amount, "100", "clamped");
+  assert.equal(applyIntInput(m, { amount: "7" }, "amount", "12").amount, "12");
+  assert.equal(applyIntInput(m, { amount: "7" }, "amount", "abc").amount, "7", "non-digits keep the value");
+  assert.equal(applyIntInput(m, { amount: "7" }, "amount", "").amount, "7");
+});
