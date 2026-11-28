@@ -72,6 +72,39 @@ pub fn to_json(diags: &[Diagnostic]) -> String {
     serde_json::to_string_pretty(&report).expect("diagnostics are always serializable")
 }
 
+/// SARIF 2.1.0 report (SUI-SPEC-DIAG-SARIF) for GitHub code scanning.
+pub fn to_sarif(diags: &[Diagnostic]) -> String {
+    let results: Vec<serde_json::Value> = diags
+        .iter()
+        .map(|d| {
+            let level = match d.severity {
+                Severity::Error => "error",
+                Severity::NeedsReview | Severity::Warning => "warning",
+            };
+            let mut text = d.message.clone();
+            if let Some(h) = &d.help {
+                text.push_str(&format!(" Help: {h}"));
+            }
+            serde_json::json!({
+                "ruleId": d.code,
+                "level": level,
+                "message": {"text": text},
+                "properties": {"needsReview": d.severity == Severity::NeedsReview, "reproPath": d.repro_path},
+                "locations": [{"physicalLocation": {
+                    "artifactLocation": {"uri": d.location.file},
+                    "region": {"startLine": d.location.line, "startColumn": d.location.column}
+                }}]
+            })
+        })
+        .collect();
+    serde_json::json!({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [{"tool": {"driver": {"name": "safeui"}}, "results": results}]
+    })
+    .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -113,6 +146,21 @@ mod tests {
         sort_diagnostics(&mut one);
         sort_diagnostics(&mut two);
         assert_eq!(to_json(&one), to_json(&two));
+    }
+
+    #[test]
+    fn sarif_maps_severity_and_location() {
+        // SUI-SPEC-DIAG-SARIF
+        let d = diag("SUI0100", Severity::NeedsReview, "a.ts", 3);
+        let v: serde_json::Value = serde_json::from_str(&to_sarif(&[d])).unwrap();
+        let r = &v["runs"][0]["results"][0];
+        assert_eq!(v["version"], "2.1.0");
+        assert_eq!(r["level"], "warning");
+        assert_eq!(r["properties"]["needsReview"], true);
+        assert_eq!(
+            r["locations"][0]["physicalLocation"]["region"]["startLine"],
+            3
+        );
     }
 
     #[test]

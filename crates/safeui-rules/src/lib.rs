@@ -114,3 +114,80 @@ mod viewport_tests {
         assert_eq!(r.viewport.height, 200);
     }
 }
+
+/// Semantic problems that parse fine but make a rule set useless or contradictory
+/// (SUI-SPEC-RULES-LINT). Sorted, so output is deterministic.
+pub fn lint(r: &Rules) -> Vec<String> {
+    fn dups(name: &str, items: &[String], out: &mut Vec<String>) {
+        let mut seen = std::collections::BTreeSet::new();
+        for i in items {
+            if !seen.insert(i) {
+                out.push(format!("{name} contains `{i}` more than once"));
+            }
+        }
+    }
+    let mut out = Vec::new();
+    if r.palette.is_empty() {
+        out.push("palette is empty: every color() call would be an error".into());
+    }
+    if r.space_steps.is_empty() {
+        out.push("space_steps is empty: every space() call would be an error".into());
+    }
+    dups("palette", &r.palette, &mut out);
+    dups("forbidden_apis", &r.forbidden_apis, &mut out);
+    dups("forbidden_props", &r.forbidden_props, &mut out);
+    dups("layers", &r.layers, &mut out);
+    let steps: Vec<String> = r.space_steps.iter().map(u32::to_string).collect();
+    dups("space_steps", &steps, &mut out);
+    for api in [
+        "color", "space", "machine", "stack", "text", "button", "layer",
+    ] {
+        if r.forbidden_apis.iter().any(|f| f == api) {
+            out.push(format!(
+                "forbidden_apis lists `{api}`, which is a library constructor"
+            ));
+        }
+    }
+    if r.viewport.width == 0 || r.viewport.height == 0 {
+        out.push("viewport must be non-zero".into());
+    }
+    out.sort();
+    out
+}
+
+#[cfg(test)]
+mod lint_tests {
+    use super::*;
+
+    #[test]
+    fn lint_reports_contradictions_sorted() {
+        // SUI-SPEC-RULES-LINT
+        let r = parse("version: 1\npalette: [a, a]\nspace_steps: []\nforbidden_apis: [color]\nforbidden_props: []\n").unwrap();
+        let problems = lint(&r);
+        assert_eq!(problems.len(), 3, "{problems:?}");
+        assert!(problems.windows(2).all(|w| w[0] <= w[1]));
+        let ok = parse(
+            "version: 1\npalette: [a]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n",
+        )
+        .unwrap();
+        assert!(lint(&ok).is_empty());
+    }
+
+    #[test]
+    fn json_schema_lists_exactly_the_rules_fields() {
+        // SUI-SPEC-RULES-LINT
+        let text = include_str!("../../../schema/rules.schema.json");
+        for field in [
+            "version",
+            "palette",
+            "space_steps",
+            "forbidden_apis",
+            "forbidden_props",
+            "layers",
+            "viewport",
+        ] {
+            assert!(text.contains(&format!("\"{field}\"")), "{field}");
+        }
+        assert!(text.contains("\"additionalProperties\": false"));
+    }
+}

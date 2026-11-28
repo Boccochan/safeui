@@ -6,7 +6,7 @@ mod diff;
 mod mcp;
 
 use safeui_check::{check_source, explain::explain};
-use safeui_diag::{exit_code, sort_diagnostics, to_json, Diagnostic, Severity};
+use safeui_diag::{exit_code, sort_diagnostics, to_json, to_sarif, Diagnostic, Severity};
 use safeui_rules::Rules;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
@@ -24,24 +24,31 @@ fn main() -> ExitCode {
 struct Options {
     rules: Option<PathBuf>,
     json: bool,
+    sarif: bool,
     paths: Vec<String>,
 }
 
 fn parse_flags(args: Vec<String>) -> Result<Options, String> {
     let mut it = args.into_iter();
-    let (mut rules, mut json, mut paths) = (None, false, Vec::new());
+    let (mut rules, mut json, mut sarif, mut paths) = (None, false, false, Vec::new());
     while let Some(a) = it.next() {
         match a.as_str() {
             "--rules" => rules = Some(PathBuf::from(it.next().ok_or("--rules needs a value")?)),
             "--format" => match it.next().as_deref() {
                 Some("json") => json = true,
+                Some("sarif") => sarif = true,
                 Some("human") => json = false,
-                _ => return Err("--format must be `human` or `json`".into()),
+                _ => return Err("--format must be `human`, `json` or `sarif`".into()),
             },
             _ => paths.push(a),
         }
     }
-    Ok(Options { rules, json, paths })
+    Ok(Options {
+        rules,
+        json,
+        sarif,
+        paths,
+    })
 }
 
 pub fn load_rules(path: &Path) -> Result<Rules, String> {
@@ -59,7 +66,9 @@ fn run(args: Vec<String>) -> Result<u8, String> {
         "check" => {
             let rules = load_rules(&rules_path()?)?;
             let (diags, files) = check_paths(&rules, &opts.paths)?;
-            if opts.json {
+            if opts.sarif {
+                println!("{}", to_sarif(&diags));
+            } else if opts.json {
                 println!("{}", to_json(&diags));
             } else {
                 print_human(&diags, files);
@@ -74,6 +83,12 @@ fn run(args: Vec<String>) -> Result<u8, String> {
                 e.code, e.title, e.why, e.bad, e.good
             );
             Ok(0)
+        }
+        "rules-check" => {
+            let rules = load_rules(&rules_path()?)?;
+            let problems = safeui_rules::lint(&rules);
+            println!("{}", serde_json::json!({ "problems": problems }));
+            Ok(u8::from(!problems.is_empty()))
         }
         "rules" => {
             println!("{}", rules_json(&load_rules(&rules_path()?)?));

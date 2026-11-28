@@ -57,3 +57,7 @@
   summary: "Identifiers inside machine() resolve to top-level `const`/`export const` declarations whose initializers are statically evaluable (transitively, depth-limited, cycles rejected). `let`, function results and imports remain SUI0105 (needs_review)."
 - id: SUI-SPEC-DIFF
   summary: "`safeui diff <before.json> <after.json> [--all]` compares two `safeui layout` outputs keyed by (machine,state,node id), ignoring file paths. Changes: added, removed, moved, resized, moved_resized, sorted deterministically. A node that only moved by the same delta as its (unresized) parent is derived and hidden unless --all. Exit 0 when identical, else 1."
+- id: SUI-SPEC-DIAG-SARIF
+  summary: "`safeui check --format sarif` emits SARIF 2.1.0; error -> level error, needs_review/warning -> level warning (needsReview property true for needs_review); repro path kept in properties."
+- id: SUI-SPEC-RULES-LINT
+  summary: "`safeui rules-check --rules <file>` parses rules.yaml and prints contradictions as JSON (empty palette/steps, duplicates, library constructors listed as forbidden, zero viewport); exit 1 if any. schema/rules.schema.json documents the fields for AI authors."
