@@ -106,3 +106,24 @@ Result: 8 of 12 pass `check` as written after fixing my own syntax slips (missin
 | booking (7-column calendar) | SUI0118 + SUI0107 x59 | buttons are >= 40px wide so 7 columns overflow 360px; one event per day | #52, #48 |
 
 Take-aways: the dynamic-state core (modals, toasts, anchored menus, int context, conditional views) held up on realistic screens; what blocks authors is the static evaluator rejecting ordinary JS (#46), derived values (#47), parameterised events (#48) and string-valued state (#49). Layout vocabulary gaps (#51, #52) are smaller. One run per genre by the library's own author: this finds gaps, it is not a success rate.
+
+## 2026-11-28 realistic apps, round 2 (issue #64): 12 new genres
+Same method as round 1, now with the vocabulary added by #46-#53 (fill/fillHeight, arg events, choice/int, `val` sums and counts, `when` logic, numeric input, compact buttons). 12 screens in `examples/apps2/`; oracle 956 rectangles, 0 mismatches; `cargo verify` unaffected (apps2 is outside it).
+Result: 6 of 12 passed `check` as first written once my own syntax slips (missing `}`) and miscounted `cols` were fixed; 5 hit real limits; 1 (kanban) passes only as needs_review (6 `when` atoms, sampled). The new vocabulary composed well: fillHeight pinned the recorder button, `choice`+`$arg` drove the quiz/inbox/gallery, `val` sums priced the tickets, `all/any` guarded Buy/Send.
+
+| app | result | what was missing | issue |
+|---|---|---|---|
+| dashboard | SUI0111 | danger text on the surface card is 4.29:1 | #70 |
+| insurance wizard | SUI0124 | 121 x 6 combinations for two independent `val`s | #65 |
+| inbox | pass, static | no per-id content lookup, read state is a literal | #69 |
+| cooking timer | pass, wrong | `after` cannot `set`, the countdown never moves | #67 |
+| delivery tracking | SUI0107 x2 | state implies `stage`, but all `stage` variants are checked | #66 |
+| quiz | pass, wrong | no guarded transition: score never changes | #68 |
+| gallery | pass | no image/icon, tiles are coloured buttons | #71 |
+| kanban | needs_review | every card is placed in every column behind `when` (sampled) | #69 |
+| weather | pass | no unit conversion (needs fractions / branch on choice) | #69 |
+| flashcards | pass | none (my `space(5)` was off-scale: caught by SUI0002) | none |
+| tickets | pass | none | none |
+| voice memo | pass, wrong | elapsed seconds cannot tick (same as #67) | #67 |
+
+Take-aways: a screen that checks clean is not always right. Four of the passing screens are wrong in a way the checker cannot see (timer, quiz, score, read state), because transitions cannot count, branch or read data. These are semantic gaps (guards, `after`+`set`, lookups), not layout gaps: layout and occlusion held up on every screen. One run per genre by the library's author; this finds gaps, it is not a success rate.
