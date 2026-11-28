@@ -495,6 +495,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    out.extend(check_contrast(file, source, rules, m));
     out
 }
 
@@ -548,4 +549,159 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
             }
         })
         .collect()
+}
+
+/// Hex colour of a palette token, or why it cannot be resolved.
+fn resolve_color(rules: &Rules, token: &str) -> Result<[u8; 3], String> {
+    let hex = rules
+        .colors
+        .get(token)
+        .ok_or_else(|| format!("palette colour `{token}` has no entry in rules.colors"))?;
+    crate::contrast::parse_hex(hex)
+        .ok_or_else(|| format!("rules.colors.{token} (`{hex}`) is not #rgb or #rrggbb"))
+}
+
+fn hex_of(c: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+struct ContrastCtx<'a> {
+    file: &'a str,
+    source: &'a str,
+    rules: &'a Rules,
+    state: &'a str,
+    out: Vec<Diagnostic>,
+}
+
+impl ContrastCtx<'_> {
+    fn review(&mut self, n: &Node, why: String) {
+        self.out.push(Diagnostic {
+            code: "SUI0112".into(),
+            severity: Severity::NeedsReview,
+            message: format!(
+                "contrast of {} `{}` could not be computed in state `{}`: {why}",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: None,
+            found: None,
+            help: Some("define the colour as #rgb or #rrggbb in rules.yaml `colors`, or have a human review the contrast".into()),
+            repro_path: vec![],
+        });
+    }
+
+    fn measure(&mut self, n: &Node, fg: [u8; 3], bg: [u8; 3]) {
+        let min = self.rules.min_contrast;
+        let r = crate::contrast::ratio(fg, bg);
+        // Compare on the displayed (2-decimal) value so 4.499 does not print as "4.50 < 4.5".
+        if (r * 100.0).round() / 100.0 >= min {
+            return;
+        }
+        let mut better: Vec<(String, f64)> = self
+            .rules
+            .palette
+            .iter()
+            .filter_map(|name| {
+                let c = resolve_color(self.rules, name).ok()?;
+                let cr = crate::contrast::ratio(c, bg);
+                (cr >= min).then(|| (name.clone(), cr))
+            })
+            .collect();
+        better.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let hint = if better.is_empty() {
+            "no palette colour reaches the minimum on this background; change the background"
+                .to_string()
+        } else {
+            let list: Vec<String> = better
+                .iter()
+                .take(3)
+                .map(|(name, cr)| format!("{name} ({cr:.2}:1)"))
+                .collect();
+            format!(
+                "use a colour that passes on this background, e.g. {}",
+                list.join(", ")
+            )
+        };
+        self.out.push(Diagnostic {
+            code: "SUI0111".into(),
+            severity: Severity::Error,
+            message: format!(
+                "{} `{}` has contrast {r:.2}:1 in state `{}`",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: Some(format!(">= {min}:1")),
+            found: Some(format!("{r:.2}:1 ({} on {})", hex_of(fg), hex_of(bg))),
+            help: Some(hint),
+            repro_path: vec![],
+        });
+    }
+
+    fn token(&mut self, n: &Node, token: &Option<String>, default: &str) -> Option<[u8; 3]> {
+        match token {
+            None => crate::contrast::parse_hex(default),
+            Some(t) => match resolve_color(self.rules, t) {
+                Ok(c) => Some(c),
+                Err(why) => {
+                    self.review(n, why);
+                    None
+                }
+            },
+        }
+    }
+
+    /// `bg` is the inherited background; `None` means it was unresolvable (already reported).
+    fn walk(&mut self, n: &Node, bg: Option<[u8; 3]>) {
+        use crate::contrast::{DEFAULT_BUTTON_BACKGROUND, DEFAULT_TEXT};
+        match n.kind {
+            Kind::Text => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                if let (Some(fg), Some(bg)) = (fg, bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Button => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                let own_bg = self.token(n, &n.background, DEFAULT_BUTTON_BACKGROUND);
+                if let (Some(fg), Some(bg)) = (fg, own_bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Stack | Kind::Row | Kind::Layer => {
+                let next = match &n.background {
+                    None => bg,
+                    Some(_) => self.token(n, &n.background, ""),
+                };
+                for c in &n.children {
+                    self.walk(c, next);
+                }
+            }
+            Kind::Input => {}
+        }
+    }
+}
+
+/// SUI0111/SUI0112: WCAG contrast of text and button labels against their background.
+/// Skipped when rules.colors is empty (no data to compute from).
+pub fn check_contrast(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+    if rules.colors.is_empty() {
+        return vec![];
+    }
+    let page = crate::contrast::parse_hex(crate::contrast::PAGE_BACKGROUND);
+    let mut ctx = ContrastCtx {
+        file,
+        source,
+        rules,
+        state: "",
+        out: vec![],
+    };
+    for (name, s) in &m.states {
+        ctx.state = name;
+        ctx.walk(&s.view, page);
+    }
+    ctx.out
 }
