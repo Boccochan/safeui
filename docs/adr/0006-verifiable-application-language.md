@@ -32,10 +32,25 @@ which layer produced the verdict:
    of every control, rendered and checked like any other variant.
 7. **Cross-engine (later):** WebKit and Firefox as additional oracles for the rectangle and
    computed-style layers.
-Honest status today: layers 1-3 exist; real fonts, responsive sizes, themes, scrolling, animation and
-the interactive-state matrix are not covered, and the oracle compares rectangles only in one engine.
-These gaps are tracked as the **visual gates** work item and are milestone exit criteria (below), not
-optional extras.
+Honest status today: layers 1-3 exist. Everything else listed here is **not yet implemented, and all of
+it is computable by the checker itself** (the project's rule: predictions are computed, the browser is
+only the oracle that calibrates them):
+- real text width = sum of glyph advances from pinned font files (browser set to `font-kerning: none`,
+  ligatures off, so the sum is exact; full-width CJK advance = font size; wrapping by UAX#14 rules);
+- viewports, themes, locales, zoom and font scale are parameters of the layout function: loop over the
+  declared values;
+- scrolling is a fixed rectangle; animation is a pure function of time (easing curves), so any frame
+  can be computed and checked for overlap;
+- computed styles come from the same token table the renderer uses; hover/focus/active/disabled are
+  states whose style deltas are computed like any other variant;
+- pixels: the vocabulary is closed (rects, borders, radius, text, shadow), so the checker can
+  rasterise the predicted view itself; the browser only calibrates "this rasteriser is close to
+  Chromium" within a tolerance.
+What cannot be computed (the real holes): other engines' behaviour until they are added as oracles,
+the inside of islands and the content of photos, subjective aesthetics (only proxies such as spacing
+scale, alignment, minimum tap size), and OS-level anti-aliasing (pixel comparison needs a tolerance).
+New dependencies (font table reader, rasteriser) or a minimal in-house implementation are a
+**DECIDE** item.
 
 ## 2. What the prototype taught us (evidence, not opinion)
 - The dominant failure of AI authors was SUI0105 ("the checker cannot evaluate this JavaScript"): the
