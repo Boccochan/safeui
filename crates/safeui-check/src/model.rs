@@ -66,6 +66,10 @@ pub struct Node {
     pub variant: String,
     /// Text wraps inside a `cols` wide box.
     pub wrap: bool,
+    /// stack/row stretches to the available width (SUI-SPEC-M-FILL).
+    pub fill: bool,
+    /// Row main-axis distribution: start (default), center, end or between.
+    pub justify: String,
     /// Event an input sends when edited.
     pub on_input: Option<String>,
     /// Context key an input is bound to.
@@ -143,6 +147,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cols: None,
         variant: "body".into(),
         wrap: false,
+        fill: false,
+        justify: "start".into(),
         on_input: None,
         bind: None,
         when: None,
@@ -160,6 +166,17 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.gap = number(field(m, "gap", at)?, at)?;
             if let Some(v) = m.get("padding") {
                 n.padding = number(v, at)?;
+            }
+            if let Some(Value::Bool(b)) = m.get("fill") {
+                n.fill = *b;
+            }
+            if let Some(v) = m.get("justify") {
+                n.justify = string(v, at)?;
+                if kind != Kind::Row
+                    || !matches!(n.justify.as_str(), "start" | "center" | "end" | "between")
+                {
+                    return unsupported(at, "`justify` is for rows: start, center, end or between");
+                }
             }
             if let Some(v) = m.get("align") {
                 n.align = string(v, at)?;
