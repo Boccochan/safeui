@@ -79,3 +79,5 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-M-WHEN
+  summary: "Any node may declare `when: { key, is: \"empty\"|\"nonempty\" }` on a machine context key. The checker expands every state into one concrete view per combination of the keys it uses (at most 4 keys, else SUI0116) and runs layout, occlusion and event checks on each, reporting states as `state[key=empty,...]`. `safeui layout` emits the variants with their `when` assignment; renderToHtml hides nodes whose condition is false for the given context. An undeclared key is SUI0110."

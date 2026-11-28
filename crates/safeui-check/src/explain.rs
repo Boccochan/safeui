@@ -121,6 +121,13 @@ pub const ALL: &[Explanation] = &[
         bad: "input({ id: 'name', bind: 'nmae' }) with context: { name: '' }",
         good: "input({ id: 'name', bind: 'name' })",
     },
+    Explanation {
+        code: "SUI0116",
+        title: "too many conditional keys",
+        why: "Each combination of `when` keys is checked as a separate view, so the count is capped (4 keys, 16 variants) to keep checking fast and reviewable.",
+        bad: "a state whose nodes use `when` on five different context keys",
+        good: "split the view across states, or reduce the number of conditional keys",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -137,6 +144,7 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
+            "SUI0116",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

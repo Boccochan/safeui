@@ -213,6 +213,8 @@ pub struct Node {
     pub on_input: Option<String>,
     /// Context key an input is bound to.
     pub bind: Option<String>,
+    /// Show this node only when context[key] is non-empty (true) or empty (false) (SUI-SPEC-M-WHEN).
+    pub when: Option<(String, bool)>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -278,6 +280,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cols: None,
         on_input: None,
         bind: None,
+        when: None,
         on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
@@ -349,6 +352,19 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 None => {}
             }
         }
+    }
+    match m.get("when") {
+        Some(Value::Obj(_, w)) => {
+            let key = string(field(w, "key", at)?, at)?;
+            let nonempty = match string(field(w, "is", at)?, at)?.as_str() {
+                "nonempty" => true,
+                "empty" => false,
+                _ => return unsupported(at, "`when.is` must be \"empty\" or \"nonempty\""),
+            };
+            n.when = Some((key, nonempty));
+        }
+        Some(_) => return unsupported(at, "`when` must be { key, is }"),
+        None => {}
     }
     Ok(n)
 }

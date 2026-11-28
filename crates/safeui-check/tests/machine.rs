@@ -324,3 +324,67 @@ fn bound_inputs_must_name_declared_context_keys() {
     let name = l[0].nodes.iter().find(|(i, _)| i == "name").unwrap().1;
     assert_eq!(name.w, 8.0 * 28.0 + 16.0);
 }
+
+#[test]
+fn when_expands_each_combination_into_a_checked_variant() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("s.ts", &screen("signup"), &rules);
+    let names: Vec<_> = l.iter().map(|s| s.state.as_str()).collect();
+    assert_eq!(names, vec!["form[email=empty]", "form[email=nonempty]"]);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(has(&l[0], "required") && !has(&l[0], "next"));
+    assert!(has(&l[1], "next") && !has(&l[1], "required"));
+    assert_eq!(l[0].when.get("email"), Some(&false));
+    assert!(check_source("s.ts", &screen("signup"), &rules).is_empty());
+}
+
+#[test]
+fn conditional_overlap_is_found_only_in_the_variant_where_it_happens() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let src = r#"machine({ id: "m", initial: "a", context: { t: "" }, states: { a: {
+      view: stack({ id: "root", gap: space(1), children: [
+        button({ id: "go", label: "Go", onPress: "x", when: { key: "t", is: "nonempty" } }),
+        layer({ id: "banner", layer: "toast", place: "top-start", width: 100, height: 30, when: { key: "t", is: "empty" }, children: [] }),
+      ] }), on: { x: "a" } } } });"#;
+    assert!(check_source("m.ts", src, &rules).is_empty());
+    let both = src.replace(
+        "when: { key: \"t\", is: \"empty\" }",
+        "when: { key: \"t\", is: \"nonempty\" }",
+    );
+    let d = check_source("m.ts", &both, &rules);
+    assert_eq!(codes(&d), vec!["SUI0100"], "{d:?}");
+    assert!(
+        d[0].message.contains("state `a[t=nonempty]`"),
+        "{}",
+        d[0].message
+    );
+}
+
+#[test]
+fn when_keys_must_be_declared_and_limited() {
+    // SUI-SPEC-M-WHEN
+    let rules = rules_with_layers();
+    let bad = screen("signup").replace(
+        "key: \"email\", is: \"empty\"",
+        "key: \"emial\", is: \"empty\"",
+    );
+    assert!(check_source("s.ts", &bad, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0110" && x.message.contains("`emial`")));
+    let many = (0..5)
+        .map(|i| format!("text({{ id: \"t{i}\", content: \"x\", when: {{ key: \"k{i}\", is: \"empty\" }} }})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let ctx = (0..5)
+        .map(|i| format!("k{i}: \"\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let src = format!("machine({{ id: \"m\", initial: \"a\", context: {{ {ctx} }}, states: {{ a: {{ view: stack({{ id: \"r\", gap: space(1), children: [{many}] }}), on: {{}} }} }} }});");
+    assert!(check_source("m.ts", &src, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0116"));
+}

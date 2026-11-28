@@ -396,6 +396,37 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0110 (when keys) / SUI0116: conditions must use declared context keys, and few of them.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        let mut keys = BTreeSet::new();
+        for n in all {
+            if let Some((key, _)) = &n.when {
+                keys.insert(key.clone());
+                if !m.context.contains_key(key) {
+                    emit(
+                        "SUI0110",
+                        Severity::Error,
+                        n.offset,
+                        format!("`when` of {} `{}` uses `{key}`, which machine `{}` does not declare in `context` (state `{name}`)", kind_name(&n.kind), n.id, m.id),
+                        format!("add `{key}: \"\"` to the machine's `context`, or use one of: {}", m.context.keys().cloned().collect::<Vec<_>>().join(", ")),
+                        vec![],
+                    );
+                }
+            }
+        }
+        if keys.len() > MAX_WHEN_KEYS {
+            emit(
+                "SUI0116",
+                Severity::Error,
+                s.view.offset,
+                format!("state `{name}` has `when` conditions on {} context keys; at most {MAX_WHEN_KEYS} are supported (each combination is checked)", keys.len()),
+                "split the view into more states, or reduce the number of conditional keys".into(),
+                vec![],
+            );
+        }
+    }
     let reach = paths(m);
     for (name, s) in &m.states {
         if !reach.contains_key(name) && m.states.contains_key(&m.initial) {
@@ -415,53 +446,55 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         f64::from(rules.viewport.width),
         f64::from(rules.viewport.height),
     );
-    for (name, s) in &m.states {
-        let Some(repro) = reach.get(name) else {
+    for (base_name, s) in &m.states {
+        let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        let mut flow = Vec::new();
-        layout_flow(&s.view, 0.0, 0.0, &mut flow);
-        let mut layers = Vec::new();
-        collect_layers(&s.view, &mut layers);
-        for l in layers {
-            if !rules.layers.is_empty() && !rules.layers.contains(&l.layer) {
-                emit(
-                    "SUI0104",
-                    Severity::Error,
-                    l.offset,
-                    format!("layer `{}` is not in rules.layers", l.layer),
-                    format!("use one of: {}", rules.layers.join(", ")),
-                    repro.clone(),
-                );
-            }
-            let Some(rect) = place(l, vw, vh) else {
-                emit(
-                    "SUI0105",
-                    Severity::NeedsReview,
-                    l.offset,
-                    format!("unknown place `{}` for layer `{}`", l.place, l.id),
-                    "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
-                    repro.clone(),
-                );
-                continue;
-            };
-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
-                emit(
-                    "SUI0106",
-                    Severity::Error,
-                    l.offset,
-                    format!(
-                        "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
-                        l.id
-                    ),
-                    "reduce its width/height or choose another place".into(),
-                    repro.clone(),
-                );
-            }
-            // SUI0108: explicit size smaller than the content.
-            let (cw, ch) = layer_content(l);
-            if cw > rect.w || ch > rect.h {
-                emit(
+        for (_, suffix, vview) in view_variants(&s.view) {
+            let name = &format!("{base_name}{suffix}");
+            let mut flow = Vec::new();
+            layout_flow(&vview, 0.0, 0.0, &mut flow);
+            let mut layers = Vec::new();
+            collect_layers(&vview, &mut layers);
+            for l in layers {
+                if !rules.layers.is_empty() && !rules.layers.contains(&l.layer) {
+                    emit(
+                        "SUI0104",
+                        Severity::Error,
+                        l.offset,
+                        format!("layer `{}` is not in rules.layers", l.layer),
+                        format!("use one of: {}", rules.layers.join(", ")),
+                        repro.clone(),
+                    );
+                }
+                let Some(rect) = place(l, vw, vh) else {
+                    emit(
+                        "SUI0105",
+                        Severity::NeedsReview,
+                        l.offset,
+                        format!("unknown place `{}` for layer `{}`", l.place, l.id),
+                        "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                        repro.clone(),
+                    );
+                    continue;
+                };
+                if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
+                    emit(
+                        "SUI0106",
+                        Severity::Error,
+                        l.offset,
+                        format!(
+                            "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
+                            l.id
+                        ),
+                        "reduce its width/height or choose another place".into(),
+                        repro.clone(),
+                    );
+                }
+                // SUI0108: explicit size smaller than the content.
+                let (cw, ch) = layer_content(l);
+                if cw > rect.w || ch > rect.h {
+                    emit(
                     "SUI0108",
                     Severity::Error,
                     l.offset,
@@ -472,13 +505,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     "omit width/height to size the layer to its content, or enlarge it".into(),
                     repro.clone(),
                 );
-            }
-            // SUI0100: occlusion of base-view leaves (button, input, text).
-            if let Some(allowed) = covers(l) {
-                for (id, kind, r) in &flow {
-                    let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
-                    if leaf && rect.overlaps(r) && !allowed.contains(id) {
-                        emit(
+                }
+                // SUI0100: occlusion of base-view leaves (button, input, text).
+                if let Some(allowed) = covers(l) {
+                    for (id, kind, r) in &flow {
+                        let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
+                        if leaf && rect.overlaps(r) && !allowed.contains(id) {
+                            emit(
                             "SUI0100",
                             Severity::Error,
                             l.offset,
@@ -490,6 +523,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                             format!("move or shrink the layer, or add \"{id}\" to its mayCover (or use mayCover: \"all\" / scrim: true for a modal) if covering is intended"),
                             repro.clone(),
                         );
+                        }
                     }
                 }
             }
@@ -506,6 +540,8 @@ pub struct StateLayout {
     pub nodes: Vec<(String, Rect)>,
     /// child id -> parent id (the containing stack, row or layer).
     pub parents: BTreeMap<String, String>,
+    /// Condition assignment of this variant (key -> non-empty), empty when the state has no `when`.
+    pub when: BTreeMap<String, bool>,
 }
 
 fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
@@ -523,29 +559,91 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     );
     m.states
         .iter()
-        .map(|(name, s)| {
-            let mut flow = Vec::new();
-            layout_flow(&s.view, 0.0, 0.0, &mut flow);
-            let mut nodes: Vec<(String, Rect)> =
-                flow.into_iter().map(|(id, _, r)| (id, r)).collect();
-            let mut layers = Vec::new();
-            collect_layers(&s.view, &mut layers);
-            for l in layers {
-                if let Some(r) = place(l, vw, vh) {
-                    nodes.push((l.id.clone(), r));
-                    let mut inner = Vec::new();
-                    layout_layer_children(l, &r, &mut inner);
-                    nodes.extend(inner.into_iter().map(|(id, _, r)| (id, r)));
-                }
-            }
-            let mut parents = BTreeMap::new();
-            collect_parents(&s.view, &mut parents);
-            StateLayout {
-                machine: m.id.clone(),
-                state: name.clone(),
-                nodes,
-                parents,
-            }
+        .flat_map(|(name, s)| {
+            view_variants(&s.view)
+                .into_iter()
+                .map(move |(assignment, suffix, view)| {
+                    let mut flow = Vec::new();
+                    layout_flow(&view, 0.0, 0.0, &mut flow);
+                    let mut nodes: Vec<(String, Rect)> =
+                        flow.into_iter().map(|(id, _, r)| (id, r)).collect();
+                    let mut layers = Vec::new();
+                    collect_layers(&view, &mut layers);
+                    for l in layers {
+                        if let Some(r) = place(l, vw, vh) {
+                            nodes.push((l.id.clone(), r));
+                            let mut inner = Vec::new();
+                            layout_layer_children(l, &r, &mut inner);
+                            nodes.extend(inner.into_iter().map(|(id, _, r)| (id, r)));
+                        }
+                    }
+                    let mut parents = BTreeMap::new();
+                    collect_parents(&view, &mut parents);
+                    StateLayout {
+                        machine: m.id.clone(),
+                        state: format!("{name}{suffix}"),
+                        nodes,
+                        parents,
+                        when: assignment,
+                    }
+                })
         })
         .collect()
+}
+
+/// Maximum distinct context keys used in `when` conditions of one state (2^N variants).
+pub const MAX_WHEN_KEYS: usize = 4;
+
+fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
+    if let Some((k, _)) = &n.when {
+        out.insert(k.clone());
+    }
+    for c in &n.children {
+        collect_when_keys(c, out);
+    }
+}
+
+/// Copy of `n` with nodes whose condition is false under `assign` removed.
+fn filter_when(n: &Node, assign: &BTreeMap<String, bool>) -> Option<Node> {
+    if let Some((k, want)) = &n.when {
+        if assign.get(k).copied().unwrap_or(*want) != *want {
+            return None;
+        }
+    }
+    let mut out = n.clone();
+    out.children = n
+        .children
+        .iter()
+        .filter_map(|c| filter_when(c, assign))
+        .collect();
+    Some(out)
+}
+
+/// One concrete view per combination of the `when` keys it uses (SUI-SPEC-M-WHEN).
+/// Each variant is `(assignment, label suffix, view)`; a view without conditions has one variant.
+pub fn view_variants(view: &Node) -> Vec<(BTreeMap<String, bool>, String, Node)> {
+    let mut keys = BTreeSet::new();
+    collect_when_keys(view, &mut keys);
+    let keys: Vec<String> = keys.into_iter().take(MAX_WHEN_KEYS).collect();
+    let mut out = Vec::new();
+    for bits in 0..(1u32 << keys.len()) {
+        let assign: BTreeMap<String, bool> = keys
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (k.clone(), bits & (1 << i) != 0))
+            .collect();
+        let label = if keys.is_empty() {
+            String::new()
+        } else {
+            let parts: Vec<String> = keys
+                .iter()
+                .map(|k| format!("{k}={}", if assign[k] { "nonempty" } else { "empty" }))
+                .collect();
+            format!("[{}]", parts.join(","))
+        };
+        if let Some(v) = filter_when(view, &assign) {
+            out.push((assign, label, v));
+        }
+    }
+    out
 }
