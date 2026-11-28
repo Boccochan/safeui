@@ -192,6 +192,56 @@ pub struct ChoiceSpec {
     pub options: Vec<String>,
 }
 
+/// One branch of a guarded transition: the first whose condition holds wins; the last has none.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Branch {
+    pub cond: Option<WhenExpr>,
+    pub to: String,
+    pub set: BTreeMap<String, String>,
+}
+
+fn parse_set_ops(
+    set: &BTreeMap<String, Value>,
+    at: u32,
+) -> Result<BTreeMap<String, String>, Unsupported> {
+    let mut ops = BTreeMap::new();
+    for (k, v) in set {
+        let op = match v {
+            Value::Num(n) => format!("={n}"),
+            Value::Str(s) if s.starts_with(['+', '-']) || s == "$arg" => s.clone(),
+            Value::Str(s) => format!("={s}"),
+            _ => return unsupported(at, "`set` values must be a number or a string like \"+1\""),
+        };
+        ops.insert(k.clone(), op);
+    }
+    Ok(ops)
+}
+
+fn parse_branches(items: &[Value], at: u32) -> Result<Vec<Branch>, Unsupported> {
+    let mut out = Vec::new();
+    for it in items {
+        let Value::Obj(_, o) = it else {
+            return unsupported(at, "a guarded transition is an array of { if?, to, set? }");
+        };
+        out.push(Branch {
+            cond: match o.get("if") {
+                Some(Value::Obj(_, c)) => Some(parse_when(c, at)?),
+                Some(_) => return unsupported(at, "`if` must be a condition object"),
+                None => None,
+            },
+            to: string(field(o, "to", at)?, at)?,
+            set: match o.get("set") {
+                Some(Value::Obj(_, s)) => parse_set_ops(s, at)?,
+                _ => BTreeMap::new(),
+            },
+        });
+    }
+    if out.is_empty() {
+        return unsupported(at, "a guarded transition needs at least one branch");
+    }
+    Ok(out)
+}
+
 /// A bounded integer context value (SUI-SPEC-M-INT-CONTEXT).
 #[derive(Debug, Clone, PartialEq)]
 pub struct IntSpec {
@@ -249,6 +299,8 @@ pub struct State {
     pub on: BTreeMap<String, String>,
     /// event -> (int key -> normalised op) applied when the transition fires.
     pub sets: BTreeMap<String, BTreeMap<String, String>>,
+    /// event (or `$after`) -> guarded branches; `on`/`sets` hold the last (default) branch.
+    pub guards: BTreeMap<String, Vec<Branch>>,
     /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
     pub after: Option<(f64, String)>,
     pub view: Node,
@@ -655,6 +707,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         };
         let mut on = BTreeMap::new();
         let mut sets: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
+        let mut guards: BTreeMap<String, Vec<Branch>> = BTreeMap::new();
         if let Value::Obj(_, ev) = field(sm, "on", *sat)? {
             for (e, target) in ev {
                 match target {
@@ -680,6 +733,13 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                             }
                             sets.insert(e.clone(), ops);
                         }
+                    }
+                    Value::Arr(items) => {
+                        let branches = parse_branches(items, *sat)?;
+                        let last = branches.last().expect("non-empty").clone();
+                        on.insert(e.clone(), last.to.clone());
+                        sets.insert(e.clone(), last.set.clone());
+                        guards.insert(e.clone(), branches);
                     }
                     other => {
                         on.insert(e.clone(), string(other, *sat)?);
@@ -708,20 +768,32 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 sets.insert("$after".to_string(), ops);
             }
         }
+        let after_val = match sm.get("after") {
+            Some(Value::Obj(_, a)) if a.contains_key("branches") => {
+                let Some(Value::Arr(items)) = a.get("branches") else {
+                    return unsupported(*sat, "`branches` must be an array");
+                };
+                let branches = parse_branches(items, *sat)?;
+                let last = branches.last().expect("non-empty").clone();
+                sets.insert("$after".to_string(), last.set.clone());
+                guards.insert("$after".to_string(), branches);
+                Some((number(field(a, "ms", *sat)?, *sat)?, last.to))
+            }
+            Some(Value::Obj(_, a)) => Some((
+                number(field(a, "ms", *sat)?, *sat)?,
+                string(field(a, "to", *sat)?, *sat)?,
+            )),
+            Some(_) => return unsupported(*sat, "`after` must be { ms, to, set? }"),
+            None => None,
+        };
         out.insert(
             name.clone(),
             State {
                 offset: *sat,
                 on,
                 sets,
-                after: match sm.get("after") {
-                    Some(Value::Obj(_, a)) => Some((
-                        number(field(a, "ms", *sat)?, *sat)?,
-                        string(field(a, "to", *sat)?, *sat)?,
-                    )),
-                    Some(_) => return unsupported(*sat, "`after` must be { ms, to, set? }"),
-                    None => None,
-                },
+                guards,
+                after: after_val,
                 view: node(field(sm, "view", *sat)?)?,
             },
         );

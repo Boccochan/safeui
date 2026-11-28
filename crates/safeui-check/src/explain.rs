@@ -199,6 +199,13 @@ pub const ALL: &[Explanation] = &[
         good: "stack({ id: 'root', fill: true, fillHeight: true, justify: 'between', children: [top, footer] })",
     },
     Explanation {
+        code: "SUI0126",
+        title: "guarded transition without a default",
+        why: "A transition may be a list of branches `{ if, to, set }`; the first whose condition holds is taken. If no branch is unconditional, some contexts have no target, so the event would silently do nothing.",
+        bad: "answer: [{ if: { key: 'picked', is: 'equals', value: 'Paris' }, to: 'right' }]",
+        good: "answer: [{ if: { key: 'picked', is: 'equals', value: 'Paris' }, to: 'right' }, { to: 'wrong' }]",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -242,11 +249,11 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113",
+            "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
