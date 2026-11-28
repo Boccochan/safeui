@@ -93,6 +93,13 @@ pub const ALL: &[Explanation] = &[
         bad: "width: 500 in a 360px viewport",
         good: "width: 200",
     },
+    Explanation {
+        code: "SUI0107",
+        title: "button event not handled",
+        why: "A button sends its onPress event to the statechart. If the current state does not list that event in `on`, pressing the button silently does nothing.",
+        bad: "button({ id: 'reset', label: 'Reset', onPress: 'reset' }) in a state whose on has no `reset`",
+        good: "add `reset: 'editing'` to the state's `on` (the state itself is a valid no-op target)",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -108,7 +115,7 @@ mod tests {
         // SUI-SPEC-CLI-EXPLAIN
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
-            "SUI0103", "SUI0104", "SUI0105", "SUI0106",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

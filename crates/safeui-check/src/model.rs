@@ -79,18 +79,25 @@ pub fn eval(e: &Expression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, 
         Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
         Expression::ParenthesizedExpression(p) => eval(&p.expression, env, depth),
         Expression::TSAsExpression(a) => eval(&a.expression, env, depth),
-        Expression::ArrayExpression(a) => a
-            .elements
-            .iter()
-            .map(|el| match el {
-                ArrayExpressionElement::SpreadElement(s) => {
-                    unsupported(s.span.start, "spread element")
+        Expression::ArrayExpression(a) => {
+            let mut items = Vec::new();
+            for el in &a.elements {
+                match el {
+                    ArrayExpressionElement::SpreadElement(s) => {
+                        // SUI-SPEC-M-CONST: spreading a statically known array is allowed.
+                        match eval(&s.argument, env, depth)? {
+                            Value::Arr(inner) => items.extend(inner),
+                            _ => return unsupported(s.span.start, "spread of a non-array"),
+                        }
+                    }
+                    ArrayExpressionElement::Elision(el) => {
+                        return unsupported(el.span.start, "array hole")
+                    }
+                    other => items.push(eval(other.to_expression(), env, depth)?),
                 }
-                ArrayExpressionElement::Elision(el) => unsupported(el.span.start, "array hole"),
-                other => eval(other.to_expression(), env, depth),
-            })
-            .collect::<Result<Vec<_>, _>>()
-            .map(Value::Arr),
+            }
+            Ok(Value::Arr(items))
+        }
         Expression::ObjectExpression(o) => {
             let mut map = BTreeMap::new();
             for p in &o.properties {
@@ -161,6 +168,8 @@ pub struct Machine {
 pub struct State {
     pub offset: u32,
     pub on: BTreeMap<String, String>,
+    /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
+    pub after: Option<(f64, String)>,
     pub view: Node,
 }
 
@@ -186,6 +195,8 @@ pub struct Node {
     pub width: f64,
     pub height: f64,
     pub may_cover: Vec<String>,
+    /// Statechart event a button sends.
+    pub on_press: String,
 }
 
 fn field<'v>(m: &'v BTreeMap<String, Value>, k: &str, at: u32) -> Result<&'v Value, Unsupported> {
@@ -240,6 +251,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         width: 0.0,
         height: 0.0,
         may_cover: vec![],
+        on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Layer) {
         if let Some(Value::Arr(items)) = m.get("children") {
@@ -249,7 +261,10 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
     match kind {
         Kind::Stack => n.gap = number(field(m, "gap", at)?, at)?,
         Kind::Text => n.label = string(field(m, "content", at)?, at)?,
-        Kind::Button => n.label = string(field(m, "label", at)?, at)?,
+        Kind::Button => {
+            n.label = string(field(m, "label", at)?, at)?;
+            n.on_press = string(field(m, "onPress", at)?, at)?;
+        }
         Kind::Layer => {
             n.layer = string(field(m, "layer", at)?, at)?;
             n.place = string(field(m, "place", at)?, at)?;
@@ -290,6 +305,14 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             State {
                 offset: *sat,
                 on,
+                after: match sm.get("after") {
+                    Some(Value::Obj(_, a)) => Some((
+                        number(field(a, "ms", *sat)?, *sat)?,
+                        string(field(a, "to", *sat)?, *sat)?,
+                    )),
+                    Some(_) => return unsupported(*sat, "`after` must be { ms, to }"),
+                    None => None,
+                },
                 view: node(field(sm, "view", *sat)?)?,
             },
         );

@@ -9,6 +9,6 @@ const checkout = machine({
   initial: "idle",
   states: {
     idle: { view: stack({ id: "root", gap: space(4), children: base }), on: { pay: "toast" } },
-    toast: { view: stack({ id: "root", gap: space(4), children: [title, payButton, notice] }), on: { dismiss: "idle" } },
+    toast: { view: stack({ id: "root", gap: space(4), children: [title, payButton, notice] }), on: { dismiss: "idle", pay: "toast" } },
   },
 });

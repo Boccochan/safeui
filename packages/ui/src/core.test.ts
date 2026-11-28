@@ -55,3 +55,15 @@ test("SUI-SPEC-M-LAYOUT: wide characters occupy two cells", async () => {
   assert.equal(cells("Order"), 5);
   assert.equal(cells("注文"), 4);
 });
+
+test("SUI-SPEC-M-AFTER: timeouts count as transitions for reachability", () => {
+  const t = machine<"a" | "b", "go">({
+    id: "t",
+    initial: "a",
+    states: {
+      a: { view: tree, on: {}, after: { ms: 100, to: "b" } },
+      b: { view: tree, on: {} },
+    },
+  });
+  assert.deepEqual(reachable(t), ["a", "b"]);
+});

@@ -120,3 +120,55 @@ fn wide_characters_take_two_cells() {
     assert_eq!(cells("Order"), 5.0);
     assert_eq!(cells("注文"), 4.0);
 }
+
+#[test]
+fn buttons_must_send_handled_events() {
+    // SUI-SPEC-M-EVENTS
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("dismiss: \"idle\", pay: \"toast\"", "dismiss: \"idle\"");
+    let d = run(&src);
+    assert_eq!(codes(&d), vec!["SUI0107"], "{d:?}");
+    assert!(d[0].message.contains("button `pay` sends `pay`"));
+}
+
+const AFTER_SRC: &str = r#"machine({ id: "m", initial: "a", states: {
+  a: { view: text({ id: "t", content: "x" }), on: { go: "b" } },
+  b: { view: text({ id: "t", content: "y" }), on: {}, after: { ms: 3000, to: "a" } },
+  c: { view: text({ id: "t", content: "z" }), on: {}, after: { ms: 10, to: "b" } },
+} });"#;
+
+#[test]
+fn after_timeouts_count_for_reachability_and_validate_targets() {
+    // SUI-SPEC-M-AFTER
+    let d = run(AFTER_SRC);
+    assert_eq!(codes(&d), vec!["SUI0101"], "only c is unreachable: {d:?}");
+    let bad = run(&AFTER_SRC.replace("to: \"a\"", "to: \"nowhere\""));
+    assert!(codes(&bad).contains(&"SUI0102"), "{bad:?}");
+    // b is reachable only via `go`; a timeout back from b to a is a legal edge.
+    let only_after = run(r#"machine({ id: "m", initial: "a", states: {
+          a: { view: text({ id: "t", content: "x" }), on: {}, after: { ms: 5, to: "b" } },
+          b: { view: text({ id: "t", content: "y" }), on: {} } } });"#);
+    assert!(only_after.is_empty(), "{only_after:?}");
+}
+
+#[test]
+fn spreading_a_known_const_array_is_supported() {
+    // SUI-SPEC-M-CONST
+    let src = r#"const rows = [text({ id: "r1", content: "a" }), text({ id: "r2", content: "b" })];
+    machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...rows] }), on: {} } } });"#;
+    assert!(run(src).is_empty());
+    let bad = r#"machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...unknown] }), on: {} } } });"#;
+    assert_eq!(codes(&run(bad)), vec!["SUI0105"]);
+}
+
+#[test]
+fn buttons_covered_on_purpose_need_no_handler() {
+    // SUI-SPEC-M-EVENTS
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("dismiss: \"idle\", pay: \"toast\"", "dismiss: \"idle\"")
+        .replace(
+            "place: \"bottom-end\"",
+            "place: \"top-start\", mayCover: [\"pay\"]",
+        );
+    assert!(run(&src).is_empty(), "{:?}", run(&src));
+}

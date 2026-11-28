@@ -5,6 +5,8 @@ export type StateDef<E extends string, S extends string> = {
   readonly view: View;
   /** Event name -> next state. Anything not listed is not a legal transition. */
   readonly on: Readonly<Partial<Record<E, S>>>;
+  /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
+  readonly after?: { readonly ms: number; readonly to: S };
 };
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
@@ -30,7 +32,9 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   const seen = new Set<S>([m.initial]);
   const queue: S[] = [m.initial];
   for (let s = queue.shift(); s !== undefined; s = queue.shift()) {
-    for (const next of Object.values(m.states[s].on) as S[]) {
+    const st = m.states[s];
+    const nexts = [...(Object.values(st.on) as S[]), ...(st.after ? [st.after.to] : [])];
+    for (const next of nexts) {
       if (!seen.has(next)) {
         seen.add(next);
         queue.push(next);

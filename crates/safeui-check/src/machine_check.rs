@@ -97,6 +97,15 @@ fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
     Some(Rect { x, y, w, h })
 }
 
+fn collect_buttons<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+    if n.kind == Kind::Button {
+        out.push(n);
+    }
+    for c in &n.children {
+        collect_buttons(c, out);
+    }
+}
+
 fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {
     if !seen.insert(n.id.clone()) {
         dup.insert(n.id.clone());
@@ -119,6 +128,14 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
             if m.states.contains_key(target) && !out.contains_key(target) {
                 let mut p = out[&s].clone();
                 p.push(format!("{event} -> {target}"));
+                out.insert(target.clone(), p);
+                queue.push_back(target.clone());
+            }
+        }
+        if let Some((ms, target)) = &m.states[&s].after {
+            if m.states.contains_key(target) && !out.contains_key(target) {
+                let mut p = out[&s].clone();
+                p.push(format!("after {ms}ms -> {target}"));
                 out.insert(target.clone(), p);
                 queue.push_back(target.clone());
             }
@@ -173,6 +190,40 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     s.offset,
                     format!("state `{name}` handles `{event}` -> `{target}`, but `{target}` is not declared"),
                     format!("declare state `{target}` or change the transition target"),
+                    vec![],
+                );
+            }
+        }
+        if let Some((_, target)) = &s.after {
+            if !m.states.contains_key(target) {
+                emit(
+                    "SUI0102",
+                    Severity::Error,
+                    s.offset,
+                    format!("state `{name}` has an `after` timeout to `{target}`, but `{target}` is not declared"),
+                    format!("declare state `{target}` or change the `after.to` target"),
+                    vec![],
+                );
+            }
+        }
+        // SUI-SPEC-M-EVENTS: every button must send an event this state handles.
+        let mut buttons = Vec::new();
+        collect_buttons(&s.view, &mut buttons);
+        // Buttons a layer intentionally covers (e.g. behind a modal) are inert, so exempt them.
+        let mut covered_layers = Vec::new();
+        collect_layers(&s.view, &mut covered_layers);
+        let covered: BTreeSet<&String> = covered_layers
+            .iter()
+            .flat_map(|l| l.may_cover.iter())
+            .collect();
+        for b in buttons {
+            if !covered.contains(&b.id) && !s.on.contains_key(&b.on_press) {
+                emit(
+                    "SUI0107",
+                    Severity::Error,
+                    b.offset,
+                    format!("button `{}` sends `{}`, which state `{name}` does not handle", b.id, b.on_press),
+                    format!("add `{}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op), or change onPress", b.on_press),
                     vec![],
                 );
             }
