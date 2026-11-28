@@ -141,3 +141,18 @@ Also: the guide (docs/guide.md) and README now describe the whole vocabulary; gu
 
 ## 2026-11-29 renderers and TypeScript annotations
 The live eval agents write ordinary TypeScript (`(n: number) =>`). `safeui check` accepts that, but the gallery, oracle and review scripts ran the file as plain JavaScript and died with `SyntaxError: Unexpected token ':'`, so no screenshot was produced for typed screens. They now strip type annotations first (`node:module` `stripTypeScriptTypes`, Node >= 22.13).
+## 2026-11-29 live eval run 3 (issue #8): 20 tasks x 1 run, new vocabulary
+Same runner (`cargo xtask evals --yes`, fresh headless agents, library API + CLI only, $1 cap per task). 10 original tasks plus 10 written for the vocabulary added since (timers, guards, ints, choice, fill/fillHeight, images, ...).
+Result: **20/20 passed** (independent re-check exit 0), total cost **$3.68** (about $0.18 per screen, 4-9 turns, 15-57 s). Check runs: 1 for 11 tasks, 2 for 7, 3 for 2 (31 runs total, 1.55 per task; run 2 of the earlier set was 1.8). Diagnostics the agents met: SUI0123 x3 tasks, SUI0111 x2, SUI0107 x2, SUI0118 x2, SUI0116 x2, SUI0127, SUI0124, SUI0105, SUI0101 x1 each.
+
+| diagnostic | tasks | what the agents said |
+|---|---|---|
+| SUI0123 on a string `set` | chat-pinned, profile-form, thermostat-int | the runtime `applyEvent` allows `set` on string keys, the checker does not: clearing an input after send / Reset / a power toggle cannot be expressed (#82) |
+| SUI0111 primary on surface | countdown-timer, thermostat-int | primary text on the surface card is 4.05:1 (#86, palette decision) |
+| SUI0116 / state explosion | settings-rows, inbox-read | button labels cannot follow a value, so On/Off rows need 8 `when`s or 8 states (#83) |
+| SUI0127 message | countdown-timer | "secs can become 0..9" did not tell the agent that a guard fixes it (#84) |
+| SUI0105 computed key | settings-rows | `{ [key]: v }` is not evaluated (#85) |
+| gallery/oracle SyntaxError | all (except 1) | agents write TypeScript type annotations; the renderers ran raw source (fixed: SUI-SPEC-ORACLE-TS) |
+
+Caveats: one run per task, so this is a lower-variance estimate of usability, not a rate with a confidence interval; the agents are the same model family as the library author; the tasks say what to build but not how. All 20 screens rendered (gallery in `.eval-runs/`, not committed). The previous set (10 tasks) was 10/10 at $1.55.
+Honest read: the library is easy to write for on the first or second try once the vocabulary is listed; what slows agents is semantic gaps (strings cannot be set, labels are static), not layout. Issue #8's "several runs per task" criterion is left to `--runs N`.
