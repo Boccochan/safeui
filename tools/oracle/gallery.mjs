@@ -1,10 +1,13 @@
 // Renders every machine state of a layout.json in a real browser into <outDir> + index.html.
 // usage: node gallery.mjs <layout.json> <outDir>
+import { stripTypeScriptTypes } from "node:module";
 import { chromium } from "playwright-core";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve, join } from "node:path";
 
+// Screens may use TypeScript type annotations; `safeui check` accepts them, so the renderers must too.
+const stripTypes = (src) => stripTypeScriptTypes(src, { mode: "strip" });
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const theme = {
@@ -27,7 +30,7 @@ function machineOf(file, id) {
     const reg = [];
     const env = { ...ui, machine: (m) => (reg.push(m), m) };
     const names = Object.keys(env);
-    new Function(...names, readFileSync(file, "utf8"))(...names.map((n) => env[n]));
+    new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
     cache.set(file, reg);
   }
   return cache.get(file).find((m) => m.id === id);
