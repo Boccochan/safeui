@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-UI-RENDER. The renderer is the only place raw CSS is produced.
 // Text, buttons and inputs get fixed boxes (SUI-SPEC-M-LAYOUT metrics) so the checker's predicted
 // geometry is a contract the real browser can be compared against (SUI-SPEC-ORACLE).
-import type { View } from "./view.ts";
+import { whenHolds, type View } from "./view.ts";
 
 /** Palette name -> CSS colour. rules.yaml `colors` overrides these defaults. */
 export type Theme = Readonly<Record<string, string>>;
@@ -49,8 +49,7 @@ export function renderToHtml(
     return esc(theme[name] ?? name);
   };
   if (v.when) {
-    const nonempty = (ctx[v.when.key] ?? "") !== "";
-    if (nonempty !== (v.when.is === "nonempty")) return "";
+    if (!whenHolds(v.when, ctx)) return "";
   }
   const render = (n: View): string => renderToHtml(n, theme, ctx);
   const id = `data-safeui-id="${esc(v.id)}"`;

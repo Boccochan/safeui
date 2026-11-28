@@ -3,7 +3,23 @@ import type { ColorToken, RadiusToken, SpaceToken } from "./tokens.ts";
 
 export type Align = "start" | "center" | "end";
 /** Condition on a machine context value; the node is shown only when it holds. */
-export type When = { readonly key: string; readonly is: "empty" | "nonempty" };
+export type When =
+  | { readonly key: string; readonly is: "empty" | "nonempty" }
+  /** Holds when context[key] has fewer than n characters (empty counts). */
+  | { readonly key: string; readonly is: "shorterThan"; readonly n: number }
+  /** Holds when context[key] differs from (`differs`) or equals (`same`) context[from]. */
+  | { readonly key: string; readonly is: "differs" | "same"; readonly from: string };
+/** Whether a `when` holds for a context (SUI-SPEC-M-WHEN-VALUES); keys that are missing count as "". */
+export function whenHolds(w: When, ctx: Readonly<Record<string, string>>): boolean {
+  const v = ctx[w.key] ?? "";
+  switch (w.is) {
+    case "empty": return v === "";
+    case "nonempty": return v !== "";
+    case "shorterThan": return [...v].length < w.n;
+    case "differs": return v !== (ctx[w.from] ?? "");
+    case "same": return v === (ctx[w.from] ?? "");
+  }
+}
 export type StackView = {
   readonly kind: "stack";
   readonly id: string;

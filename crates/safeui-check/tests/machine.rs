@@ -622,3 +622,37 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
     let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
     assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
 }
+
+#[test]
+fn value_conditions_expand_into_realisable_variants_with_witness_contexts() {
+    // SUI-SPEC-M-WHEN-VALUES
+    let rules = rules_with_layers();
+    let src = read("examples/screens/password.ts");
+    let l = safeui_check::machine_layouts("p.ts", &src, &rules);
+    assert_eq!(l.len(), 4);
+    let v = |label: &str| l.iter().find(|s| s.state.ends_with(label)).unwrap();
+    let ok = v("[pw2!=pw=no,pw<8=no]");
+    assert_eq!(ok.context["pw"], ok.context["pw2"]);
+    assert!(ok.context["pw"].chars().count() >= 8);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(!has(ok, "short") && !has(ok, "mismatch"));
+    assert!(
+        has(v("[pw2!=pw=yes,pw<8=yes]"), "short") && has(v("[pw2!=pw=yes,pw<8=yes]"), "mismatch")
+    );
+    assert!(check_source("p.ts", &src, &rules).is_empty());
+    let undeclared = src.replace("from: \"pw\"", "from: \"nope\"");
+    assert!(check_source("p.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+    // impossible combination is dropped: "same" and "differs" on the same pair
+    let both = src.replace("is: \"shorterThan\", n: 8", "is: \"same\", from: \"pw2\"");
+    let l2 = safeui_check::machine_layouts("p.ts", &both, &rules);
+    assert_eq!(
+        l2.len(),
+        2,
+        "{:?}",
+        l2.iter().map(|s| &s.state).collect::<Vec<_>>()
+    );
+}

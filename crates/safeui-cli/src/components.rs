@@ -17,7 +17,7 @@ pub const SPEC: &str = r#"{
       "declare views as literals, top-level consts or pure helper functions (const declarations then return; template literals, ternaries on known booleans and .map over known arrays are fine); anything the checker cannot evaluate statically becomes SUI0105"
     ]
   },
-  "when": "any node may set when: { key, is: \"empty\"|\"nonempty\" } on a machine context key; every combination of keys is checked as its own variant (max 4 keys, SUI0116)",
+  "when": "any node may set when: { key, is: \"empty\"|\"nonempty\" } or { key, is: \"shorterThan\", n } or { key, is: \"differs\"|\"same\", from } on machine context keys; every realisable combination of conditions is checked as its own variant (max 4 conditions, SUI0116)",
   "rules": [
     "every node needs a unique id within its state's view",
     "styles use only color() and space() tokens",

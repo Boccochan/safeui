@@ -494,17 +494,19 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         collect_all(&s.view, &mut all);
         let mut keys = BTreeSet::new();
         for n in all {
-            if let Some((key, _)) = &n.when {
-                keys.insert(key.clone());
-                if !m.context.contains_key(key) {
-                    emit(
-                        "SUI0110",
-                        Severity::Error,
-                        n.offset,
-                        format!("`when` of {} `{}` uses `{key}`, which machine `{}` does not declare in `context` (state `{name}`)", kind_name(&n.kind), n.id, m.id),
-                        format!("add `{key}: \"\"` to the machine's `context`, or use one of: {}", m.context.keys().cloned().collect::<Vec<_>>().join(", ")),
-                        vec![],
-                    );
+            if let Some((atom, _)) = &n.when {
+                keys.insert(atom.clone());
+                for key in crate::model::Atom::parse(atom).keys() {
+                    if !m.context.contains_key(key) {
+                        emit(
+                            "SUI0110",
+                            Severity::Error,
+                            n.offset,
+                            format!("`when` of {} `{}` uses `{key}`, which machine `{}` does not declare in `context` (state `{name}`)", kind_name(&n.kind), n.id, m.id),
+                            format!("add `{key}: \"\"` to the machine's `context`, or use one of: {}", m.context.keys().cloned().collect::<Vec<_>>().join(", ")),
+                            vec![],
+                        );
+                    }
                 }
             }
         }
@@ -513,7 +515,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 "SUI0116",
                 Severity::Error,
                 s.view.offset,
-                format!("state `{name}` has `when` conditions on {} context keys; at most {MAX_WHEN_KEYS} are supported (each combination is checked)", keys.len()),
+                format!("state `{name}` has {} distinct `when` conditions; at most {MAX_WHEN_KEYS} are supported (each combination is checked)", keys.len()),
                 "split the view into more states, or reduce the number of conditional keys".into(),
                 vec![],
             );
@@ -542,7 +544,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        for (_, suffix, vview) in view_variants(&s.view) {
+        for (_, suffix, vview, _) in view_variants(&s.view, &m.context) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, &mut flow);
@@ -635,6 +637,8 @@ pub struct StateLayout {
     pub parents: BTreeMap<String, String>,
     /// Condition assignment of this variant (key -> non-empty), empty when the state has no `when`.
     pub when: BTreeMap<String, bool>,
+    /// A concrete context that realises `when` (empty when the state has no conditions).
+    pub context: BTreeMap<String, String>,
 }
 
 fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
@@ -653,9 +657,8 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     m.states
         .iter()
         .flat_map(|(name, s)| {
-            view_variants(&s.view)
-                .into_iter()
-                .map(move |(assignment, suffix, view)| {
+            view_variants(&s.view, &m.context).into_iter().map(
+                move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
                     layout_flow(&view, 0.0, 0.0, &mut flow);
                     let mut nodes: Vec<(String, Rect)> =
@@ -678,13 +681,15 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                         nodes,
                         parents,
                         when: assignment,
+                        context,
                     }
-                })
+                },
+            )
         })
         .collect()
 }
 
-/// Maximum distinct context keys used in `when` conditions of one state (2^N variants).
+/// Maximum distinct `when` conditions of one state (2^N variants).
 pub const MAX_WHEN_KEYS: usize = 4;
 
 fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
@@ -712,9 +717,81 @@ fn filter_when(n: &Node, assign: &BTreeMap<String, bool>) -> Option<Node> {
     Some(out)
 }
 
-/// One concrete view per combination of the `when` keys it uses (SUI-SPEC-M-WHEN).
-/// Each variant is `(assignment, label suffix, view)`; a view without conditions has one variant.
-pub fn view_variants(view: &Node) -> Vec<(BTreeMap<String, bool>, String, Node)> {
+/// `(assignment, label suffix, view, witness context)` of one `when` variant.
+pub type Variant = (
+    BTreeMap<String, bool>,
+    String,
+    Node,
+    BTreeMap<String, String>,
+);
+
+/// A context realising `assign` (every atom evaluates to its assigned value), searched over a
+/// small deterministic candidate set per key; `None` when the combination is impossible
+/// (e.g. `pw` is empty but not shorter than 8).
+fn witness(
+    assign: &BTreeMap<String, bool>,
+    initial: &BTreeMap<String, String>,
+) -> Option<BTreeMap<String, String>> {
+    use crate::model::Atom;
+    let atoms: Vec<(Atom, bool)> = assign.iter().map(|(a, v)| (Atom::parse(a), *v)).collect();
+    let mut keys: BTreeSet<String> = BTreeSet::new();
+    for (a, _) in &atoms {
+        keys.extend(a.keys().into_iter().map(String::from));
+    }
+    let keys: Vec<String> = keys.into_iter().collect();
+    let cands: Vec<Vec<String>> = keys
+        .iter()
+        .map(|k| {
+            let mut c = vec![String::new()];
+            if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
+                c.push(v.clone());
+            }
+            c.push("x".into());
+            for (a, _) in &atoms {
+                // every key gets every mentioned length so `differs`/`same` can be equal at length n
+                if let Atom::Shorter(_, n) = a {
+                    c.push("x".repeat(n.saturating_sub(1)));
+                    c.push("x".repeat(*n));
+                }
+            }
+            c.push("y".into());
+            let mut seen = BTreeSet::new();
+            c.retain(|v| seen.insert(v.clone()));
+            c
+        })
+        .collect();
+    let mut idx = vec![0usize; keys.len()];
+    for _ in 0..200_000 {
+        let ctx: BTreeMap<String, String> = keys
+            .iter()
+            .zip(&idx)
+            .enumerate()
+            .map(|(i, (k, j))| (k.clone(), cands[i][*j].clone()))
+            .collect();
+        if atoms.iter().all(|(a, v)| a.holds(&ctx) == *v) {
+            return Some(ctx);
+        }
+        // odometer, last key fastest
+        let mut i = keys.len();
+        loop {
+            if i == 0 {
+                return None;
+            }
+            i -= 1;
+            idx[i] += 1;
+            if idx[i] < cands[i].len() {
+                break;
+            }
+            idx[i] = 0;
+        }
+    }
+    None
+}
+
+/// One concrete view per realisable combination of the `when` conditions it uses
+/// (SUI-SPEC-M-WHEN, SUI-SPEC-M-WHEN-VALUES). Each variant is `(assignment, label suffix, view,
+/// witness context)`; a view without conditions has one variant.
+pub fn view_variants(view: &Node, initial: &BTreeMap<String, String>) -> Vec<Variant> {
     let mut keys = BTreeSet::new();
     collect_when_keys(view, &mut keys);
     let keys: Vec<String> = keys.into_iter().take(MAX_WHEN_KEYS).collect();
@@ -725,17 +802,24 @@ pub fn view_variants(view: &Node) -> Vec<(BTreeMap<String, bool>, String, Node)>
             .enumerate()
             .map(|(i, k)| (k.clone(), bits & (1 << i) != 0))
             .collect();
+        let Some(ctx) = (if keys.is_empty() {
+            Some(BTreeMap::new())
+        } else {
+            witness(&assign, initial)
+        }) else {
+            continue;
+        };
         let label = if keys.is_empty() {
             String::new()
         } else {
             let parts: Vec<String> = keys
                 .iter()
-                .map(|k| format!("{k}={}", if assign[k] { "nonempty" } else { "empty" }))
+                .map(|k| format!("{k}={}", crate::model::Atom::parse(k).label(assign[k])))
                 .collect();
             format!("[{}]", parts.join(","))
         };
         if let Some(v) = filter_when(view, &assign) {
-            out.push((assign, label, v));
+            out.push((assign, label, v, ctx));
         }
     }
     out
