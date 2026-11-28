@@ -82,9 +82,9 @@ pub const ALL: &[Explanation] = &[
     Explanation {
         code: "SUI0105",
         title: "needs review: not statically analysable",
-        why: "The checker only evaluates literals and library constructors. It never guesses, so it asks a human instead.",
-        bad: "view: makeView()",
-        good: "view: stack({ ... }) written inline",
+        why: "The checker evaluates literals, top-level consts, pure helper functions (const declarations then return), string/number arithmetic, template literals, ternaries on known booleans, member access on known objects and .map over known arrays. Anything else (if/for statements, other methods, unknown variables, values from outside) it never guesses, so it asks a human instead.",
+        bad: "view: makeView()  // imported or computed at runtime",
+        good: "a pure helper: const makeView = (title) => stack({ ... }); view: makeView(\"x\")",
     },
     Explanation {
         code: "SUI0106",

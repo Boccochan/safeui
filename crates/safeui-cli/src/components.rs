@@ -14,7 +14,7 @@ pub const SPEC: &str = r#"{
     "notes": [
       "state ids and node ids are unique per state view, not per machine",
       "after is a declared timeout (no timers exist in the library); its target counts for reachability",
-      "declare everything as literals or top-level consts; arrays of known consts may be spread"
+      "declare views as literals, top-level consts or pure helper functions (const declarations then return; template literals, ternaries on known booleans and .map over known arrays are fine); anything the checker cannot evaluate statically becomes SUI0105"
     ]
   },
   "rules": [

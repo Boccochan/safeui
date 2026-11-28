@@ -1,5 +1,6 @@
 //! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
 
+pub mod eval;
 pub mod explain;
 pub mod machine_check;
 pub mod model;

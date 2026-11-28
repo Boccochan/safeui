@@ -324,3 +324,94 @@ fn bound_inputs_must_name_declared_context_keys() {
     let name = l[0].nodes.iter().find(|(i, _)| i == "name").unwrap().1;
     assert_eq!(name.w, 8.0 * 28.0 + 16.0);
 }
+
+#[test]
+fn helper_functions_map_and_template_literals_are_evaluated() {
+    // SUI-SPEC-M-HELPERS
+    let rules = rules_with_layers();
+    let src = screen("helpers");
+    assert!(check_source("h.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("h.ts", &src, &rules);
+    let ids: Vec<&str> = l[0].nodes.iter().map(|(i, _)| i.as_str()).collect();
+    for id in [
+        "row-alpha",
+        "row-gamma",
+        "name-1",
+        "name-3",
+        "delete-beta",
+        "heading",
+    ] {
+        assert!(ids.contains(&id), "{id} missing from {ids:?}");
+    }
+    // Same screen written as plain literals has the same geometry.
+    let literal = r#"machine({ id: "l", initial: "list", states: { list: { view: stack({ id: "root", padding: space(4), gap: space(3), children: [
+      text({ id: "heading", content: "Projects", variant: "heading" }),
+      row({ id: "row-alpha", gap: space(4), align: "center", children: [text({ id: "name-1", content: "Project Alpha", cols: 14 }), button({ id: "delete-alpha", label: "Delete", onPress: "ask" })] }),
+      row({ id: "row-beta", gap: space(4), align: "center", children: [text({ id: "name-2", content: "Project Beta", cols: 14 }), button({ id: "delete-beta", label: "Delete", onPress: "ask" })] }),
+      row({ id: "row-gamma", gap: space(4), align: "center", children: [text({ id: "name-3", content: "Project Gamma", cols: 14 }), button({ id: "delete-gamma", label: "Delete", onPress: "ask" })] }),
+    ] }), on: { ask: "list" } } } });"#;
+    let a = safeui_check::machine_layouts("h.ts", &src, &rules);
+    let b = safeui_check::machine_layouts("l.ts", literal, &rules);
+    assert_eq!(a[0].nodes, b[0].nodes);
+}
+
+#[test]
+fn helpers_support_const_locals_arithmetic_conditionals_and_named_map_callbacks() {
+    // SUI-SPEC-M-HELPERS
+    let rules = rules_with_layers();
+    let src = r#"
+      const gap2 = (n) => space(n + 1);
+      function label(prefix, i) { const text_ = prefix + "-" + (i + 1); return text_; }
+      const mk = (name, i) => text({ id: label("t", i), content: name });
+      const names = ["a", "b"];
+      const view = (wide) => stack({ id: "root", gap: gap2(wide ? 1 : 0), children: names.map(mk) });
+      machine({ id: "m", initial: "a", states: { a: { view: view(true), on: {} } } });"#;
+    assert!(check_source("m.ts", src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("m.ts", src, &rules);
+    let get = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(get("t-2").y, 20.0 + 8.0, "gap2(1) = space(2) = 8px");
+}
+
+#[test]
+fn what_helpers_cannot_do_is_reported_not_guessed() {
+    // SUI-SPEC-M-HELPERS
+    let rules = rules_with_layers();
+    let wrap = |decls: &str, view: &str| {
+        format!("{decls}\nmachine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: {view}, on: {{}} }} }} }});")
+    };
+    let cases = [
+        // statements other than const/return
+        (
+            "function f() { if (true) { return text({ id: \"t\", content: \"x\" }); } }",
+            "f()",
+        ),
+        // recursion without end
+        ("const f = () => f();", "f()"),
+        // exponential blow-up is stopped by the step budget
+        (
+            "const f = (n) => [...f(n - 1), ...f(n - 1)];",
+            "stack({ id: \"r\", gap: space(1), children: f(40) })",
+        ),
+        // methods other than map
+        (
+            "const xs = [1, 2];",
+            "stack({ id: \"r\", gap: space(1), children: xs.filter(1) })",
+        ),
+        // unknown free variable
+        ("const f = () => outside;", "f()"),
+        // a function used as a value
+        ("const f = () => 1;", "f"),
+        // non-boolean condition
+        (
+            "const f = (a) => a ? 1 : 2;",
+            "text({ id: \"t\", content: \"x\", cols: f(\"s\") })",
+        ),
+    ];
+    for (decls, view) in cases {
+        let d = check_source("m.ts", &wrap(decls, view), &rules);
+        assert!(
+            d.iter().any(|x| x.code == "SUI0105"),
+            "{decls} / {view}: {d:?}"
+        );
+    }
+}
