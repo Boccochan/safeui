@@ -53,6 +53,10 @@ pub struct Node {
     pub cover_all: bool,
     /// Layer draws a backdrop over the whole viewport; implies covering everything.
     pub scrim: bool,
+    /// Id of a base-view node the layer hangs off (SUI-SPEC-M-ANCHOR).
+    pub anchor: Option<String>,
+    /// Where the layer sits relative to its anchor: bottom-start (default), bottom-end, top-start, top-end.
+    pub side: String,
     pub padding: f64,
     /// Cross-axis alignment of children: "start" (default), "center" or "end".
     pub align: String,
@@ -62,6 +66,10 @@ pub struct Node {
     pub variant: String,
     /// Text wraps inside a `cols` wide box.
     pub wrap: bool,
+    /// stack/row stretches to the available width (SUI-SPEC-M-FILL).
+    pub fill: bool,
+    /// Row main-axis distribution: start (default), center, end or between.
+    pub justify: String,
     /// Event an input sends when edited.
     pub on_input: Option<String>,
     /// Context key an input is bound to.
@@ -132,11 +140,15 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         may_cover: vec![],
         cover_all: false,
         scrim: false,
+        anchor: None,
+        side: "bottom-start".into(),
         padding: 0.0,
         align: "start".into(),
         cols: None,
         variant: "body".into(),
         wrap: false,
+        fill: false,
+        justify: "start".into(),
         on_input: None,
         bind: None,
         when: None,
@@ -154,6 +166,17 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.gap = number(field(m, "gap", at)?, at)?;
             if let Some(v) = m.get("padding") {
                 n.padding = number(v, at)?;
+            }
+            if let Some(Value::Bool(b)) = m.get("fill") {
+                n.fill = *b;
+            }
+            if let Some(v) = m.get("justify") {
+                n.justify = string(v, at)?;
+                if kind != Kind::Row
+                    || !matches!(n.justify.as_str(), "start" | "center" | "end" | "between")
+                {
+                    return unsupported(at, "`justify` is for rows: start, center, end or between");
+                }
             }
             if let Some(v) = m.get("align") {
                 n.align = string(v, at)?;
@@ -191,7 +214,16 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         }
         Kind::Layer => {
             n.layer = string(field(m, "layer", at)?, at)?;
-            n.place = string(field(m, "place", at)?, at)?;
+            if let Some(v) = m.get("anchor") {
+                n.anchor = Some(string(v, at)?);
+            }
+            if let Some(v) = m.get("side") {
+                n.side = string(v, at)?;
+            }
+            n.place = match (m.get("place"), &n.anchor) {
+                (None, Some(_)) => String::new(),
+                _ => string(field(m, "place", at)?, at)?,
+            };
             if let Some(v) = m.get("width") {
                 n.width = Some(number(v, at)?);
             }

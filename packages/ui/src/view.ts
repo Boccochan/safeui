@@ -25,6 +25,8 @@ export type StackView = {
   readonly id: string;
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
+  /** Stretch to the available width: the viewport at the root, the parent's inner width otherwise; in a `fill` row, fill children share the leftover width. */
+  readonly fill?: boolean;
   readonly gap: SpaceToken;
   /** Space inside the box around the children. */
   readonly padding?: SpaceToken;
@@ -42,6 +44,10 @@ export type RowView = {
   readonly id: string;
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
+  /** Stretch to the available width: the viewport at the root, the parent's inner width otherwise; in a `fill` row, fill children share the leftover width. */
+  readonly fill?: boolean;
+  /** Main-axis distribution of children in a `fill` row (default start); `between` pushes the first and last apart. */
+  readonly justify?: "start" | "center" | "end" | "between";
   readonly gap: SpaceToken;
   readonly padding?: SpaceToken;
   /** Vertical alignment of children (default start). */
@@ -61,6 +67,8 @@ export type TextView = {
   readonly cols?: number;
   /** Typography variant (default body): fixed font size, line height and cell width. */
   readonly variant?: "body" | "heading" | "caption";
+  /** Text alignment inside the `cols` box (default start); has no effect on layout. */
+  readonly align?: Align;
   /** Wrap inside the `cols` wide box (max 30 columns, no wide characters). */
   readonly wrap?: boolean;
   readonly color?: ColorToken;
@@ -125,7 +133,11 @@ export type LayerView = {
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
   readonly layer: LayerName;
-  readonly place: Place;
+  /** Viewport placement. Omit when `anchor` is set. */
+  readonly place?: Place;
+  /** Id of a base-view node the layer hangs off (dropdown, tooltip); placed `side` of it with a 4px gap. */
+  readonly anchor?: string;
+  readonly side?: "bottom-start" | "bottom-end" | "top-start" | "top-end";
   readonly width?: number;
   readonly height?: number;
   readonly padding?: SpaceToken;

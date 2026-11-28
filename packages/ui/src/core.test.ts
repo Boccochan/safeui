@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, color, duplicateIds, machine, reachable, renderToHtml, space, stack, text, transition } from "./index.ts";
+import { button, color, duplicateIds, machine, reachable, renderToHtml, row, space, stack, text, transition } from "./index.ts";
 
 const tree = stack({
   id: "root",
@@ -122,6 +122,30 @@ test("SUI-SPEC-UI-BORDER: border draws an inset ring and radius rounds corners w
   assert.match(html, /border-radius:8px/);
   assert.match(html, /padding:16px/);
   assert.match(renderToHtml(button({ id: "b", label: "Go", onPress: "x", radius: radius(1) })), /border-radius:4px/);
+});
+
+test("SUI-SPEC-M-ALIGN: text align renders text-align inside the cols box without changing its size", () => {
+  const end = renderToHtml(text({ id: "n", content: "12", cols: 6, align: "end" }));
+  const plain = renderToHtml(text({ id: "n", content: "12", cols: 6 }));
+  assert.match(end, /text-align:right/);
+  assert.doesNotMatch(plain, /text-align/);
+  assert.match(end, /width:48px/);
+});
+
+
+test("SUI-SPEC-M-FILL: fill and justify render as stretch/flex rules", () => {
+  const r = row({ id: "r", fill: true, justify: "between", gap: space(2), children: [row({ id: "c", fill: true, gap: space(0), children: [] })] });
+  const html = renderToHtml(r);
+  assert.match(html, /width:100%/);
+  assert.match(html, /justify-content:space-between/);
+  assert.match(html, /flex:1 1 0/);
+});
+
+test("SUI-SPEC-M-ANCHOR: nodes are anchors and an anchored layer uses CSS anchor positioning", async () => {
+  const { layer, button } = await import("./index.ts");
+  const html = renderToHtml(stack({ id: "r", gap: space(0), children: [button({ id: "more", label: "More", onPress: "open" }), layer({ id: "menu", layer: "dropdown", anchor: "more", side: "bottom-end", children: [] })] }));
+  assert.match(html, /anchor-name:--safeui-more/);
+  assert.match(html, /position-anchor:--safeui-more;top:calc\(anchor\(bottom\) \+ 4px\);right:anchor\(right\)/);
 });
 
 test("SUI-SPEC-M-WHEN-VALUES: whenHolds evaluates length and comparison conditions", async () => {

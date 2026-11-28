@@ -61,6 +61,9 @@ pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
 
 /// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
 pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    if has_wide(s) {
+        return wrap_lines_chars(s, cols);
+    }
     let (mut lines, mut cur) = (1usize, 0.0f64);
     let mut any = false;
     for word in s.split_whitespace() {
@@ -81,6 +84,36 @@ pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
         }
     }
     Ok(if any { lines } else { 1 })
+}
+
+fn has_wide(s: &str) -> bool {
+    s.chars().any(|c| cells(&c.to_string()) > 1.0)
+}
+
+/// Text with wide (East Asian) characters wraps between any two characters (SUI-SPEC-M-WRAP);
+/// whitespace runs collapse to one space and a space that does not fit hangs at the line end.
+fn wrap_lines_chars(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let norm = s.split_whitespace().collect::<Vec<_>>().join(" ");
+    for ch in norm.chars() {
+        let w = cells(&ch.to_string());
+        if w > cols {
+            return Err(format!(
+                "character `{ch}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if ch == ' ' {
+            if cur + w <= cols {
+                cur += w;
+            }
+        } else if cur + w > cols {
+            lines += 1;
+            cur = w;
+        } else {
+            cur += w;
+        }
+    }
+    Ok(lines)
 }
 
 fn text_size(n: &Node) -> (f64, f64) {
@@ -146,36 +179,71 @@ fn size(n: &Node) -> (f64, f64) {
 }
 
 /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.
-pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {
-    let (w, h) = size(n);
+/// A `fill` root is as wide as the viewport `vw` (SUI-SPEC-M-FILL).
+pub fn layout_flow(n: &Node, x: f64, y: f64, vw: f64, out: &mut Vec<(String, Kind, Rect)>) {
+    layout_node(n, x, y, n.fill.then_some(vw), out);
+}
+
+/// Widths a row gives its children: fill children share what is left after the others and the gaps.
+fn row_widths(n: &Node, inner_w: f64) -> Vec<f64> {
+    let kids: Vec<&Node> = flow_children(n).collect();
+    let fixed: f64 = kids.iter().filter(|c| !c.fill).map(|c| size(c).0).sum();
+    let fills = kids.iter().filter(|c| c.fill).count() as f64;
+    let gaps = n.gap * kids.len().saturating_sub(1) as f64;
+    let share = if fills > 0.0 {
+        ((inner_w - fixed - gaps) / fills).max(0.0)
+    } else {
+        0.0
+    };
+    kids.iter()
+        .map(|c| if c.fill { share } else { size(c).0 })
+        .collect()
+}
+
+fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String, Kind, Rect)>) {
+    let (nw, h) = size(n);
+    let w = fw.unwrap_or(nw);
     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
     match n.kind {
         Kind::Stack => {
             let mut cy = y + n.padding;
             let inner_w = w - 2.0 * n.padding;
             for c in flow_children(n) {
-                let cw = size(c).0;
-                layout_flow(
+                let cw = if c.fill { inner_w } else { size(c).0 };
+                layout_node(
                     c,
                     x + n.padding + align_offset(&n.align, inner_w, cw),
                     cy,
+                    c.fill.then_some(cw),
                     out,
                 );
                 cy += size(c).1 + n.gap;
             }
         }
         Kind::Row => {
-            let mut cx = x + n.padding;
+            let inner_w = w - 2.0 * n.padding;
             let inner_h = h - 2.0 * n.padding;
-            for c in flow_children(n) {
+            let widths = row_widths(n, inner_w);
+            let count = widths.len();
+            let free =
+                (inner_w - widths.iter().sum::<f64>() - n.gap * count.saturating_sub(1) as f64)
+                    .max(0.0);
+            let (mut cx, extra) = match n.justify.as_str() {
+                "end" => (x + n.padding + free, 0.0),
+                "center" => (x + n.padding + free / 2.0, 0.0),
+                "between" if count > 1 => (x + n.padding, free / (count - 1) as f64),
+                _ => (x + n.padding, 0.0),
+            };
+            for (c, cw) in flow_children(n).zip(widths) {
                 let ch = size(c).1;
-                layout_flow(
+                layout_node(
                     c,
                     cx,
                     y + n.padding + align_offset(&n.align, inner_h, ch),
+                    c.fill.then_some(cw),
                     out,
                 );
-                cx += size(c).0 + n.gap;
+                cx += cw + n.gap + extra;
             }
         }
         _ => {}
@@ -185,8 +253,9 @@ pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>
 /// Lay out a placed layer's children inside its padding box as a column.
 fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {
     let mut cy = rect.y + l.padding;
+    let inner_w = rect.w - 2.0 * l.padding;
     for c in flow_children(l) {
-        layout_flow(c, rect.x + l.padding, cy, out);
+        layout_node(c, rect.x + l.padding, cy, c.fill.then_some(inner_w), out);
         cy += size(c).1 + l.gap;
     }
 }
@@ -200,8 +269,33 @@ fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
     }
 }
 
-fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
+/// Layers drawn after the layer `id` (tree order is draw order).
+fn layers_after<'n>(root: &'n Node, id: &str) -> Vec<&'n Node> {
+    let mut all = Vec::new();
+    collect_layers(root, &mut all);
+    let at = all
+        .iter()
+        .position(|l| l.id == id)
+        .map_or(all.len(), |i| i + 1);
+    all.split_off(at)
+}
+
+/// Gap between an anchored layer and its anchor.
+const ANCHOR_GAP: f64 = 4.0;
+
+fn place(l: &Node, vw: f64, vh: f64, flow: &[(String, Kind, Rect)]) -> Option<Rect> {
     let (w, h) = size(l);
+    if let Some(a) = &l.anchor {
+        let ar = flow.iter().find(|(id, _, _)| id == a)?.2;
+        let (x, y) = match l.side.as_str() {
+            "bottom-start" => (ar.x, ar.y + ar.h + ANCHOR_GAP),
+            "bottom-end" => (ar.x + ar.w - w, ar.y + ar.h + ANCHOR_GAP),
+            "top-start" => (ar.x, ar.y - h - ANCHOR_GAP),
+            "top-end" => (ar.x + ar.w - w, ar.y - h - ANCHOR_GAP),
+            _ => return None,
+        };
+        return Some(Rect { x, y, w, h });
+    }
     let (x, y) = match l.place.as_str() {
         "top-start" => (MARGIN, MARGIN),
         "top-end" => (vw - w - MARGIN, MARGIN),
@@ -427,10 +521,6 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     Some(c) if c > 30.0 => {
                         Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
                     }
-                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
-                        "wrapping text with wide (East Asian) characters is not supported"
-                            .to_string(),
-                    ),
                     Some(c) => wrap_lines(&t.label, c).err(),
                 };
                 if let Some(p) = problem {
@@ -439,10 +529,28 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         Severity::Error,
                         t.offset,
                         format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
-                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        "give `cols` (at most 30) and keep Latin words within it, or remove `wrap`"
+                            .into(),
                         vec![],
                     );
                 }
+            }
+        }
+    }
+    // SUI0119: `fill` children of a row need a row of definite width, i.e. a `fill` row.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for r in all.into_iter().filter(|r| r.kind == Kind::Row && !r.fill) {
+            for c in r.children.iter().filter(|c| c.fill) {
+                emit(
+                    "SUI0119",
+                    Severity::Error,
+                    c.offset,
+                    format!("`{}` is `fill` inside row `{}`, which is not `fill`, in state `{name}`", c.id, r.id),
+                    format!("add `fill: true` to row `{}` (its children then share the width), or remove `fill` from `{}`", r.id, c.id),
+                    vec![],
+                );
             }
         }
     }
@@ -547,7 +655,32 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         for (_, suffix, vview, _) in view_variants(&s.view, &m.context) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
-            layout_flow(&vview, 0.0, 0.0, &mut flow);
+            layout_flow(&vview, 0.0, 0.0, vw, &mut flow);
+            // SUI0118: base content wider than the viewport (SUI-SPEC-M-OVERFLOW).
+            if let Some((id, _, r)) = flow.iter().find(|(_, _, r)| r.x + r.w > vw) {
+                let leaves: Vec<String> = flow
+                    .iter()
+                    .filter(|(_, k, r)| {
+                        matches!(k, Kind::Button | Kind::Input | Kind::Text) && r.x + r.w > vw
+                    })
+                    .take(5)
+                    .map(|(i, _, r)| format!("{i} (right edge {})", r.x + r.w))
+                    .collect();
+                emit(
+                    "SUI0118",
+                    Severity::Error,
+                    s.view.offset,
+                    format!(
+                        "`{id}` is {}px wide from x={} and overflows the {vw}px viewport by {}px in state `{name}`; overflowing: {}",
+                        r.w,
+                        r.x,
+                        r.x + r.w - vw,
+                        leaves.join(", ")
+                    ),
+                    "shorten text/`cols`, drop a column, or split the row into a stack of rows".into(),
+                    repro.clone(),
+                );
+            }
             let mut layers = Vec::new();
             collect_layers(&vview, &mut layers);
             for l in layers {
@@ -561,13 +694,26 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         repro.clone(),
                     );
                 }
-                let Some(rect) = place(l, vw, vh) else {
+                if let Some(a) = &l.anchor {
+                    if !flow.iter().any(|(id, _, _)| id == a) {
+                        emit(
+                            "SUI0120",
+                            Severity::Error,
+                            l.offset,
+                            format!("layer `{}` is anchored to `{a}`, which is not in the base view of state `{name}`", l.id),
+                            "anchor to the id of a stack/row/text/button/input in the same state's view (not inside a layer)".into(),
+                            repro.clone(),
+                        );
+                        continue;
+                    }
+                }
+                let Some(rect) = place(l, vw, vh, &flow) else {
                     emit(
                         "SUI0105",
                         Severity::NeedsReview,
                         l.offset,
                         format!("unknown place `{}` for layer `{}`", l.place, l.id),
-                        "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                        "use one of: top-start, top-end, bottom-start, bottom-end, center (or anchor + side bottom-start|bottom-end|top-start|top-end)".into(),
                         repro.clone(),
                     );
                     continue;
@@ -599,6 +745,26 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     "omit width/height to size the layer to its content, or enlarge it".into(),
                     repro.clone(),
                 );
+                }
+                // SUI0117: a later layer drawn over this one (SUI-SPEC-M-LAYER-OVERLAP).
+                for upper in layers_after(&vview, &l.id) {
+                    let Some(ur) = place(upper, vw, vh, &flow) else {
+                        continue;
+                    };
+                    let on_purpose = covers(upper).is_none_or(|a| a.contains(&l.id));
+                    if rect.overlaps(&ur) && !on_purpose {
+                        emit(
+                            "SUI0117",
+                            Severity::Error,
+                            upper.offset,
+                            format!(
+                                "layer `{}` covers layer `{}` in state `{name}`",
+                                upper.id, l.id
+                            ),
+                            format!("give the layers different `place`s, show one at a time, or add \"{}\" to the upper layer's mayCover (or use scrim: true) if covering is intended", l.id),
+                            repro.clone(),
+                        );
+                    }
                 }
                 // SUI0100: occlusion of base-view leaves (button, input, text).
                 if let Some(allowed) = covers(l) {
@@ -660,13 +826,14 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
             view_variants(&s.view, &m.context).into_iter().map(
                 move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
-                    layout_flow(&view, 0.0, 0.0, &mut flow);
+                    layout_flow(&view, 0.0, 0.0, vw, &mut flow);
+                    let flow_ref = flow.clone();
                     let mut nodes: Vec<(String, Rect)> =
                         flow.into_iter().map(|(id, _, r)| (id, r)).collect();
                     let mut layers = Vec::new();
                     collect_layers(&view, &mut layers);
                     for l in layers {
-                        if let Some(r) = place(l, vw, vh) {
+                        if let Some(r) = place(l, vw, vh, &flow_ref) {
                             nodes.push((l.id.clone(), r));
                             let mut inner = Vec::new();
                             layout_layer_children(l, &r, &mut inner);
