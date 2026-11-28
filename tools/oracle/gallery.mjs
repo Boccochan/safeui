@@ -7,7 +7,11 @@ import { resolve, join } from "node:path";
 
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
-const theme = { ...ui.defaultTheme, ...(layout.colors ?? {}) };
+const theme = {
+  ...ui.defaultTheme,
+  ...(layout.colors ?? {}),
+  ...Object.fromEntries(Object.entries(layout.assets ?? {}).map(([k, v]) => ["asset:" + k, v])),
+};
 // Context for a layout variant: declared values overridden by the variant's witness context.
 function ctxFor(m, st) {
   // `st.context` is a witness context computed by `safeui layout` (SUI-SPEC-M-WHEN-VALUES).

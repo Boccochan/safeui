@@ -26,6 +26,9 @@ pub struct Rules {
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
+    /// Allowed image assets: name -> https URL or relative path (SUI-SPEC-M-IMAGE).
+    #[serde(default)]
+    pub assets: std::collections::BTreeMap<String, String>,
     /// Minimum WCAG contrast ratio for text and button labels (SUI-SPEC-CONTRAST).
     #[serde(default = "default_min_contrast")]
     pub min_contrast: f64,
@@ -173,6 +176,14 @@ pub fn lint(r: &Rules) -> Vec<String> {
         if !matches!(hex.len(), 3 | 6 | 8) || !hex.chars().all(|c| c.is_ascii_hexdigit()) {
             out.push(format!(
                 "colors.{name} must be a hex colour like #1a73e8, got `{value}`"
+            ));
+        }
+    }
+    for (name, url) in &r.assets {
+        let ok = url.starts_with("https://") || url.starts_with('/') || url.starts_with("./");
+        if !ok {
+            out.push(format!(
+                "assets.{name} must be an https:// URL or a relative path (/ or ./), got `{url}`"
             ));
         }
     }

@@ -8,7 +8,11 @@ import { resolve, join } from "node:path";
 const [beforeP, afterP, diffP, checkP, outDir] = process.argv.slice(2);
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
-const theme = { ...ui.defaultTheme, ...(read(afterP).colors ?? {}) };
+const theme = {
+  ...ui.defaultTheme,
+  ...(read(afterP).colors ?? {}),
+  ...Object.fromEntries(Object.entries(read(afterP).assets ?? {}).map(([k, v]) => ["asset:" + k, v])),
+};
 const before = read(beforeP), after = read(afterP), diff = read(diffP).changes, check = read(checkP);
 mkdirSync(outDir, { recursive: true });
 

@@ -197,6 +197,7 @@ fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
     Ok(serde_json::json!({
         "viewport": {"width": rules.viewport.width, "height": rules.viewport.height},
         "colors": rules.colors,
+        "assets": rules.assets,
         "states": out
     })
     .to_string())

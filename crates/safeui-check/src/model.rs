@@ -447,6 +447,8 @@ pub enum Kind {
     Toggle,
     Select,
     Progress,
+    Image,
+    Icon,
     Layer,
 }
 
@@ -535,6 +537,8 @@ pub struct Node {
     pub arg: Option<String>,
     /// Compact button: 8px per cell + 16px wide, 32px high (SUI-SPEC-M-COMPACT).
     pub compact: bool,
+    /// Asset name of an `image` or glyph name of an `icon` (SUI-SPEC-M-IMAGE).
+    pub asset: Option<String>,
 }
 
 fn field<'v>(m: &'v BTreeMap<String, Value>, k: &str, at: u32) -> Result<&'v Value, Unsupported> {
@@ -580,6 +584,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "toggle" => Kind::Toggle,
         "select" => Kind::Select,
         "progress" => Kind::Progress,
+        "image" => Kind::Image,
+        "icon" => Kind::Icon,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -619,6 +625,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         on_press: String::new(),
         arg: None,
         compact: false,
+        asset: None,
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
         if let Some(Value::Arr(items)) = m.get("children") {
@@ -652,6 +659,16 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`align` must be start, center or end");
                 }
             }
+        }
+        Kind::Image => {
+            n.asset = Some(string(field(m, "asset", at)?, at)?);
+            n.label = string(field(m, "alt", at)?, at)?;
+            n.width = Some(number(field(m, "width", at)?, at)?);
+            n.height = Some(number(field(m, "height", at)?, at)?);
+        }
+        Kind::Icon => {
+            n.asset = Some(string(field(m, "name", at)?, at)?);
+            n.label = string(field(m, "label", at)?, at)?;
         }
         Kind::Progress => {
             if let Some(v) = m.get("value") {
