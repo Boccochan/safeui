@@ -1,0 +1,103 @@
+export const defaultTheme = {
+    primary: "#1a73e8",
+    surface: "#f5f5f5",
+    danger: "#d93025",
+    success: "#188038",
+    warning: "#b06000",
+    text: "#202124",
+    white: "#ffffff",
+};
+const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// Display cells; keep identical to `cells` in crates/safeui-check/src/machine_check.rs.
+export const cells = (s) => [...s].reduce((n, ch) => {
+    const c = ch.codePointAt(0) ?? 0;
+    const wide = (c >= 0x1100 && c <= 0x115f) || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) ||
+        (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe6f) || (c >= 0xff00 && c <= 0xff60) ||
+        (c >= 0xffe0 && c <= 0xffe6) || (c >= 0x1f300 && c <= 0x1f64f) || (c >= 0x1f900 && c <= 0x1f9ff) ||
+        (c >= 0x20000 && c <= 0x3fffd);
+    return n + (wide ? 2 : 1);
+}, 0);
+const FONT = "font:13px 'Courier New',monospace";
+// Keep identical to VARIANTS in crates/safeui-check/src/machine_check.rs.
+const VARIANTS = {
+    body: { size: 13, cell: 8, line: 20, weight: 400 },
+    heading: { size: 18, cell: 11, line: 28, weight: 700 },
+    caption: { size: 11, cell: 7, line: 16, weight: 400 },
+};
+export function renderToHtml(v, theme = defaultTheme, ctx = {}) {
+    const col = (token) => {
+        const name = String(token);
+        return esc(theme[name] ?? name);
+    };
+    if (v.when) {
+        const nonempty = (ctx[v.when.key] ?? "") !== "";
+        if (nonempty !== (v.when.is === "nonempty"))
+            return "";
+    }
+    const render = (n) => renderToHtml(n, theme, ctx);
+    const id = `data-safeui-id="${esc(v.id)}"`;
+    switch (v.kind) {
+        case "stack":
+        case "row": {
+            const dir = v.kind === "row" ? "row" : "column";
+            const bg = v.background ? `;background:${col(v.background)}` : "";
+            const items = { start: "flex-start", center: "center", end: "flex-end" }[v.align ?? "start"];
+            const ring = v.border ? `;box-shadow:inset 0 0 0 1px ${col(v.border)}` : "";
+            const rad = v.radius !== undefined ? `;border-radius:${v.radius}px` : "";
+            const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
+            // Layers are overlays: emitted after the flow content, outside the flex box.
+            const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
+            const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");
+            return `<div ${id} style="${css}">${flow}</div>${overlays}`;
+        }
+        case "text": {
+            const t = VARIANTS[v.variant ?? "body"];
+            const color = v.color ? `;color:${col(v.color)}` : "";
+            const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
+            const box = v.wrap
+                ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden`
+                : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
+            const css = `display:block;box-sizing:border-box;${box};${font}${color}`;
+            return `<span ${id} style="${css}">${esc(v.content)}</span>`;
+        }
+        case "button": {
+            const bg = v.background ? col(v.background) : "#e8e8e8";
+            const fg = v.color ? col(v.color) : "inherit";
+            const rad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
+            const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${rad}${FONT};white-space:nowrap;overflow:hidden`;
+            return `<button ${id} style="${css}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+        }
+        case "input": {
+            const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;
+            const ph = v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "";
+            const on = v.onInput ? ` data-safeui-on-input="${esc(v.onInput)}"` : "";
+            const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
+            return `<input ${id} style="${css}"${ph}${on}${bound}>`;
+        }
+        case "layer": {
+            const pad = Number(v.padding ?? 0);
+            const gap = Number(v.gap ?? 0);
+            const size = (v.width !== undefined ? `width:${v.width}px;` : "width:max-content;") +
+                (v.height !== undefined ? `height:${v.height}px;` : "");
+            const bg = v.background ? `background:${col(v.background)};` : "";
+            const ring = v.border ? `inset 0 0 0 1px ${col(v.border)},` : "";
+            const lrad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
+            const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}${lrad}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${placeCss(v.place)}`;
+            const scrim = v.scrim
+                ? `<div data-safeui-scrim style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45)"></div>`
+                : "";
+            const inner = v.children.filter((c) => c.kind !== "layer").map(render).join("");
+            return `${scrim}<div ${id} data-safeui-layer="${esc(v.layer)}" style="${css}">${inner}</div>`;
+        }
+    }
+}
+// Mirrors SUI-SPEC-M-LAYOUT placement (16px margin) so the checker's geometry matches the DOM.
+function placeCss(p) {
+    switch (p) {
+        case "top-start": return "top:16px;left:16px";
+        case "top-end": return "top:16px;right:16px";
+        case "bottom-start": return "bottom:16px;left:16px";
+        case "bottom-end": return "bottom:16px;right:16px";
+        default: return "top:50%;left:50%;transform:translate(-50%,-50%)";
+    }
+}

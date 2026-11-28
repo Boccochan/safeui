@@ -250,3 +250,22 @@ fn diff_subcommand_flags_derived_moves_and_sets_the_exit_code() {
     );
     assert_eq!(run(&["diff", &before]).code, 64);
 }
+
+#[test]
+fn usage_guide_example_passes_the_checker() {
+    // SUI-SPEC-DOC-GUIDE
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let guide = std::fs::read_to_string(root.join("docs/guide.md")).unwrap();
+    assert!(guide.contains("examples/guide/newsletter.ts"));
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+        .current_dir(&root)
+        .args(["check", "--rules", "safeui.rules.yaml", "examples/guide"])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}
