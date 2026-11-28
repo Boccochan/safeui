@@ -3,6 +3,9 @@ import type { View } from "./view.ts";
 
 /** Bounded integer context value (SUI-SPEC-M-INT-CONTEXT); changed only by `set` on transitions. */
 export type IntSpec = { readonly kind: "int"; readonly value: number; readonly min: number; readonly max: number };
+/** A closed set of string values (an enum) in context; `set` may only assign one of `options` (SUI-SPEC-M-CHOICE). */
+export type ChoiceSpec = { readonly kind: "choice"; readonly value: string; readonly options: readonly string[] };
+export const choice = (p: Omit<ChoiceSpec, "kind">): ChoiceSpec => ({ kind: "choice", ...p });
 export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
 /** A transition that also updates ints: "+n" / "-n" add, a number assigns, "$arg" stores the pressed button's `arg` (all clamped to min..max). */
 export type Transition<S extends string> = {
@@ -21,7 +24,7 @@ export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
   /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
-  readonly context?: Readonly<Record<string, string | IntSpec>>;
+  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -56,7 +59,14 @@ export function applyEvent<S extends string, E extends string>(
   const next: Record<string, string> = { ...ctx };
   for (const [key, op] of Object.entries(t.set)) {
     const spec = m.context?.[key];
-    if (typeof spec !== "object") continue;
+    if (spec === undefined) continue;
+    if (typeof spec === "string" || spec.kind === "choice") {
+      // string/choice keys are assigned a literal or the pressed button's arg
+      const next_ = op === "$arg" ? String(arg) : String(op);
+      if (typeof spec === "object" && !spec.options.includes(next_)) continue;
+      next[key] = next_;
+      continue;
+    }
     const cur = Number(ctx[key] ?? spec.value);
     const raw =
       typeof op === "number"
@@ -95,7 +105,7 @@ export type Context = Readonly<Record<string, string>>;
 
 /** Initial context of a machine (empty if none declared). */
 export const initialContext = (m: {
-  readonly context?: Readonly<Record<string, string | IntSpec>>;
+  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec>>;
 }): Context =>
   Object.fromEntries(
     Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)]),

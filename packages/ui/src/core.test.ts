@@ -239,3 +239,18 @@ test("SUI-SPEC-M-EVENT-ARG: applyEvent stores the pressed button's arg and the a
   assert.equal(applyEvent(m, "a", { last: "0" }, "press", 42).ctx.last, "9", "clamped");
   assert.match(renderToHtml(button({ id: "k3", label: "3", onPress: "press", arg: 3 })), /data-safeui-arg="3"/);
 });
+
+test("SUI-SPEC-M-CHOICE: applyEvent sets an option or the arg, ignores non-options, text shows the option", async () => {
+  const { choice, applyEvent, initialContext, val, resolveText } = await import("./index.ts");
+  const m = machine({
+    id: "c",
+    initial: "a",
+    context: { day: choice({ value: "Mon", options: ["Mon", "Fri"] }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { pick: { to: "a", set: { day: "$arg" } }, reset: { to: "a", set: { day: "Mon" } } } } },
+  });
+  assert.deepEqual(initialContext(m), { day: "Mon" });
+  assert.equal(applyEvent(m, "a", { day: "Mon" }, "pick", "Fri").ctx.day, "Fri");
+  assert.equal(applyEvent(m, "a", { day: "Fri" }, "pick", "Sun").ctx.day, "Fri", "not an option: ignored");
+  assert.equal(applyEvent(m, "a", { day: "Fri" }, "reset").ctx.day, "Mon");
+  assert.equal(resolveText(["Day: ", val({ key: "day" })], { day: "Fri" }), "Day: Fri");
+});

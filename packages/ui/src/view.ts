@@ -61,7 +61,7 @@ export type RowView = {
   readonly radius?: RadiusToken;
   readonly children: readonly View[];
 };
-/** A number shown in text: `key * times + plus` of an int context key (SUI-SPEC-M-INT-TEXT). */
+/** A value shown in text: `key * times + plus` of an int context key (SUI-SPEC-M-INT-TEXT), or the option of a choice key as is. */
 export type ValExpr = {
   readonly kind: "val";
   readonly key: string;
@@ -73,7 +73,13 @@ export const val = (p: Omit<ValExpr, "kind">): ValExpr => ({ kind: "val", ...p }
 export function resolveText(content: string | readonly (string | ValExpr)[], ctx: Readonly<Record<string, string>>): string {
   if (typeof content === "string") return content;
   return content
-    .map((p) => (typeof p === "string" ? p : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0))))
+    .map((p) =>
+      typeof p === "string"
+        ? p
+        : p.times === undefined && p.plus === undefined
+          ? (ctx[p.key] ?? "")
+          : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0)),
+    )
     .join("");
 }
 export type TextView = {

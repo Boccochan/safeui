@@ -964,3 +964,37 @@ fn button_arg_shares_one_event_and_unhandled_events_are_grouped() {
     assert_eq!(hits.len(), 1, "{d:?}");
     assert!(hits[0].message.contains("10 controls") && hits[0].message.contains("`k1`"));
 }
+
+#[test]
+fn choice_context_is_validated_shown_and_set() {
+    // SUI-SPEC-M-CHOICE
+    let rules = rules_with_layers();
+    let src = read("examples/screens/day-picker.ts");
+    assert!(
+        check_source("d.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("d.ts", &src, &rules)
+    );
+    let has_code = |s: &str, code: &str| {
+        check_source("d.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // an arg that is not an option, a literal that is not an option, an initial value outside the options
+    assert!(has_code(&src.replace("arg: d", "arg: \"Sun\""), "SUI0123"));
+    assert!(has_code(
+        &src.replace("set: { day: \"Mon\" }", "set: { day: \"Sun\" }"),
+        "SUI0123"
+    ));
+    assert!(has_code(
+        &src.replace("value: \"Mon\", options", "value: \"Sun\", options"),
+        "SUI0123"
+    ));
+    // a select may not offer something the choice does not have
+    assert!(has_code(
+        &src.replace("options: [\"Mon\", \"Fri\"]", "options: [\"Mon\", \"Sun\"]"),
+        "SUI0121"
+    ));
+    // the shown text is checked against every option: "Selected: Wed" is 13 cells, so 12 is too narrow
+    assert!(has_code(&src.replace("cols: 13", "cols: 12"), "SUI0109"));
+}

@@ -8,24 +8,36 @@ use std::collections::BTreeMap;
 /// Most int values enumerated per text; more is SUI0124.
 const MAX_INT_VALUES: i64 = 256;
 
-/// Render the parts of an int-dependent text for one assignment of ints.
-fn render_parts(parts: &[Part], ints: &BTreeMap<String, i64>) -> String {
+/// Render the parts of a context-dependent text for one assignment of values (ints are printed as
+/// `key * times + plus`, choices as the option itself).
+fn render_parts(
+    parts: &[Part],
+    values: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, IntSpec>,
+) -> String {
     parts
         .iter()
         .map(|p| match p {
             Part::Lit(s) => s.clone(),
-            Part::Val { key, times, plus } => {
-                format!("{}", (ints[key] as f64 * times + plus) as i64)
+            Part::Val { key, times, plus } if ints.contains_key(key) => {
+                let v: f64 = values[key].parse().unwrap_or(0.0);
+                format!("{}", (v * times + plus) as i64)
             }
+            Part::Val { key, .. } => values[key].clone(),
         })
         .collect()
 }
 
-/// For texts with int-dependent parts: set `label` to the widest rendering over every reachable
-/// combination of int values (so the usual width checks apply), or record why that is impossible.
-fn widen_texts(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
+/// For texts with context-dependent parts: set `label` to the widest rendering over every reachable
+/// combination of int values and choice options (so the usual width checks apply), or record why
+/// that is impossible.
+fn widen_texts(
+    n: &mut Node,
+    ints: &BTreeMap<String, IntSpec>,
+    choices: &BTreeMap<String, ChoiceSpec>,
+) {
     if n.kind == Kind::Text && !n.parts.is_empty() {
-        let keys: Vec<&String> = n
+        let mut keys: Vec<&String> = n
             .parts
             .iter()
             .filter_map(|p| match p {
@@ -33,49 +45,56 @@ fn widen_texts(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
                 Part::Lit(_) => None,
             })
             .collect();
+        keys.sort();
+        keys.dedup();
         let mut problem = None;
         for p in &n.parts {
             if let Part::Val { key, times, plus } = p {
-                if !ints.contains_key(key) {
-                    problem = Some(format!("`{key}` is not an int in `context`"));
-                } else if times.fract() != 0.0 || plus.fract() != 0.0 {
+                if !ints.contains_key(key) && !choices.contains_key(key) {
+                    problem = Some(format!("`{key}` is not an int or choice in `context`"));
+                } else if ints.contains_key(key) && (times.fract() != 0.0 || plus.fract() != 0.0) {
                     problem = Some("`times` and `plus` must be integers".to_string());
+                } else if choices.contains_key(key) && (*times != 1.0 || *plus != 0.0) {
+                    problem = Some("a choice is shown as is: no `times`/`plus`".to_string());
                 }
             }
         }
         if n.wrap {
-            problem = Some("int-dependent text cannot `wrap`".to_string());
+            problem = Some("context-dependent text cannot `wrap`".to_string());
         } else if n.cols.is_none() {
-            problem = Some("int-dependent text needs a fixed `cols` width".to_string());
+            problem = Some("context-dependent text needs a fixed `cols` width".to_string());
         }
         if problem.is_none() {
-            let mut uniq: Vec<&String> = keys.clone();
-            uniq.sort();
-            uniq.dedup();
-            let ranges: Vec<(i64, i64)> = uniq
+            let value_lists: Vec<Vec<String>> = keys
                 .iter()
-                .map(|k| (ints[*k].min as i64, ints[*k].max as i64))
+                .map(|k| match ints.get(*k) {
+                    Some(i) => ((i.min as i64)..=(i.max as i64))
+                        .map(|v| v.to_string())
+                        .collect(),
+                    None => choices[*k].options.clone(),
+                })
                 .collect();
-            let total: i64 = ranges
+            let total: i64 = value_lists
                 .iter()
-                .map(|(lo, hi)| hi - lo + 1)
-                .try_fold(1i64, |a, c| a.checked_mul(c.max(1)))
+                .map(|l| l.len().max(1) as i64)
+                .try_fold(1i64, |a, c| a.checked_mul(c))
                 .unwrap_or(i64::MAX);
             if total > MAX_INT_VALUES {
                 problem = Some(format!(
-                    "its ints have {total} combinations; at most {MAX_INT_VALUES} are checked"
+                    "its ints/choices have {total} combinations; at most {MAX_INT_VALUES} are checked"
                 ));
             } else {
-                let mut cur: Vec<i64> = ranges.iter().map(|r| r.0).collect();
+                let mut cur = vec![0usize; keys.len()];
                 let mut widest = String::new();
                 let mut widest_w = -1.0;
-                loop {
-                    let assign: BTreeMap<String, i64> = uniq
+                'all: loop {
+                    let assign: BTreeMap<String, String> = keys
                         .iter()
                         .zip(&cur)
-                        .map(|(k, v)| ((*k).clone(), *v))
+                        .enumerate()
+                        .map(|(i, (k, j))| ((*k).clone(), value_lists[i][*j].clone()))
                         .collect();
-                    let s = render_parts(&n.parts, &assign);
+                    let s = render_parts(&n.parts, &assign, ints);
                     let w = crate::machine_check::cells(&s);
                     if w > widest_w {
                         widest_w = w;
@@ -84,18 +103,14 @@ fn widen_texts(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
                     let mut i = cur.len();
                     loop {
                         if i == 0 {
-                            break;
+                            break 'all;
                         }
                         i -= 1;
                         cur[i] += 1;
-                        if cur[i] <= ranges[i].1 {
-                            i = usize::MAX;
+                        if cur[i] < value_lists[i].len() {
                             break;
                         }
-                        cur[i] = ranges[i].0;
-                    }
-                    if i != usize::MAX {
-                        break;
+                        cur[i] = 0;
                     }
                 }
                 n.label = widest;
@@ -104,8 +119,15 @@ fn widen_texts(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
         n.parts_problem = problem;
     }
     for c in &mut n.children {
-        widen_texts(c, ints);
+        widen_texts(c, ints, choices);
     }
+}
+
+/// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
+#[derive(Debug, Clone, PartialEq)]
+pub struct ChoiceSpec {
+    pub initial: String,
+    pub options: Vec<String>,
 }
 
 /// A bounded integer context value (SUI-SPEC-M-INT-CONTEXT).
@@ -154,6 +176,8 @@ pub struct Machine {
     pub context: BTreeMap<String, String>,
     /// Declared bounded integers, changed only by `set` on transitions.
     pub ints: BTreeMap<String, IntSpec>,
+    /// Declared enums; their initial values are also in `context`.
+    pub choices: BTreeMap<String, ChoiceSpec>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -593,10 +617,25 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
     }
     let mut context = BTreeMap::new();
     let mut ints = BTreeMap::new();
+    let mut choices = BTreeMap::new();
     match m.get("context") {
         Some(Value::Obj(_, c)) => {
             for (k, v) in c {
                 match v {
+                    Value::Obj(_, o) if matches!(o.get("kind"), Some(Value::Str(k)) if k == "choice") => {
+                        let Value::Arr(opts) = field(o, "options", at)? else {
+                            return unsupported(at, "`options` must be an array of strings");
+                        };
+                        let spec = ChoiceSpec {
+                            initial: string(field(o, "value", at)?, at)?,
+                            options: opts
+                                .iter()
+                                .map(|x| string(x, at))
+                                .collect::<Result<_, _>>()?,
+                        };
+                        context.insert(k.clone(), spec.initial.clone());
+                        choices.insert(k.clone(), spec);
+                    }
                     Value::Obj(_, o) => {
                         ints.insert(
                             k.clone(),
@@ -616,13 +655,13 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(_) => {
             return unsupported(
                 at,
-                "`context` must be an object of string literals or int({ value, min, max })",
+                "`context` must be an object of string literals, int({ value, min, max }) or choice({ value, options })",
             )
         }
         None => {}
     }
     for st in out.values_mut() {
-        widen_texts(&mut st.view, &ints);
+        widen_texts(&mut st.view, &ints, &choices);
     }
     Ok(Machine {
         offset: at,
@@ -630,6 +669,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         initial: string(field(m, "initial", at)?, at)?,
         context,
         ints,
+        choices,
         states: out,
     })
 }
