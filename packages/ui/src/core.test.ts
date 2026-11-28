@@ -218,3 +218,11 @@ test("SUI-SPEC-M-INT-TEXT: val parts resolve against the context", async () => {
   const html = renderToHtml(text({ id: "t", content: parts, cols: 11 }), undefined, { qty: "9" });
   assert.match(html, />Total: \$109</);
 });
+
+test("SUI-SPEC-M-INT-WHEN: whenHolds compares ints numerically", async () => {
+  const { whenHolds } = await import("./index.ts");
+  assert.equal(whenHolds({ key: "q", is: "atLeast", n: 1 }, { q: "0" }), false);
+  assert.equal(whenHolds({ key: "q", is: "atLeast", n: 1 }, { q: "10" }), true, "numeric, not string, comparison");
+  assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "0" }), true);
+  assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "1" }), false);
+});

@@ -82,3 +82,6 @@ Check results: 6 of 13 screens failed `check` (SUI0111 x6, SUI0100 x4, SUI0115 x
 | nested-modal, async-states | exit 0 | no problem found (two scrims stack; 4 async states are reachable) | none |
 
 Take-aways: the diagnostics that exist are accurate; the weak spot is silent passes (layer-vs-layer, base overflow) and vocabulary gaps (anchoring, alignment, values). All written by one model family, one run each: this finds gaps, it does not measure a success rate.
+
+## 2026-11-28 probe follow-up (issue #29): the cart probe is now expressible
+Probe 20 (`examples/probe/cart.ts`) could not link the total to the quantity and a wrong total passed. With ADR 0005 option A (bounded `int` context, `set` transitions, `val` text, numeric `when`) the same screen is `examples/screens/cart.ts`: the checker renders `Total: $...` for every quantity 0..9 (10 variants of text, 2 `when` variants), fails SUI0109 if the fixed box is too narrow for the widest value (e.g. raising max to 99), and the browser oracle matches all rectangles. Remaining limits: one int per `val` (no sums of several keys), no decimals/currency, at most 256 value combinations per text.

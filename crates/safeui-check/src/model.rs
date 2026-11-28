@@ -481,6 +481,14 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     let len = number(field(w, "n", at)?, at)?;
                     (format!("{key}<{len}"), true)
                 }
+                "atLeast" => {
+                    let n = number(field(w, "n", at)?, at)?;
+                    (format!("{key}>={n}"), true)
+                }
+                "atMost" => {
+                    let n = number(field(w, "n", at)?, at)?;
+                    (format!("{key}>={}", n + 1.0), false)
+                }
                 is @ ("differs" | "same") => {
                     let from = string(field(w, "from", at)?, at)?;
                     (format!("{key}!={from}"), is == "differs")
@@ -488,7 +496,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 _ => {
                     return unsupported(
                         at,
-                        "`when.is` must be empty, nonempty, shorterThan (with n), differs or same (with from)",
+                        "`when.is` must be empty, nonempty, shorterThan/atLeast/atMost (with n), differs or same (with from)",
                     )
                 }
             });
@@ -617,12 +625,16 @@ pub enum Atom {
     NonEmpty(String),
     Shorter(String, usize),
     Differs(String, String),
+    /// An int is at least n.
+    AtLeast(String, f64),
 }
 
 impl Atom {
     pub fn parse(name: &str) -> Atom {
         if let Some((k, o)) = name.split_once("!=") {
             Atom::Differs(k.into(), o.into())
+        } else if let Some((k, n)) = name.split_once(">=") {
+            Atom::AtLeast(k.into(), n.parse().unwrap_or(0.0))
         } else if let Some((k, n)) = name.split_once('<') {
             Atom::Shorter(k.into(), n.parse().unwrap_or(0))
         } else {
@@ -633,7 +645,7 @@ impl Atom {
     /// Context keys the condition reads.
     pub fn keys(&self) -> Vec<&str> {
         match self {
-            Atom::NonEmpty(k) | Atom::Shorter(k, _) => vec![k],
+            Atom::NonEmpty(k) | Atom::Shorter(k, _) | Atom::AtLeast(k, _) => vec![k],
             Atom::Differs(k, o) => vec![k, o],
         }
     }
@@ -644,6 +656,7 @@ impl Atom {
             Atom::NonEmpty(k) => !get(k).is_empty(),
             Atom::Shorter(k, n) => get(k).chars().count() < *n,
             Atom::Differs(k, o) => get(k) != get(o),
+            Atom::AtLeast(k, n) => get(k).parse::<f64>().is_ok_and(|v| v >= *n),
         }
     }
 
