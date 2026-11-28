@@ -1,7 +1,8 @@
 # ADR 0005: Numeric context and computed values
 
-- Status: **option A accepted** by the maintainer (issue #29). Step 1 (typed int context, `set` transitions,
-  bound `progress`) is implemented as SUI-SPEC-M-INT-CONTEXT; steps 2 and 3 are still to do.
+- Status: **option A accepted** by the maintainer (issue #29). All three steps are implemented: (1) typed int context, `set` transitions, bound
+  `progress` (SUI-SPEC-M-INT-CONTEXT, #42); (2) int-dependent text via `val` checked for every value
+  (SUI-SPEC-M-INT-TEXT, #43); (3) numeric `when` (SUI-SPEC-M-INT-WHEN, #44).
 - Syntax note: the declaration is `int({ value, min, max })` (one object argument, like every other
   constructor) rather than the positional `int(1, 0, 9)` sketched below.
 - Problem: issue #11's probe `examples/probe/cart.ts` has a quantity with `+`/`-` and a total. Context is
