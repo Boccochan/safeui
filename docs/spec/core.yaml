@@ -1,0 +1,11 @@
+# Source of truth for behaviour. Every `id` must be referenced by at least one
+# test (a comment `// SUI-SPEC-...` inside a test), and every SUI-SPEC id used in
+# code must be declared here. Enforced by `cargo verify`.
+- id: SUI-SPEC-DIAG-EXIT
+  summary: Exit code is 0 for pass, 1 if any error, 2 if only needs_review items remain.
+- id: SUI-SPEC-DIAG-ORDER
+  summary: Diagnostics are sorted canonically so output is byte-identical across runs and thread counts.
+- id: SUI-SPEC-DIAG-JSON
+  summary: The JSON report is versioned via schema_version and is the contract consumed by MCP, hooks and CI.
+- id: SUI-SPEC-UI-TOKENS
+  summary: Style props accept only branded token types; raw CSS strings are not representable.
