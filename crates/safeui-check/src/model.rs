@@ -31,6 +31,7 @@ pub enum Kind {
     Text,
     Button,
     Input,
+    Toggle,
     Layer,
 }
 
@@ -124,6 +125,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "button" => Kind::Button,
         "row" => Kind::Row,
         "input" => Kind::Input,
+        "toggle" => Kind::Toggle,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -184,6 +186,11 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`align` must be start, center or end");
                 }
             }
+        }
+        Kind::Toggle => {
+            n.label = string(field(m, "label", at)?, at)?;
+            n.bind = Some(string(field(m, "bind", at)?, at)?);
+            n.on_input = Some(string(field(m, "onToggle", at)?, at)?);
         }
         Kind::Input => {
             if let Some(v) = m.get("cols") {

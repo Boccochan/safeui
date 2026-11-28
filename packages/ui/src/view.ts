@@ -99,12 +99,24 @@ export type InputView = {
   /** Context key whose value this input shows and edits (must be declared in the machine's context). */
   readonly bind?: string;
 };
-export type View = StackView | RowView | TextView | ButtonView | InputView | LayerView;
+/** On/off switch bound to a context key: on when the value is non-empty (SUI-SPEC-M-TOGGLE). 20px box + 8px gap + label, 40px high. */
+export type ToggleView = {
+  readonly kind: "toggle";
+  readonly id: string;
+  readonly when?: When;
+  readonly label: string;
+  /** Context key holding the state ("" = off, anything else = on); must be declared in the machine's context. */
+  readonly bind: string;
+  /** Event sent when toggled; the state's `on` must handle it (use `applyToggle` to flip the value). */
+  readonly onToggle: string;
+};
+export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const toggle = (p: Omit<ToggleView, "kind">): ToggleView => ({ kind: "toggle", ...p });
 export const input = (p: Omit<InputView, "kind">): InputView => ({ kind: "input", ...p });
 
 /** Ids must be unique within a tree so diagnostics and diffs can address nodes. */

@@ -51,6 +51,12 @@ export type Context = Readonly<Record<string, string>>;
 /** Initial context of a machine (empty if none declared). */
 export const initialContext = (m: { readonly context?: Context }): Context => m.context ?? {};
 
+/** Pure update: flip a toggle bound to `key` between off ("") and on ("on"). */
+export const applyToggle = (ctx: Context, key: string): Context => ({
+  ...ctx,
+  [key]: (ctx[key] ?? "") === "" ? "on" : "",
+});
+
 /** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
 export const applyInput = (ctx: Context, key: string, value: string): Context => ({
   ...ctx,
