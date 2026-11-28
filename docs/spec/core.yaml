@@ -79,5 +79,9 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-CHECK-RADIUS
+  summary: "SUI0113 (error): radius(n) with a literal step not in rules.radius_steps (default 0-4; one step = 4px). help lists allowed steps."
+- id: SUI-SPEC-UI-BORDER
+  summary: "stack, row and layer accept `border` (colour token, drawn as an inset 1px ring so the box size is unchanged); stack, row, layer and button accept `radius` (radius token). Neither affects layout."
 - id: SUI-SPEC-RULES-SYNC
   summary: "safeui.rules.yaml (used by the plugin/hook/CI) and examples/rules.yaml (used by tests) are byte-identical, so changing one without the other fails the test suite."
