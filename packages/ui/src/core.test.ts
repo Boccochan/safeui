@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, color, duplicateIds, machine, reachable, renderToHtml, space, stack, text, transition } from "./index.ts";
+import { button, color, duplicateIds, machine, reachable, row, renderToHtml, space, stack, text, transition } from "./index.ts";
 
 const tree = stack({
   id: "root",
@@ -130,4 +130,10 @@ test("SUI-SPEC-M-ALIGN: text align renders text-align inside the cols box withou
   assert.match(end, /text-align:right/);
   assert.doesNotMatch(plain, /text-align/);
   assert.match(end, /width:48px/);
+test("SUI-SPEC-M-FILL: fill and justify render as stretch/flex rules", () => {
+  const r = row({ id: "r", fill: true, justify: "between", gap: space(2), children: [row({ id: "c", fill: true, gap: space(0), children: [] })] });
+  const html = renderToHtml(r);
+  assert.match(html, /width:100%/);
+  assert.match(html, /justify-content:space-between/);
+  assert.match(html, /flex:1 1 0/);
 });

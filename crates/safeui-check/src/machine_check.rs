@@ -179,36 +179,71 @@ fn size(n: &Node) -> (f64, f64) {
 }
 
 /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.
-pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {
-    let (w, h) = size(n);
+/// A `fill` root is as wide as the viewport `vw` (SUI-SPEC-M-FILL).
+pub fn layout_flow(n: &Node, x: f64, y: f64, vw: f64, out: &mut Vec<(String, Kind, Rect)>) {
+    layout_node(n, x, y, n.fill.then_some(vw), out);
+}
+
+/// Widths a row gives its children: fill children share what is left after the others and the gaps.
+fn row_widths(n: &Node, inner_w: f64) -> Vec<f64> {
+    let kids: Vec<&Node> = flow_children(n).collect();
+    let fixed: f64 = kids.iter().filter(|c| !c.fill).map(|c| size(c).0).sum();
+    let fills = kids.iter().filter(|c| c.fill).count() as f64;
+    let gaps = n.gap * kids.len().saturating_sub(1) as f64;
+    let share = if fills > 0.0 {
+        ((inner_w - fixed - gaps) / fills).max(0.0)
+    } else {
+        0.0
+    };
+    kids.iter()
+        .map(|c| if c.fill { share } else { size(c).0 })
+        .collect()
+}
+
+fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String, Kind, Rect)>) {
+    let (nw, h) = size(n);
+    let w = fw.unwrap_or(nw);
     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
     match n.kind {
         Kind::Stack => {
             let mut cy = y + n.padding;
             let inner_w = w - 2.0 * n.padding;
             for c in flow_children(n) {
-                let cw = size(c).0;
-                layout_flow(
+                let cw = if c.fill { inner_w } else { size(c).0 };
+                layout_node(
                     c,
                     x + n.padding + align_offset(&n.align, inner_w, cw),
                     cy,
+                    c.fill.then_some(cw),
                     out,
                 );
                 cy += size(c).1 + n.gap;
             }
         }
         Kind::Row => {
-            let mut cx = x + n.padding;
+            let inner_w = w - 2.0 * n.padding;
             let inner_h = h - 2.0 * n.padding;
-            for c in flow_children(n) {
+            let widths = row_widths(n, inner_w);
+            let count = widths.len();
+            let free =
+                (inner_w - widths.iter().sum::<f64>() - n.gap * count.saturating_sub(1) as f64)
+                    .max(0.0);
+            let (mut cx, extra) = match n.justify.as_str() {
+                "end" => (x + n.padding + free, 0.0),
+                "center" => (x + n.padding + free / 2.0, 0.0),
+                "between" if count > 1 => (x + n.padding, free / (count - 1) as f64),
+                _ => (x + n.padding, 0.0),
+            };
+            for (c, cw) in flow_children(n).zip(widths) {
                 let ch = size(c).1;
-                layout_flow(
+                layout_node(
                     c,
                     cx,
                     y + n.padding + align_offset(&n.align, inner_h, ch),
+                    c.fill.then_some(cw),
                     out,
                 );
-                cx += size(c).0 + n.gap;
+                cx += cw + n.gap + extra;
             }
         }
         _ => {}
@@ -218,8 +253,9 @@ pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>
 /// Lay out a placed layer's children inside its padding box as a column.
 fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {
     let mut cy = rect.y + l.padding;
+    let inner_w = rect.w - 2.0 * l.padding;
     for c in flow_children(l) {
-        layout_flow(c, rect.x + l.padding, cy, out);
+        layout_node(c, rect.x + l.padding, cy, c.fill.then_some(inner_w), out);
         cy += size(c).1 + l.gap;
     }
 }
@@ -487,6 +523,23 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0119: `fill` children of a row need a row of definite width, i.e. a `fill` row.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for r in all.into_iter().filter(|r| r.kind == Kind::Row && !r.fill) {
+            for c in r.children.iter().filter(|c| c.fill) {
+                emit(
+                    "SUI0119",
+                    Severity::Error,
+                    c.offset,
+                    format!("`{}` is `fill` inside row `{}`, which is not `fill`, in state `{name}`", c.id, r.id),
+                    format!("add `fill: true` to row `{}` (its children then share the width), or remove `fill` from `{}`", r.id, c.id),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0109: text with a fixed `cols` box must fit its content.
     for (name, s) in &m.states {
         let mut all = Vec::new();
@@ -586,7 +639,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         for (_, suffix, vview) in view_variants(&s.view) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
-            layout_flow(&vview, 0.0, 0.0, &mut flow);
+            layout_flow(&vview, 0.0, 0.0, vw, &mut flow);
             // SUI0118: base content wider than the viewport (SUI-SPEC-M-OVERFLOW).
             if let Some((id, _, r)) = flow.iter().find(|(_, _, r)| r.x + r.w > vw) {
                 let leaves: Vec<String> = flow
@@ -743,7 +796,7 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                 .into_iter()
                 .map(move |(assignment, suffix, view)| {
                     let mut flow = Vec::new();
-                    layout_flow(&view, 0.0, 0.0, &mut flow);
+                    layout_flow(&view, 0.0, 0.0, vw, &mut flow);
                     let mut nodes: Vec<(String, Rect)> =
                         flow.into_iter().map(|(id, _, r)| (id, r)).collect();
                     let mut layers = Vec::new();

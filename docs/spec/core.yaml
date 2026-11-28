@@ -114,3 +114,5 @@
   summary: "SUI0117 (error): in some reachable state two layers' rects intersect and the later layer (drawn on top) neither has scrim/mayCover \"all\" nor lists the earlier layer's id in mayCover. Without this a second toast in the same `place` silently hides the first. Carries repro_path."
 - id: SUI-SPEC-M-OVERFLOW
   summary: "SUI0118 (error): in some reachable state a base-view node's right edge exceeds the viewport width. One diagnostic per state, naming the outermost overflowing node, the overflow in px and up to 5 overflowing leaves; carries repro_path. Height is not checked (vertical scrolling is allowed)."
+- id: SUI-SPEC-M-FILL
+  summary: "stack/row `fill: true` stretches to the available width: viewport width at the root, the parent's inner width in a stack, and in a `fill` row the fill children share the width left after the other children and gaps (equal columns). row `justify` (start|center|end|between) distributes children along a row's free width. A fill child of a row that is not fill is SUI0119. Rendered with width:100% / align-self:stretch / flex:1 1 0; browser oracle must match."
