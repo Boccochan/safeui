@@ -746,7 +746,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 }
                 // SUI0117: a later layer drawn over this one (SUI-SPEC-M-LAYER-OVERLAP).
                 for upper in layers_after(&vview, &l.id) {
-                    let Some(ur) = place(upper, vw, vh) else {
+                    let Some(ur) = place(upper, vw, vh, &flow) else {
                         continue;
                     };
                     let on_purpose = covers(upper).is_none_or(|a| a.contains(&l.id));
