@@ -44,6 +44,55 @@ pub const ALL: &[Explanation] = &[
         bad: "{ style: 'color: red' }",
         good: "{ color: color('danger') }",
     },
+    Explanation {
+        code: "SUI0100",
+        title: "layer covers an interactive element",
+        why: "A dynamic layer (toast, dropdown, modal) overlaps a button in some reachable state, making it unclickable. The repro_path lists the events that reach that state.",
+        bad: "layer({ id: 'notice', layer: 'toast', place: 'top-start', width: 200, height: 60, children: [] })",
+        good: "place: 'bottom-end', or mayCover: ['pay'] if covering is intended",
+    },
+    Explanation {
+        code: "SUI0101",
+        title: "unreachable state",
+        why: "No sequence of events reaches this state from the initial state, so it is dead code or a missing transition.",
+        bad: "orphan: { view: ..., on: {} } with no transition into it",
+        good: "add `go: 'orphan'` to a reachable state's `on`, or delete the state",
+    },
+    Explanation {
+        code: "SUI0102",
+        title: "undeclared state",
+        why: "`initial` or a transition target names a state that is not in `states`.",
+        bad: "initial: 'start' when only idle/open exist",
+        good: "initial: 'idle'",
+    },
+    Explanation {
+        code: "SUI0103",
+        title: "duplicate node id",
+        why: "Node ids must be unique within a state's view; diagnostics and diffs address nodes by id.",
+        bad: "two nodes with id 'pay'",
+        good: "ids 'pay' and 'pay-note'",
+    },
+    Explanation {
+        code: "SUI0104",
+        title: "unknown layer name",
+        why: "Layer names are an ordered set in rules.yaml (`layers`).",
+        bad: "layer: 'popup'",
+        good: "layer: 'toast'",
+    },
+    Explanation {
+        code: "SUI0105",
+        title: "needs review: not statically analysable",
+        why: "The checker only evaluates literals and library constructors. It never guesses, so it asks a human instead.",
+        bad: "view: makeView()",
+        good: "view: stack({ ... }) written inline",
+    },
+    Explanation {
+        code: "SUI0106",
+        title: "layer outside viewport",
+        why: "The layer's rectangle does not fit in the configured viewport and would be clipped.",
+        bad: "width: 500 in a 360px viewport",
+        good: "width: 200",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -57,7 +106,10 @@ mod tests {
     #[test]
     fn every_emitted_code_has_an_explanation() {
         // SUI-SPEC-CLI-EXPLAIN
-        for c in ["SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004"] {
+        for c in [
+            "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106",
+        ] {
             assert!(explain(c).is_some(), "{c}");
         }
         assert!(explain("SUI9999").is_none());

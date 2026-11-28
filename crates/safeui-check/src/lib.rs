@@ -1,6 +1,8 @@
 //! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
 
 pub mod explain;
+pub mod machine_check;
+pub mod model;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
@@ -48,7 +50,7 @@ pub fn check_source(file: &str, source: &str, rules: &Rules) -> Vec<Diagnostic> 
     v.out
 }
 
-fn locate(file: &str, source: &str, offset: u32) -> Location {
+pub(crate) fn locate(file: &str, source: &str, offset: u32) -> Location {
     let offset = (offset as usize).min(source.len());
     let before = &source[..offset];
     let line = before.matches('\n').count() as u32 + 1;
@@ -93,6 +95,9 @@ impl Checker<'_> {
 
 impl<'a> Visit<'a> for Checker<'_> {
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
+            self.check_machine_call(it);
+        }
         if let Expression::Identifier(callee) = &it.callee {
             match (callee.name.as_str(), it.arguments.first()) {
                 ("color", Some(Argument::StringLiteral(lit)))
@@ -172,6 +177,29 @@ impl<'a> Visit<'a> for Checker<'_> {
             }
         }
         walk::walk_object_property(self, it);
+    }
+}
+
+impl Checker<'_> {
+    /// SUI-SPEC-M-EXTRACT: evaluate statically or report what could not be evaluated.
+    fn check_machine_call(&mut self, call: &CallExpression<'_>) {
+        let extracted = model::eval_machine_call(call).and_then(|v| model::machine_from_value(&v));
+        match extracted {
+            Ok(m) => {
+                let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
+                self.out.extend(d);
+            }
+            Err(u) => self.out.push(Diagnostic {
+                code: "SUI0105".into(),
+                severity: Severity::NeedsReview,
+                message: format!("machine could not be analysed statically: {}", u.what),
+                location: locate(self.file, self.source, if u.offset == 0 { call.span.start } else { u.offset }),
+                expected: Some("a literal object using only stack/text/button/layer/space/color".into()),
+                found: Some(u.what),
+                help: Some("inline the declaration as literals so it can be checked, or have a human review this machine".into()),
+                repro_path: vec![],
+            }),
+        }
     }
 }
 

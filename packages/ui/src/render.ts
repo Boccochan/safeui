@@ -16,7 +16,22 @@ export function renderToHtml(v: View): string {
       const css = v.color ? ` style="color:${esc(String(v.color))}"` : "";
       return `<span ${id}${css}>${esc(v.content)}</span>`;
     }
+    case "layer": {
+      const pos = `position:fixed;width:${v.width}px;height:${v.height}px;${placeCss(v.place)}`;
+      return `<div ${id} data-safeui-layer="${esc(v.layer)}" style="${pos}">${v.children.map(renderToHtml).join("")}</div>`;
+    }
     case "button":
       return `<button ${id} data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+  }
+}
+
+// Mirrors SUI-SPEC-M-LAYOUT placement (16px margin) so the checker's geometry matches the DOM.
+function placeCss(p: string): string {
+  switch (p) {
+    case "top-start": return "top:16px;left:16px";
+    case "top-end": return "top:16px;right:16px";
+    case "bottom-start": return "bottom:16px;left:16px";
+    case "bottom-end": return "bottom:16px;right:16px";
+    default: return "top:50%;left:50%;transform:translate(-50%,-50%)";
   }
 }

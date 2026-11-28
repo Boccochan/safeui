@@ -1,0 +1,88 @@
+use safeui_check::check_source;
+use safeui_diag::{Diagnostic, Severity};
+
+fn rules() -> safeui_rules::Rules {
+    safeui_rules::parse(
+        "version: 1\npalette: [primary]\nspace_steps: [0, 1, 2, 3, 4]\nforbidden_apis: []\nforbidden_props: []\nlayers: [base, toast]\n",
+    )
+    .unwrap()
+}
+
+fn run(src: &str) -> Vec<Diagnostic> {
+    check_source("m.ts", src, &rules())
+}
+
+fn codes(d: &[Diagnostic]) -> Vec<&str> {
+    d.iter().map(|x| x.code.as_str()).collect()
+}
+
+fn read(rel: &str) -> String {
+    std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../").to_owned() + rel)
+        .unwrap()
+}
+
+#[test]
+fn bad_example_reports_occlusion_with_repro_path_and_orphan_state() {
+    // SUI-SPEC-M-OCCLUSION, SUI-SPEC-M-STATE
+    let d = run(&read("examples/dynamic-bad/checkout.ts"));
+    assert_eq!(codes(&d), vec!["SUI0100", "SUI0101"]);
+    let occ = d.iter().find(|x| x.code == "SUI0100").unwrap();
+    assert!(occ
+        .message
+        .contains("`notice` covers button `pay` in state `toast`"));
+    assert_eq!(occ.repro_path, vec!["initial: idle", "pay -> toast"]);
+    assert_eq!(occ.severity, Severity::Error);
+}
+
+#[test]
+fn ok_example_is_clean() {
+    // SUI-SPEC-M-OCCLUSION
+    assert!(run(&read("examples/dynamic-ok/checkout.ts")).is_empty());
+}
+
+#[test]
+fn may_cover_allows_intentional_overlap() {
+    // SUI-SPEC-M-OCCLUSION
+    let src = read("examples/dynamic-bad/checkout.ts")
+        .replace("children: []", "mayCover: [\"pay\"], children: []");
+    assert_eq!(codes(&run(&src)), vec!["SUI0101"]);
+}
+
+#[test]
+fn layer_outside_viewport_and_unknown_layer_name() {
+    // SUI-SPEC-M-OCCLUSION, SUI-SPEC-M-STATE
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("width: 200", "width: 500")
+        .replace("layer: \"toast\"", "layer: \"popup\"");
+    let d = run(&src);
+    assert!(codes(&d).contains(&"SUI0106"));
+    assert!(codes(&d).contains(&"SUI0104"));
+}
+
+#[test]
+fn undeclared_target_missing_initial_and_duplicate_ids() {
+    // SUI-SPEC-M-STATE
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("pay: \"toast\"", "pay: \"nowhere\"")
+        .replace("initial: \"idle\"", "initial: \"start\"")
+        .replace("id: \"title\"", "id: \"pay\"");
+    let c = codes(&run(&src)).join(",");
+    assert!(c.contains("SUI0102") && c.contains("SUI0103"), "{c}");
+}
+
+#[test]
+fn non_static_machines_are_needs_review_not_guessed() {
+    // SUI-SPEC-M-EXTRACT
+    let d = run("const v = makeView(); machine({ id: \"m\", initial: \"a\", states: { a: { view: v, on: {} } } });");
+    assert_eq!(codes(&d), vec!["SUI0105"]);
+    assert_eq!(d[0].severity, Severity::NeedsReview);
+}
+
+#[test]
+fn layout_metrics_are_fixed() {
+    // SUI-SPEC-M-LAYOUT: "Pay" button is 8*3+32=56 wide; a toast at x=16 overlaps it, one at bottom-end does not.
+    let bad = run(&read("examples/dynamic-bad/checkout.ts"));
+    let ok = run(&read("examples/dynamic-ok/checkout.ts"));
+    assert!(bad.iter().any(|d| d.code == "SUI0100"));
+    assert!(ok.iter().all(|d| d.code != "SUI0100"));
+}

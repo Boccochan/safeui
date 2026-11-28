@@ -1,0 +1,263 @@
+//! Static extraction of `machine({...})` declarations from TS source (SUI-SPEC-M-EXTRACT).
+//!
+//! Only literals and the library constructors are evaluated. Anything else is
+//! reported (never guessed) so the checker never claims more than it knows.
+
+use oxc_ast::ast::{
+    Argument, ArrayExpressionElement, CallExpression, Expression, ObjectPropertyKind, PropertyKey,
+};
+use oxc_span::GetSpan;
+use std::collections::BTreeMap;
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Value {
+    Obj(u32, BTreeMap<String, Value>),
+    Arr(Vec<Value>),
+    Str(String),
+    Num(f64),
+    Bool(bool),
+}
+
+/// A construct that cannot be evaluated statically.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Unsupported {
+    pub offset: u32,
+    pub what: String,
+}
+
+fn unsupported<T>(offset: u32, what: &str) -> Result<T, Unsupported> {
+    Err(Unsupported {
+        offset,
+        what: what.to_string(),
+    })
+}
+
+pub fn eval(e: &Expression<'_>) -> Result<Value, Unsupported> {
+    match e {
+        Expression::StringLiteral(s) => Ok(Value::Str(s.value.to_string())),
+        Expression::NumericLiteral(n) => Ok(Value::Num(n.value)),
+        Expression::BooleanLiteral(b) => Ok(Value::Bool(b.value)),
+        Expression::ParenthesizedExpression(p) => eval(&p.expression),
+        Expression::TSAsExpression(a) => eval(&a.expression),
+        Expression::ArrayExpression(a) => a
+            .elements
+            .iter()
+            .map(|el| match el {
+                ArrayExpressionElement::SpreadElement(s) => {
+                    unsupported(s.span.start, "spread element")
+                }
+                ArrayExpressionElement::Elision(el) => unsupported(el.span.start, "array hole"),
+                other => eval(other.to_expression()),
+            })
+            .collect::<Result<Vec<_>, _>>()
+            .map(Value::Arr),
+        Expression::ObjectExpression(o) => {
+            let mut map = BTreeMap::new();
+            for p in &o.properties {
+                let ObjectPropertyKind::ObjectProperty(p) = p else {
+                    return unsupported(o.span.start, "spread in object");
+                };
+                let key = match &p.key {
+                    PropertyKey::StaticIdentifier(i) => i.name.to_string(),
+                    PropertyKey::StringLiteral(s) => s.value.to_string(),
+                    other => return unsupported(other.span().start, "computed property key"),
+                };
+                map.insert(key, eval(&p.value)?);
+            }
+            Ok(Value::Obj(o.span.start, map))
+        }
+        Expression::CallExpression(c) => eval_call(c),
+        other => unsupported(
+            other.span().start,
+            "expression that is not a literal or library constructor",
+        ),
+    }
+}
+
+fn eval_call(c: &CallExpression<'_>) -> Result<Value, Unsupported> {
+    let Expression::Identifier(callee) = &c.callee else {
+        return unsupported(c.span.start, "call to a non-identifier");
+    };
+    let name = callee.name.as_str();
+    let Some(arg) = c.arguments.first() else {
+        return unsupported(c.span.start, "constructor call without argument");
+    };
+    let arg = eval(arg_expr(arg, c.span.start)?)?;
+    match (name, arg) {
+        ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
+        ("color", Value::Str(s)) => Ok(Value::Str(s)),
+        ("stack" | "text" | "button" | "layer", Value::Obj(at, mut map)) => {
+            map.insert("kind".into(), Value::Str(name.into()));
+            Ok(Value::Obj(at, map))
+        }
+        _ => unsupported(c.span.start, &format!("call to `{name}`")),
+    }
+}
+
+fn arg_expr<'a, 'b>(a: &'b Argument<'a>, at: u32) -> Result<&'b Expression<'a>, Unsupported> {
+    match a {
+        Argument::SpreadElement(_) => unsupported(at, "spread argument"),
+        other => Ok(other.to_expression()),
+    }
+}
+
+/// Evaluate the first argument of a `machine(...)` call.
+pub fn eval_machine_call(c: &CallExpression<'_>) -> Result<Value, Unsupported> {
+    let Some(arg) = c.arguments.first() else {
+        return unsupported(c.span.start, "machine() without argument");
+    };
+    eval(arg_expr(arg, c.span.start)?)
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Machine {
+    pub offset: u32,
+    pub id: String,
+    pub initial: String,
+    pub states: BTreeMap<String, State>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct State {
+    pub offset: u32,
+    pub on: BTreeMap<String, String>,
+    pub view: Node,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Kind {
+    Stack,
+    Text,
+    Button,
+    Layer,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Node {
+    pub offset: u32,
+    pub kind: Kind,
+    pub id: String,
+    pub children: Vec<Node>,
+    pub gap: f64,
+    /// text content or button label
+    pub label: String,
+    pub layer: String,
+    pub place: String,
+    pub width: f64,
+    pub height: f64,
+    pub may_cover: Vec<String>,
+}
+
+fn field<'v>(m: &'v BTreeMap<String, Value>, k: &str, at: u32) -> Result<&'v Value, Unsupported> {
+    m.get(k).ok_or(Unsupported {
+        offset: at,
+        what: format!("missing field `{k}`"),
+    })
+}
+
+fn string(v: &Value, at: u32) -> Result<String, Unsupported> {
+    match v {
+        Value::Str(s) => Ok(s.clone()),
+        _ => unsupported(at, "expected a string"),
+    }
+}
+
+fn number(v: &Value, at: u32) -> Result<f64, Unsupported> {
+    match v {
+        Value::Num(n) => Ok(*n),
+        _ => unsupported(at, "expected a number"),
+    }
+}
+
+fn node(v: &Value) -> Result<Node, Unsupported> {
+    let Value::Obj(at, m) = v else {
+        return unsupported(0, "view node must be a stack/text/button/layer constructor");
+    };
+    let at = *at;
+    let kind = match string(
+        field(m, "kind", at).map_err(|_| Unsupported {
+            offset: at,
+            what: "view node must be built with stack/text/button/layer".into(),
+        })?,
+        at,
+    )?
+    .as_str()
+    {
+        "stack" => Kind::Stack,
+        "text" => Kind::Text,
+        "button" => Kind::Button,
+        _ => Kind::Layer,
+    };
+    let mut n = Node {
+        offset: at,
+        kind: kind.clone(),
+        id: string(field(m, "id", at)?, at)?,
+        children: vec![],
+        gap: 0.0,
+        label: String::new(),
+        layer: String::new(),
+        place: String::new(),
+        width: 0.0,
+        height: 0.0,
+        may_cover: vec![],
+    };
+    if matches!(kind, Kind::Stack | Kind::Layer) {
+        if let Some(Value::Arr(items)) = m.get("children") {
+            n.children = items.iter().map(node).collect::<Result<_, _>>()?;
+        }
+    }
+    match kind {
+        Kind::Stack => n.gap = number(field(m, "gap", at)?, at)?,
+        Kind::Text => n.label = string(field(m, "content", at)?, at)?,
+        Kind::Button => n.label = string(field(m, "label", at)?, at)?,
+        Kind::Layer => {
+            n.layer = string(field(m, "layer", at)?, at)?;
+            n.place = string(field(m, "place", at)?, at)?;
+            n.width = number(field(m, "width", at)?, at)?;
+            n.height = number(field(m, "height", at)?, at)?;
+            if let Some(Value::Arr(ids)) = m.get("mayCover") {
+                n.may_cover = ids
+                    .iter()
+                    .map(|i| string(i, at))
+                    .collect::<Result<_, _>>()?;
+            }
+        }
+    }
+    Ok(n)
+}
+
+pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
+    let Value::Obj(at, m) = v else {
+        return unsupported(0, "machine() argument must be an object literal");
+    };
+    let at = *at;
+    let Value::Obj(_, states) = field(m, "states", at)? else {
+        return unsupported(at, "`states` must be an object literal");
+    };
+    let mut out = BTreeMap::new();
+    for (name, sv) in states {
+        let Value::Obj(sat, sm) = sv else {
+            return unsupported(at, "a state must be an object literal");
+        };
+        let mut on = BTreeMap::new();
+        if let Value::Obj(_, ev) = field(sm, "on", *sat)? {
+            for (e, target) in ev {
+                on.insert(e.clone(), string(target, *sat)?);
+            }
+        }
+        out.insert(
+            name.clone(),
+            State {
+                offset: *sat,
+                on,
+                view: node(field(sm, "view", *sat)?)?,
+            },
+        );
+    }
+    Ok(Machine {
+        offset: at,
+        id: string(field(m, "id", at)?, at)?,
+        initial: string(field(m, "initial", at)?, at)?,
+        states: out,
+    })
+}

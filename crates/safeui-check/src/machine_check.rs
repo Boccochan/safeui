@@ -1,0 +1,250 @@
+//! T2 statechart checks and T3 layout/occlusion checks
+//! (SUI-SPEC-M-STATE, SUI-SPEC-M-LAYOUT, SUI-SPEC-M-OCCLUSION).
+
+use crate::locate;
+use crate::model::{Kind, Machine, Node};
+use safeui_diag::{Diagnostic, Severity};
+use safeui_rules::Rules;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Rect {
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+}
+
+impl Rect {
+    fn overlaps(&self, o: &Rect) -> bool {
+        self.x < o.x + o.w && o.x < self.x + self.w && self.y < o.y + o.h && o.y < self.y + self.h
+    }
+}
+
+const MARGIN: f64 = 16.0;
+
+fn size(n: &Node) -> (f64, f64) {
+    let chars = n.label.chars().count() as f64;
+    match n.kind {
+        Kind::Text => (8.0 * chars, 20.0),
+        Kind::Button => (8.0 * chars + 32.0, 40.0),
+        Kind::Stack => {
+            let flow: Vec<_> = n
+                .children
+                .iter()
+                .filter(|c| c.kind != Kind::Layer)
+                .collect();
+            let w = flow.iter().map(|c| size(c).0).fold(0.0, f64::max);
+            let gaps = n.gap * flow.len().saturating_sub(1) as f64;
+            (w, flow.iter().map(|c| size(c).1).sum::<f64>() + gaps)
+        }
+        Kind::Layer => (n.width, n.height),
+    }
+}
+
+/// Flow layout of the base view; layers are skipped (they are overlays).
+pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {
+    let (w, h) = size(n);
+    out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
+    if n.kind == Kind::Stack {
+        let mut cy = y;
+        for c in n.children.iter().filter(|c| c.kind != Kind::Layer) {
+            layout_flow(c, x, cy, out);
+            cy += size(c).1 + n.gap;
+        }
+    }
+}
+
+fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+    if n.kind == Kind::Layer {
+        out.push(n);
+    }
+    for c in &n.children {
+        collect_layers(c, out);
+    }
+}
+
+fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
+    let (w, h) = (l.width, l.height);
+    let (x, y) = match l.place.as_str() {
+        "top-start" => (MARGIN, MARGIN),
+        "top-end" => (vw - w - MARGIN, MARGIN),
+        "bottom-start" => (MARGIN, vh - h - MARGIN),
+        "bottom-end" => (vw - w - MARGIN, vh - h - MARGIN),
+        "center" => ((vw - w) / 2.0, (vh - h) / 2.0),
+        _ => return None,
+    };
+    Some(Rect { x, y, w, h })
+}
+
+fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {
+    if !seen.insert(n.id.clone()) {
+        dup.insert(n.id.clone());
+    }
+    for c in &n.children {
+        collect_ids(c, seen, dup);
+    }
+}
+
+/// Shortest event path (ties broken by sorted event names) from `initial` to each state.
+fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
+    let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    if !m.states.contains_key(&m.initial) {
+        return out;
+    }
+    out.insert(m.initial.clone(), vec![format!("initial: {}", m.initial)]);
+    let mut queue = VecDeque::from([m.initial.clone()]);
+    while let Some(s) = queue.pop_front() {
+        for (event, target) in &m.states[&s].on {
+            if m.states.contains_key(target) && !out.contains_key(target) {
+                let mut p = out[&s].clone();
+                p.push(format!("{event} -> {target}"));
+                out.insert(target.clone(), p);
+                queue.push_back(target.clone());
+            }
+        }
+    }
+    out
+}
+
+pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let mut emit = |code: &str,
+                    sev: Severity,
+                    offset: u32,
+                    message: String,
+                    help: String,
+                    repro: Vec<String>| {
+        out.push(Diagnostic {
+            code: code.into(),
+            severity: sev,
+            message,
+            location: locate(file, source, offset),
+            expected: None,
+            found: None,
+            help: Some(help),
+            repro_path: repro,
+        });
+    };
+
+    // T2: structure.
+    if !m.states.contains_key(&m.initial) {
+        emit(
+            "SUI0102",
+            Severity::Error,
+            m.offset,
+            format!(
+                "initial state `{}` of machine `{}` is not declared",
+                m.initial, m.id
+            ),
+            format!(
+                "set `initial` to one of: {}",
+                m.states.keys().cloned().collect::<Vec<_>>().join(", ")
+            ),
+            vec![],
+        );
+    }
+    for (name, s) in &m.states {
+        for (event, target) in &s.on {
+            if !m.states.contains_key(target) {
+                emit(
+                    "SUI0102",
+                    Severity::Error,
+                    s.offset,
+                    format!("state `{name}` handles `{event}` -> `{target}`, but `{target}` is not declared"),
+                    format!("declare state `{target}` or change the transition target"),
+                    vec![],
+                );
+            }
+        }
+        let (mut seen, mut dup) = (BTreeSet::new(), BTreeSet::new());
+        collect_ids(&s.view, &mut seen, &mut dup);
+        for d in dup {
+            emit(
+                "SUI0103",
+                Severity::Error,
+                s.view.offset,
+                format!("duplicate node id `{d}` in the view of state `{name}`"),
+                "give every node a unique id; ids are used for diagnostics and diffs".into(),
+                vec![],
+            );
+        }
+    }
+    let reach = paths(m);
+    for (name, s) in &m.states {
+        if !reach.contains_key(name) && m.states.contains_key(&m.initial) {
+            emit(
+                "SUI0101",
+                Severity::Error,
+                s.offset,
+                format!("state `{name}` is unreachable from `{}`", m.initial),
+                format!("add a transition into `{name}` or remove the state"),
+                vec![],
+            );
+        }
+    }
+
+    // T3: layout per reachable state.
+    let (vw, vh) = (
+        f64::from(rules.viewport.width),
+        f64::from(rules.viewport.height),
+    );
+    for (name, s) in &m.states {
+        let Some(repro) = reach.get(name) else {
+            continue;
+        };
+        let mut flow = Vec::new();
+        layout_flow(&s.view, 0.0, 0.0, &mut flow);
+        let mut layers = Vec::new();
+        collect_layers(&s.view, &mut layers);
+        for l in layers {
+            if !rules.layers.is_empty() && !rules.layers.contains(&l.layer) {
+                emit(
+                    "SUI0104",
+                    Severity::Error,
+                    l.offset,
+                    format!("layer `{}` is not in rules.layers", l.layer),
+                    format!("use one of: {}", rules.layers.join(", ")),
+                    repro.clone(),
+                );
+            }
+            let Some(rect) = place(l, vw, vh) else {
+                emit(
+                    "SUI0105",
+                    Severity::NeedsReview,
+                    l.offset,
+                    format!("unknown place `{}` for layer `{}`", l.place, l.id),
+                    "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                    repro.clone(),
+                );
+                continue;
+            };
+            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
+                emit(
+                    "SUI0106",
+                    Severity::Error,
+                    l.offset,
+                    format!(
+                        "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
+                        l.id
+                    ),
+                    "reduce its width/height or choose another place".into(),
+                    repro.clone(),
+                );
+            }
+            for (id, kind, r) in &flow {
+                if *kind == Kind::Button && rect.overlaps(r) && !l.may_cover.contains(id) {
+                    emit(
+                        "SUI0100",
+                        Severity::Error,
+                        l.offset,
+                        format!("layer `{}` covers button `{id}` in state `{name}`", l.id),
+                        format!("move or shrink the layer, or add \"{id}\" to its mayCover if covering is intended"),
+                        repro.clone(),
+                    );
+                }
+            }
+        }
+    }
+    out
+}

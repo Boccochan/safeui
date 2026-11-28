@@ -17,6 +17,28 @@ pub struct Rules {
     pub forbidden_apis: Vec<String>,
     /// Object property names that must not appear (raw styling).
     pub forbidden_props: Vec<String>,
+    /// Allowed layer names, lowest to highest. Empty means any name is accepted.
+    #[serde(default)]
+    pub layers: Vec<String>,
+    /// Viewport used by layout checks (SUI-SPEC-RULES-VIEWPORT).
+    #[serde(default)]
+    pub viewport: Viewport,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Viewport {
+    pub width: u32,
+    pub height: u32,
+}
+
+impl Default for Viewport {
+    fn default() -> Self {
+        Viewport {
+            width: 360,
+            height: 640,
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -69,5 +91,26 @@ mod tests {
             parse(&OK.replace("version: 1", "version: 2")),
             Err(RulesError::UnsupportedVersion(2))
         );
+    }
+}
+
+#[cfg(test)]
+mod viewport_tests {
+    use super::*;
+
+    #[test]
+    fn viewport_and_layers_default_and_parse() {
+        // SUI-SPEC-RULES-VIEWPORT
+        let base =
+            "version: 1\npalette: []\nspace_steps: []\nforbidden_apis: []\nforbidden_props: []\n";
+        let r = parse(base).unwrap();
+        assert_eq!((r.viewport.width, r.viewport.height), (360, 640));
+        assert!(r.layers.is_empty());
+        let r = parse(&format!(
+            "{base}layers: [base, toast]\nviewport: {{width: 100, height: 200}}\n"
+        ))
+        .unwrap();
+        assert_eq!(r.layers, vec!["base", "toast"]);
+        assert_eq!(r.viewport.height, 200);
     }
 }

@@ -20,5 +20,5 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] evals/ first task set (deterministic fixtures; live agent-loop runner still TODO)
 
 ## M2: dynamic UI
-- [ ] statechart T2 checks, Layer, T3 layout (Taffy) occlusion check with repro path
+- [x] statechart T2 checks, Layer, T3 layout (fixed metrics, see ADR 0002) occlusion check with repro path
 - [ ] real-browser oracle comparison (Playwright)

@@ -21,7 +21,7 @@ export type ButtonView = {
   /** Name of the statechart event sent when pressed. */
   readonly onPress: string;
 };
-export type View = StackView | TextView | ButtonView;
+export type View = StackView | TextView | ButtonView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
@@ -34,8 +34,24 @@ export function duplicateIds(root: View): string[] {
   const walk = (v: View): void => {
     if (seen.has(v.id)) dup.add(v.id);
     seen.add(v.id);
-    if (v.kind === "stack") v.children.forEach(walk);
+    if (v.kind === "stack" || v.kind === "layer") v.children.forEach(walk);
   };
   walk(root);
   return [...dup].sort();
 }
+
+export type LayerName = string;
+export type Place = "top-start" | "top-end" | "bottom-start" | "bottom-end" | "center";
+/** Overlay (toast/dropdown/modal). Lives in a managed layer; never positions itself with raw CSS. */
+export type LayerView = {
+  readonly kind: "layer";
+  readonly id: string;
+  readonly layer: LayerName;
+  readonly place: Place;
+  readonly width: number;
+  readonly height: number;
+  /** Ids of base-view buttons this layer is allowed to cover. */
+  readonly mayCover?: readonly string[];
+  readonly children: readonly View[];
+};
+export const layer = (p: Omit<LayerView, "kind">): LayerView => ({ kind: "layer", ...p });

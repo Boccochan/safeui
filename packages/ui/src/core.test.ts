@@ -40,3 +40,12 @@ test("SUI-SPEC-UI-RENDER: output is deterministic, escaped and carries stable id
   assert.match(html, /a&lt;b/);
   assert.match(html, /gap:8px/);
 });
+
+test("SUI-SPEC-UI-RENDER: layers render with a layer name and fixed placement", async () => {
+  const { layer } = await import("./index.ts");
+  const l = layer({ id: "n", layer: "toast", place: "bottom-end", width: 200, height: 60, children: [] });
+  const html = renderToHtml(l);
+  assert.match(html, /data-safeui-layer="toast"/);
+  assert.match(html, /bottom:16px;right:16px/);
+  assert.deepEqual(duplicateIds(l), []);
+});
