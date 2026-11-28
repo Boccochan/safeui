@@ -640,7 +640,19 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         for n in all.into_iter().filter(|n| n.kind == Kind::Select) {
             let uniq: BTreeSet<&String> = n.options.iter().collect();
             let initial = n.bind.as_ref().and_then(|k| m.context.get(k));
-            let problem = if n.options.is_empty() {
+            let outside = n
+                .bind
+                .as_ref()
+                .and_then(|k| m.choices.get(k))
+                .and_then(|c| {
+                    n.options
+                        .iter()
+                        .find(|o| !c.options.contains(o))
+                        .map(|o| format!("option `{o}` is not an option of the bound choice"))
+                });
+            let problem = if let Some(o) = outside {
+                Some(o)
+            } else if n.options.is_empty() {
                 Some("it has no options".to_string())
             } else if uniq.len() != n.options.len() {
                 Some("its options are not distinct".to_string())
@@ -681,9 +693,53 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    for (key, c) in &m.choices {
+        let uniq: BTreeSet<&String> = c.options.iter().collect();
+        if c.options.is_empty() || uniq.len() != c.options.len() || !c.options.contains(&c.initial)
+        {
+            emit(
+                "SUI0123",
+                Severity::Error,
+                m.offset,
+                format!(
+                    "choice `{key}` needs distinct options that include its initial value `{}`",
+                    c.initial
+                ),
+                "use choice({ value: \"A\", options: [\"A\", \"B\"] })".into(),
+                vec![],
+            );
+        }
+    }
     for (name, s) in &m.states {
         for (event, ops) in &s.sets {
             for (key, op) in ops {
+                if let Some(choice) = m.choices.get(key) {
+                    // a choice takes a literal option or the pressed button's arg, always one of its options
+                    let mut all = Vec::new();
+                    collect_all(&s.view, &mut all);
+                    let bad: Option<(u32, String)> = if op == "$arg" {
+                        all.iter()
+                            .filter(|n| n.kind == Kind::Button && &n.on_press == event)
+                            .find(|b| b.arg.as_ref().is_none_or(|a| !choice.options.contains(a)))
+                            .map(|b| (b.offset, format!("button `{}` sends arg {:?}, which is not an option of `{key}`", b.id, b.arg)))
+                    } else if let Some(lit) = op.strip_prefix('=') {
+                        (!choice.options.iter().any(|o| o == lit))
+                            .then(|| (s.offset, format!("`{lit}` is not an option of `{key}`")))
+                    } else {
+                        Some((s.offset, format!("`{op}` is not valid for the choice `{key}` (use an option or \"$arg\")")))
+                    };
+                    if let Some((offset, msg)) = bad {
+                        emit(
+                            "SUI0123",
+                            Severity::Error,
+                            offset,
+                            format!("`set` of event `{event}` in state `{name}`: {msg}"),
+                            format!("options of `{key}`: {}", choice.options.join(", ")),
+                            vec![],
+                        );
+                    }
+                    continue;
+                }
                 if op == "$arg" {
                     let mut all = Vec::new();
                     collect_all(&s.view, &mut all);
@@ -715,7 +771,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 }
                 let problem = if !m.ints.contains_key(key) {
                     Some(format!(
-                        "`{key}` is not an int in `context` (ints: {})",
+                        "`{key}` is not an int or choice in `context` (ints: {})",
                         m.ints.keys().cloned().collect::<Vec<_>>().join(", ")
                     ))
                 } else if crate::model::parse_op(op).is_none() {
@@ -863,7 +919,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        for (_, suffix, vview, _) in view_variants(&s.view, &m.context, &m.ints) {
+        for (_, suffix, vview, _) in view_variants(&s.view, &m.context, &m.ints, &m.choices) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, vw, &mut flow);
@@ -1050,8 +1106,9 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     m.states
         .iter()
         .flat_map(|(name, s)| {
-            view_variants(&s.view, &m.context, &m.ints).into_iter().map(
-                move |(assignment, suffix, view, context)| {
+            view_variants(&s.view, &m.context, &m.ints, &m.choices)
+                .into_iter()
+                .map(move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
                     layout_flow(&view, 0.0, 0.0, vw, &mut flow);
                     let flow_ref = flow.clone();
@@ -1077,8 +1134,7 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                         when: assignment,
                         context,
                     }
-                },
-            )
+                })
         })
         .collect()
 }
@@ -1126,6 +1182,7 @@ fn witness(
     assign: &BTreeMap<String, bool>,
     initial: &BTreeMap<String, String>,
     ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
 ) -> Option<BTreeMap<String, String>> {
     use crate::model::Atom;
     let atoms: Vec<(Atom, bool)> = assign.iter().map(|(a, v)| (Atom::parse(a), *v)).collect();
@@ -1162,6 +1219,14 @@ fn witness(
                 let mut seen = BTreeSet::new();
                 vals.retain(|v| seen.insert(*v));
                 return vals.iter().map(|v| v.to_string()).collect();
+            }
+            if let Some(ch) = choices.get(k) {
+                // enums: only their options are possible values, the initial one first
+                let mut v = vec![ch.initial.clone()];
+                v.extend(ch.options.iter().cloned());
+                let mut seen = BTreeSet::new();
+                v.retain(|x| seen.insert(x.clone()));
+                return v;
             }
             let mut c = vec![String::new()];
             if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
@@ -1220,6 +1285,7 @@ pub fn view_variants(
     view: &Node,
     initial: &BTreeMap<String, String>,
     ints: &BTreeMap<String, crate::model::IntSpec>,
+    choices: &BTreeMap<String, crate::model::ChoiceSpec>,
 ) -> Vec<Variant> {
     let mut keys = BTreeSet::new();
     collect_when_keys(view, &mut keys);
@@ -1234,7 +1300,7 @@ pub fn view_variants(
         let Some(ctx) = (if keys.is_empty() {
             Some(BTreeMap::new())
         } else {
-            witness(&assign, initial, ints)
+            witness(&assign, initial, ints, choices)
         }) else {
             continue;
         };
