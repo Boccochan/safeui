@@ -136,4 +136,9 @@ test("SUI-SPEC-M-FILL: fill and justify render as stretch/flex rules", () => {
   assert.match(html, /width:100%/);
   assert.match(html, /justify-content:space-between/);
   assert.match(html, /flex:1 1 0/);
+test("SUI-SPEC-M-ANCHOR: nodes are anchors and an anchored layer uses CSS anchor positioning", async () => {
+  const { layer, button } = await import("./index.ts");
+  const html = renderToHtml(stack({ id: "r", gap: space(0), children: [button({ id: "more", label: "More", onPress: "open" }), layer({ id: "menu", layer: "dropdown", anchor: "more", side: "bottom-end", children: [] })] }));
+  assert.match(html, /anchor-name:--safeui-more/);
+  assert.match(html, /position-anchor:--safeui-more;top:calc\(anchor\(bottom\) \+ 4px\);right:anchor\(right\)/);
 });

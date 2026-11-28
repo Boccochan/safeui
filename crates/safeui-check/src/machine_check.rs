@@ -280,8 +280,22 @@ fn layers_after<'n>(root: &'n Node, id: &str) -> Vec<&'n Node> {
     all.split_off(at)
 }
 
-fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
+/// Gap between an anchored layer and its anchor.
+const ANCHOR_GAP: f64 = 4.0;
+
+fn place(l: &Node, vw: f64, vh: f64, flow: &[(String, Kind, Rect)]) -> Option<Rect> {
     let (w, h) = size(l);
+    if let Some(a) = &l.anchor {
+        let ar = flow.iter().find(|(id, _, _)| id == a)?.2;
+        let (x, y) = match l.side.as_str() {
+            "bottom-start" => (ar.x, ar.y + ar.h + ANCHOR_GAP),
+            "bottom-end" => (ar.x + ar.w - w, ar.y + ar.h + ANCHOR_GAP),
+            "top-start" => (ar.x, ar.y - h - ANCHOR_GAP),
+            "top-end" => (ar.x + ar.w - w, ar.y - h - ANCHOR_GAP),
+            _ => return None,
+        };
+        return Some(Rect { x, y, w, h });
+    }
     let (x, y) = match l.place.as_str() {
         "top-start" => (MARGIN, MARGIN),
         "top-end" => (vw - w - MARGIN, MARGIN),
@@ -678,13 +692,26 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         repro.clone(),
                     );
                 }
-                let Some(rect) = place(l, vw, vh) else {
+                if let Some(a) = &l.anchor {
+                    if !flow.iter().any(|(id, _, _)| id == a) {
+                        emit(
+                            "SUI0120",
+                            Severity::Error,
+                            l.offset,
+                            format!("layer `{}` is anchored to `{a}`, which is not in the base view of state `{name}`", l.id),
+                            "anchor to the id of a stack/row/text/button/input in the same state's view (not inside a layer)".into(),
+                            repro.clone(),
+                        );
+                        continue;
+                    }
+                }
+                let Some(rect) = place(l, vw, vh, &flow) else {
                     emit(
                         "SUI0105",
                         Severity::NeedsReview,
                         l.offset,
                         format!("unknown place `{}` for layer `{}`", l.place, l.id),
-                        "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                        "use one of: top-start, top-end, bottom-start, bottom-end, center (or anchor + side bottom-start|bottom-end|top-start|top-end)".into(),
                         repro.clone(),
                     );
                     continue;
@@ -797,12 +824,13 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                 .map(move |(assignment, suffix, view)| {
                     let mut flow = Vec::new();
                     layout_flow(&view, 0.0, 0.0, vw, &mut flow);
+                    let flow_ref = flow.clone();
                     let mut nodes: Vec<(String, Rect)> =
                         flow.into_iter().map(|(id, _, r)| (id, r)).collect();
                     let mut layers = Vec::new();
                     collect_layers(&view, &mut layers);
                     for l in layers {
-                        if let Some(r) = place(l, vw, vh) {
+                        if let Some(r) = place(l, vw, vh, &flow_ref) {
                             nodes.push((l.id.clone(), r));
                             let mut inner = Vec::new();
                             layout_layer_children(l, &r, &mut inner);

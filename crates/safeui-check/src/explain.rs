@@ -157,6 +157,13 @@ pub const ALL: &[Explanation] = &[
         good: "row({ id: 'r', fill: true, gap: space(2), children: [stack({ id: 'a', fill: true, ... })] })",
     },
     Explanation {
+        code: "SUI0120",
+        title: "layer anchor not found",
+        why: "An anchored layer is placed next to a node of the base view; if no node has that id in the same state the position cannot be computed.",
+        bad: "layer({ id: 'menu', anchor: 'more', ... }) in a state without a node id 'more'",
+        good: "anchor to an existing base-view id, e.g. the button that opens the menu",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -203,6 +210,7 @@ mod tests {
             "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
             "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
             "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0120", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
