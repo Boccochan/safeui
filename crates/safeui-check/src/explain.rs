@@ -136,6 +136,13 @@ pub const ALL: &[Explanation] = &[
         good: "variant: 'heading' (or body, caption)",
     },
     Explanation {
+        code: "SUI0118",
+        title: "content wider than the viewport",
+        why: "A node of the base view extends past the right edge of the viewport (rules.viewport.width), so part of it is clipped or needs horizontal scrolling.",
+        bad: "a row of four 10-column texts and a button in a 360px viewport",
+        good: "fewer or narrower columns, or a stack of shorter rows",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, no word wider than the box, and no wide characters, otherwise the line count (and layout) is not predictable.",
@@ -179,7 +186,7 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
