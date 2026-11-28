@@ -206,6 +206,13 @@ pub const ALL: &[Explanation] = &[
         good: "answer: [{ if: { key: 'picked', is: 'equals', value: 'Paris' }, to: 'right' }, { to: 'wrong' }]",
     },
     Explanation {
+        code: "SUI0127",
+        title: "state invariant not kept",
+        why: "A state may declare `with: { stage: 4 }` (or [min, max], or options of a choice): what is true about the context whenever the machine is in that state. The checker only renders the variants that fit it, so every transition into the state must provably keep it.",
+        bad: "arrived: { with: { stage: 4 }, ... } entered by `advance` that does not set stage",
+        good: "advance: { to: 'arrived', set: { stage: 4 } }",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",

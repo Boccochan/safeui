@@ -280,6 +280,47 @@ pub struct ChoiceSpec {
     pub options: Vec<String>,
 }
 
+/// What a state guarantees about one context key (SUI-SPEC-M-STATE-INVARIANTS).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Inv {
+    /// An int is within lo..=hi.
+    Range(f64, f64),
+    /// A choice is one of these options.
+    OneOf(Vec<String>),
+}
+
+fn parse_invariants(
+    w: &BTreeMap<String, Value>,
+    at: u32,
+) -> Result<BTreeMap<String, Inv>, Unsupported> {
+    let mut out = BTreeMap::new();
+    for (k, v) in w {
+        let inv = match v {
+            Value::Num(n) => Inv::Range(*n, *n),
+            Value::Str(s) => Inv::OneOf(vec![s.clone()]),
+            Value::Arr(items)
+                if items.len() == 2 && items.iter().all(|i| matches!(i, Value::Num(_))) =>
+            {
+                Inv::Range(number(&items[0], at)?, number(&items[1], at)?)
+            }
+            Value::Arr(items) => Inv::OneOf(
+                items
+                    .iter()
+                    .map(|i| string(i, at))
+                    .collect::<Result<_, _>>()?,
+            ),
+            _ => {
+                return unsupported(
+                    at,
+                    "`with` values are a number, [min, max], a string or an array of strings",
+                )
+            }
+        };
+        out.insert(k.clone(), inv);
+    }
+    Ok(out)
+}
+
 /// One branch of a guarded transition: the first whose condition holds wins; the last has none.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Branch {
@@ -389,6 +430,8 @@ pub struct State {
     pub sets: BTreeMap<String, BTreeMap<String, String>>,
     /// event (or `$after`) -> guarded branches; `on`/`sets` hold the last (default) branch.
     pub guards: BTreeMap<String, Vec<Branch>>,
+    /// `with: { stage: 4 }`: what the state guarantees about ints/choices (restricts the checked variants).
+    pub invariants: BTreeMap<String, Inv>,
     /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
     pub after: Option<(f64, String)>,
     pub view: Node,
@@ -881,6 +924,11 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 on,
                 sets,
                 guards,
+                invariants: match sm.get("with") {
+                    Some(Value::Obj(_, w)) => parse_invariants(w, *sat)?,
+                    Some(_) => return unsupported(*sat, "`with` must be an object"),
+                    None => BTreeMap::new(),
+                },
                 after: after_val,
                 view: node(field(sm, "view", *sat)?)?,
             },
