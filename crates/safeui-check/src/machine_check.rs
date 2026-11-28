@@ -24,6 +24,24 @@ impl Rect {
 const MARGIN: f64 = 16.0;
 const TEXT_H: f64 = 20.0;
 const BUTTON_H: f64 = 40.0;
+/// Icons are a square of this many px (SUI-SPEC-M-IMAGE).
+const ICON_SIZE: f64 = 24.0;
+/// Glyph names an `icon` may use.
+pub const ICONS: [&str; 13] = [
+    "search",
+    "close",
+    "check",
+    "menu",
+    "star",
+    "user",
+    "mail",
+    "home",
+    "settings",
+    "plus",
+    "minus",
+    "arrow-left",
+    "arrow-right",
+];
 /// Compact button: 8px per cell + 16px wide, 32px high.
 const COMPACT_H: f64 = 32.0;
 /// Toggle: a 20px square, an 8px gap, then the label (SUI-SPEC-M-TOGGLE).
@@ -177,6 +195,8 @@ fn size(n: &Node) -> (f64, f64) {
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
+        Kind::Image => (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0)),
+        Kind::Icon => (ICON_SIZE, ICON_SIZE),
         Kind::Progress => (8.0 * n.cols.unwrap_or(DEFAULT_PROGRESS_COLS), PROGRESS_H),
         Kind::Select => (
             n.options.iter().map(|o| 8.0 * cells(o) + 32.0).sum(),
@@ -381,6 +401,8 @@ fn kind_name(k: &Kind) -> &'static str {
         Kind::Toggle => "toggle",
         Kind::Select => "select",
         Kind::Progress => "progress",
+        Kind::Image => "image",
+        Kind::Icon => "icon",
         Kind::Text => "text",
         Kind::Stack => "stack",
         Kind::Row => "row",
@@ -1054,6 +1076,60 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         );
                     }
                 }
+            }
+        }
+    }
+    // SUI0128/SUI0129: images use allowed assets and every image/icon has alternative text.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all
+            .iter()
+            .filter(|n| matches!(n.kind, Kind::Image | Kind::Icon))
+        {
+            let asset = n.asset.clone().unwrap_or_default();
+            let known = if n.kind == Kind::Image {
+                rules.assets.contains_key(&asset)
+            } else {
+                ICONS.contains(&asset.as_str())
+            };
+            if !known {
+                let options = if n.kind == Kind::Image {
+                    rules.assets.keys().cloned().collect::<Vec<_>>().join(", ")
+                } else {
+                    ICONS.join(", ")
+                };
+                emit(
+                    "SUI0128",
+                    Severity::Error,
+                    n.offset,
+                    format!(
+                        "{} `{}` uses `{asset}`, which is not allowed in state `{name}`",
+                        kind_name(&n.kind),
+                        n.id
+                    ),
+                    format!(
+                        "use one of: {}{}",
+                        options,
+                        if n.kind == Kind::Image {
+                            " (rules.yaml `assets`)"
+                        } else {
+                            ""
+                        }
+                    ),
+                    vec![],
+                );
+            }
+            let (w, h) = size(n);
+            if n.label.trim().is_empty() || w <= 0.0 || h <= 0.0 || w > 2000.0 || h > 2000.0 {
+                emit(
+                    "SUI0129",
+                    Severity::Error,
+                    n.offset,
+                    format!("{} `{}` needs non-empty alternative text and a size of 1..2000px (it is {w}x{h}, alt {:?}) in state `{name}`", kind_name(&n.kind), n.id, n.label),
+                    "describe what the picture shows in `alt` (or `label` for icons) so it can be read aloud".into(),
+                    vec![],
+                );
             }
         }
     }
@@ -1833,7 +1909,12 @@ impl ContrastCtx<'_> {
                     self.walk(c, next);
                 }
             }
-            Kind::Input | Kind::Toggle | Kind::Select | Kind::Progress => {}
+            Kind::Input
+            | Kind::Toggle
+            | Kind::Select
+            | Kind::Progress
+            | Kind::Image
+            | Kind::Icon => {}
         }
     }
 }

@@ -213,6 +213,20 @@ pub const ALL: &[Explanation] = &[
         good: "advance: { to: 'arrived', set: { stage: 4 } }",
     },
     Explanation {
+        code: "SUI0128",
+        title: "unknown image asset or icon",
+        why: "Images may only use assets listed in rules.yaml `assets` (name -> https URL or relative path), so a screen cannot pull arbitrary content; icons come from a fixed glyph set.",
+        bad: "image({ id: 'p', asset: 'holiday-1', alt: 'Beach', width: 96, height: 96 }) with no such asset",
+        good: "add `holiday-1: https://example.com/holiday-1.jpg` to rules.yaml assets, or use an existing name",
+    },
+    Explanation {
+        code: "SUI0129",
+        title: "image/icon without alternative text or with a bad size",
+        why: "Pictures need `alt` (icons `label`) so they can be read aloud, and a fixed size between 1 and 2000 px so the layout stays predictable.",
+        bad: "image({ id: 'p', asset: 'x', alt: '', width: 96, height: 96 })",
+        good: "image({ id: 'p', asset: 'x', alt: 'Beach at sunset', width: 96, height: 96 })",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -257,10 +271,10 @@ mod tests {
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113",
+            "SUI0127", "SUI0128", "SUI0129", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

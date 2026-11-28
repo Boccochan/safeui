@@ -12,3 +12,10 @@ space_steps: [0, 1, 2, 3, 4, 6, 8]
 forbidden_apis: [useEffect, useLayoutEffect, setTimeout, setInterval, document, window]
 forbidden_props: [style, className]
 layers: [base, dropdown, modal, toast]
+assets:
+  photo-1: ./assets/photo-1.svg
+  photo-2: ./assets/photo-2.svg
+  photo-3: ./assets/photo-3.svg
+  photo-4: ./assets/photo-4.svg
+  photo-5: ./assets/photo-5.svg
+  photo-6: ./assets/photo-6.svg

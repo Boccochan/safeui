@@ -1470,3 +1470,62 @@ fn val_map_and_div_are_evaluated_and_checked() {
     ));
     assert!(has(&src.replace("div: 5,", "div: 0,"), "SUI0124"));
 }
+
+#[test]
+fn images_and_icons_are_fixed_boxes_with_allowed_assets_and_alt_text() {
+    // SUI-SPEC-M-IMAGE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/photos.ts");
+    assert!(
+        check_source("p.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("p.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("p.ts", &src, &rules);
+    let r = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!((r("p1").w, r("p1").h), (96.0, 96.0));
+    assert_eq!((r("i-menu").w, r("i-menu").h), (24.0, 24.0));
+    let has = |s: &str, code: &str| {
+        check_source("p.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    assert!(has(
+        &src.replace("asset: `photo-${n}`", "asset: `nope-${n}`"),
+        "SUI0128"
+    ));
+    assert!(has(
+        &src.replace("name: \"menu\"", "name: \"burger\""),
+        "SUI0128"
+    ));
+    assert!(has(
+        &src.replace("alt: `Holiday photo ${n}`", "alt: \"\""),
+        "SUI0129"
+    ));
+    assert!(has(
+        &src.replace("label: \"Search\"", "label: \" \""),
+        "SUI0129"
+    ));
+    assert!(has(
+        &src.replace("width: 96, height: 96", "width: 0, height: 96"),
+        "SUI0129"
+    ));
+    // three 96px photos with 8px gaps fit 360px; four do not
+    let wide = src.replace(
+        "row({ id: \"r1\", gap: space(2), children: [photo(1), photo(2), photo(3)] })",
+        "row({ id: \"r1\", gap: space(2), children: [photo(1), photo(2), photo(3), photo(4)] })",
+    );
+    assert!(has(&wide, "SUI0118"));
+    // rules lint rejects an asset that is neither https nor a relative path
+    let mut bad = rules.clone();
+    bad.assets
+        .insert("evil".into(), "http://example.com/x.png".into());
+    assert!(safeui_rules::lint(&bad)
+        .iter()
+        .any(|m| m.contains("assets.evil")));
+    assert!(
+        safeui_rules::lint(&rules).is_empty(),
+        "{:?}",
+        safeui_rules::lint(&rules)
+    );
+}

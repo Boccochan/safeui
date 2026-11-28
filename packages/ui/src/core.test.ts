@@ -354,3 +354,13 @@ test("SUI-SPEC-M-VAL-MAP: resolveText looks up options and converts with div", a
   assert.equal(resolveText(f, { temp: "-5" }), "23 F");
   assert.equal(resolveText(f, { temp: "45" }), "113 F");
 });
+
+test("SUI-SPEC-M-IMAGE: image renders an img from the theme asset, a neutral box otherwise; icons are labelled svgs", async () => {
+  const { image, icon, defaultTheme } = await import("./index.ts");
+  const img = image({ id: "p", asset: "photo-1", alt: "A <beach>", width: 96, height: 64 });
+  const withAsset = renderToHtml(img, { ...defaultTheme, "asset:photo-1": "./a.svg" });
+  assert.match(withAsset, /<img [^>]*src="\.\/a\.svg"[^>]*alt="A &lt;beach&gt;"[^>]*width:96px;height:64px/);
+  assert.match(renderToHtml(img), /role="img" aria-label="A &lt;beach&gt;"/);
+  const i = renderToHtml(icon({ id: "i", name: "search", label: "Search" }));
+  assert.match(i, /<svg [^>]*aria-label="Search"[^>]*width="24" height="24"/);
+});

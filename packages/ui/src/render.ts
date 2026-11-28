@@ -136,6 +136,17 @@ export function renderToHtml(
       const css = `display:block;position:relative;box-sizing:border-box;width:${w}px;height:12px;background:${col("surface")};overflow:hidden;anchor-name:${dashed(v.id)}`;
       return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
     }
+    case "image": {
+      const url = theme["asset:" + v.asset];
+      const box = `display:block;box-sizing:border-box;width:${v.width}px;height:${v.height}px;anchor-name:${dashed(v.id)}`;
+      return url !== undefined
+        ? `<img ${id} src="${esc(url)}" alt="${esc(v.alt)}" width="${v.width}" height="${v.height}" style="${box};object-fit:cover">`
+        : `<div ${id} role="img" aria-label="${esc(v.alt)}" style="${box};background:${col("surface")}"></div>`;
+    }
+    case "icon": {
+      const path = ICON_PATHS[v.name] ?? ICON_PATHS.star;
+      return `<svg ${id} role="img" aria-label="${esc(v.label)}" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="${col("text")}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:block;anchor-name:${dashed(v.id)}"><path d="${path}"/></svg>`;
+    }
     case "layer": {
       const pad = Number(v.padding ?? 0);
       const gap = Number(v.gap ?? 0);
@@ -174,3 +185,19 @@ function anchorCss(anchor: string, side: string): string {
   const h = side.endsWith("start") ? `left:anchor(left)` : `right:anchor(right)`;
   return `position-anchor:${a};${v};${h}`;
 }
+
+const ICON_PATHS: Readonly<Record<string, string>> = {
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4",
+  close: "M6 6l12 12M18 6 6 18",
+  check: "M5 13l4 4L19 7",
+  menu: "M4 6h16M4 12h16M4 18h16",
+  star: "M12 3l2.9 6 6.1.9-4.5 4.4 1.1 6.2L12 17.5 6.4 20.5l1.1-6.2L3 9.9 9.1 9z",
+  user: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm-8 9a8 8 0 0 1 16 0",
+  mail: "M4 6h16v12H4zm0 0 8 7 8-7",
+  home: "M4 11l8-7 8 7v9h-5v-6H9v6H4z",
+  settings: "M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0-6v3m0 12v3M3 12h3m12 0h3",
+  plus: "M12 5v14M5 12h14",
+  minus: "M5 12h14",
+  "arrow-left": "M19 12H5m6-6-6 6 6 6",
+  "arrow-right": "M5 12h14m-6-6 6 6-6 6",
+};

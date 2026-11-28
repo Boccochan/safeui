@@ -203,12 +203,33 @@ export type ProgressView = {
   readonly max: number;
   readonly cols?: number;
 };
-export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | LayerView;
+/** Picture from an asset allowed in rules.yaml `assets`; fixed size, `alt` required (SUI-SPEC-M-IMAGE). */
+export type ImageView = {
+  readonly kind: "image";
+  readonly id: string;
+  readonly when?: When;
+  readonly asset: string;
+  readonly alt: string;
+  readonly width: number;
+  readonly height: number;
+};
+export type IconName = "search" | "close" | "check" | "menu" | "star" | "user" | "mail" | "home" | "settings" | "plus" | "minus" | "arrow-left" | "arrow-right";
+/** A 24x24 glyph from a fixed set; `label` is its accessible name (SUI-SPEC-M-IMAGE). */
+export type IconView = {
+  readonly kind: "icon";
+  readonly id: string;
+  readonly when?: When;
+  readonly name: IconName;
+  readonly label: string;
+};
+export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const image = (p: Omit<ImageView, "kind">): ImageView => ({ kind: "image", ...p });
+export const icon = (p: Omit<IconView, "kind">): IconView => ({ kind: "icon", ...p });
 export const progress = (p: Omit<ProgressView, "kind">): ProgressView => ({ kind: "progress", ...p });
 export const select = (p: Omit<SelectView, "kind">): SelectView => ({ kind: "select", ...p });
 export const toggle = (p: Omit<ToggleView, "kind">): ToggleView => ({ kind: "toggle", ...p });
