@@ -162,3 +162,11 @@ Honest read: the library is easy to write for on the first or second try once th
 
 ## 2026-11-29 palette: warning text on surface
 `warning` #b06000 was 4.17:1 on the `surface` card (below 4.5:1), the same trap as `primary` and `danger` before. Changed to #a35a00 (4.69:1 on surface, 5.22:1 on white; white button labels on a warning background rise from 4.65 to 5.22) in `safeui.rules.yaml`, `examples/rules.yaml` and the default theme. With this every palette colour passes as text on both `white` and `surface` (primary 4.82, danger 5.21, success 4.51, warning 4.69, text 14.46).
+
+## 2026-11-29 live eval run 4: the same 20 tasks after the fixes from run 3
+Same runner and tasks as run 3, on main after #82-#86 (string `set`, button labels with `val`, SUI0127 help, computed keys, primary/danger/warning contrast).
+Result: **20/20 passed**, total cost **$3.63** (run 3: $3.68), 30 check runs (1.50 per task; run 3: 31, 1.55). 13 tasks passed on the first check (run 3: 11).
+
+What changed where it mattered: chat-pinned, profile-form, settings-rows, thermostat-int each needed 2-3 checks and met SUI0123/SUI0116/SUI0111 in run 3; in run 4 all four passed on the first check with no diagnostics (the agents used `set: { draft: "" }`, `val` map button labels and the new palette). countdown-timer still met SUI0127 once but said the help "was concrete and fixable as is" (that was the #84 change).
+New friction (issues #95-#98): calendar-picker took 5 checks and $0.28 (highlighting one of 21 days needs 21 `when` atoms, over the 16 limit: 22 hand-written states in the end, #95; `$arg` guards do not narrow invariants, #96; `String(n)` is SUI0105, #98); wizard-steps hit SUI0124 on `val` of a string key and the help did not say "use choice" (#97).
+Caveats unchanged: one run per task, same model family as the library author, the difference between 31 and 30 check runs is noise; the evidence is the per-task story above, not the totals.
