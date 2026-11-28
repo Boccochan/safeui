@@ -52,6 +52,15 @@ fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {
     n.children.iter().filter(|c| c.kind != Kind::Layer)
 }
 
+/// Offset of a child of size `inner` inside `outer` for start/center/end alignment.
+fn align_offset(align: &str, outer: f64, inner: f64) -> f64 {
+    match align {
+        "center" => (outer - inner) / 2.0,
+        "end" => outer - inner,
+        _ => 0.0,
+    }
+}
+
 fn flow_size(n: &Node, row: bool) -> (f64, f64) {
     let kids: Vec<(f64, f64)> = flow_children(n).map(size).collect();
     let gaps = n.gap * kids.len().saturating_sub(1) as f64;
@@ -76,7 +85,7 @@ fn layer_content(n: &Node) -> (f64, f64) {
 
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
-        Kind::Text => (8.0 * cells(&n.label), TEXT_H),
+        Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Stack => flow_size(n, false),
@@ -96,14 +105,16 @@ pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>
         Kind::Stack => {
             let mut cy = y;
             for c in flow_children(n) {
-                layout_flow(c, x, cy, out);
+                let cw = size(c).0;
+                layout_flow(c, x + align_offset(&n.align, w, cw), cy, out);
                 cy += size(c).1 + n.gap;
             }
         }
         Kind::Row => {
             let mut cx = x;
             for c in flow_children(n) {
-                layout_flow(c, cx, y, out);
+                let ch = size(c).1;
+                layout_flow(c, cx, y + align_offset(&n.align, h, ch), out);
                 cx += size(c).0 + n.gap;
             }
         }
@@ -148,6 +159,13 @@ fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>
     }
     for c in &n.children {
         collect_ids(c, seen, dup);
+    }
+}
+
+fn collect_all<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+    out.push(n);
+    for c in &n.children {
+        collect_all(c, out);
     }
 }
 
@@ -320,6 +338,29 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 "give every node a unique id; ids are used for diagnostics and diffs".into(),
                 vec![],
             );
+        }
+    }
+    // SUI0109: text with a fixed `cols` box must fit its content.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for t in all {
+            if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
+                if cells(&t.label) > cols {
+                    emit(
+                        "SUI0109",
+                        Severity::Error,
+                        t.offset,
+                        format!(
+                            "text `{}` needs {} columns but cols is {cols} in state `{name}`",
+                            t.id,
+                            cells(&t.label)
+                        ),
+                        "increase `cols` or omit it to size the text to its content".into(),
+                        vec![],
+                    );
+                }
+            }
         }
     }
     let reach = paths(m);

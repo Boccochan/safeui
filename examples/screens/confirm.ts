@@ -1,8 +1,8 @@
 const heading = text({ id: "heading", content: "Projects", color: color("primary") });
 const rows = [
-  row({ id: "row-1", gap: space(4), children: [text({ id: "name-1", content: "Project Alpha" }), button({ id: "delete-1", label: "Delete", onPress: "ask" })] }),
-  row({ id: "row-2", gap: space(4), children: [text({ id: "name-2", content: "Project Beta" }), button({ id: "delete-2", label: "Delete", onPress: "ask" })] }),
-  row({ id: "row-3", gap: space(4), children: [text({ id: "name-3", content: "Project Gamma" }), button({ id: "delete-3", label: "Delete", onPress: "ask" })] }),
+  row({ id: "row-1", gap: space(4), align: "center", children: [text({ id: "name-1", content: "Project Alpha", cols: 14 }), button({ id: "delete-1", label: "Delete", onPress: "ask" })] }),
+  row({ id: "row-2", gap: space(4), align: "center", children: [text({ id: "name-2", content: "Project Beta", cols: 14 }), button({ id: "delete-2", label: "Delete", onPress: "ask" })] }),
+  row({ id: "row-3", gap: space(4), align: "center", children: [text({ id: "name-3", content: "Project Gamma", cols: 14 }), button({ id: "delete-3", label: "Delete", onPress: "ask" })] }),
 ];
 
 const confirm = machine({

@@ -1,10 +1,13 @@
 // Spec: SUI-SPEC-UI-VIEW. UI is a plain data tree; every node has a declared stable id.
 import type { ColorToken, SpaceToken } from "./tokens.ts";
 
+export type Align = "start" | "center" | "end";
 export type StackView = {
   readonly kind: "stack";
   readonly id: string;
   readonly gap: SpaceToken;
+  /** Horizontal alignment of children (default start). */
+  readonly align?: Align;
   readonly background?: ColorToken;
   readonly children: readonly View[];
 };
@@ -13,6 +16,8 @@ export type RowView = {
   readonly kind: "row";
   readonly id: string;
   readonly gap: SpaceToken;
+  /** Vertical alignment of children (default start). */
+  readonly align?: Align;
   readonly background?: ColorToken;
   readonly children: readonly View[];
 };
@@ -20,6 +25,8 @@ export type TextView = {
   readonly kind: "text";
   readonly id: string;
   readonly content: string;
+  /** Fixed width in display columns (>= content); lets rows line up in columns. */
+  readonly cols?: number;
   readonly color?: ColorToken;
 };
 export type ButtonView = {

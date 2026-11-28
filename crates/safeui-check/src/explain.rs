@@ -107,6 +107,13 @@ pub const ALL: &[Explanation] = &[
         bad: "layer({ ..., width: 40, height: 20, children: [text({ content: 'A long message' })] })",
         good: "omit width/height so the layer sizes itself to its content",
     },
+    Explanation {
+        code: "SUI0109",
+        title: "text wider than its cols",
+        why: "A text with a fixed `cols` box would be clipped when its content needs more columns (wide characters count 2).",
+        bad: "text({ id: 'n', content: 'Project Gamma', cols: 8 })",
+        good: "text({ id: 'n', content: 'Project Gamma', cols: 14 }) or omit cols",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -122,7 +129,7 @@ mod tests {
         // SUI-SPEC-CLI-EXPLAIN
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
-            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

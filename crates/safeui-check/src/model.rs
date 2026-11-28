@@ -203,6 +203,8 @@ pub struct Node {
     /// Layer draws a backdrop over the whole viewport; implies covering everything.
     pub scrim: bool,
     pub padding: f64,
+    /// Cross-axis alignment of children: "start" (default), "center" or "end".
+    pub align: String,
     /// Input width in display cells.
     pub cols: Option<f64>,
     /// Event an input sends when edited.
@@ -268,6 +270,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cover_all: false,
         scrim: false,
         padding: 0.0,
+        align: "start".into(),
         cols: None,
         on_input: None,
         on_press: String::new(),
@@ -278,7 +281,15 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         }
     }
     match kind {
-        Kind::Stack | Kind::Row => n.gap = number(field(m, "gap", at)?, at)?,
+        Kind::Stack | Kind::Row => {
+            n.gap = number(field(m, "gap", at)?, at)?;
+            if let Some(v) = m.get("align") {
+                n.align = string(v, at)?;
+                if !matches!(n.align.as_str(), "start" | "center" | "end") {
+                    return unsupported(at, "`align` must be start, center or end");
+                }
+            }
+        }
         Kind::Input => {
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
@@ -287,7 +298,12 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 n.on_input = Some(string(v, at)?);
             }
         }
-        Kind::Text => n.label = string(field(m, "content", at)?, at)?,
+        Kind::Text => {
+            n.label = string(field(m, "content", at)?, at)?;
+            if let Some(v) = m.get("cols") {
+                n.cols = Some(number(v, at)?);
+            }
+        }
         Kind::Button => {
             n.label = string(field(m, "label", at)?, at)?;
             n.on_press = string(field(m, "onPress", at)?, at)?;

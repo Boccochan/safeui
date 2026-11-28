@@ -264,8 +264,32 @@ fn rows_lay_children_out_horizontally() {
     let list = l.iter().find(|s| s.state == "list").unwrap();
     let get = |id: &str| list.nodes.iter().find(|(i, _)| i == id).unwrap().1;
     let (name, del) = (get("name-1"), get("delete-1"));
-    assert_eq!(name.y, del.y);
+    assert_eq!(name.y, del.y + 10.0);
     assert_eq!(del.x, name.x + name.w + 16.0);
     let row = get("row-1");
     assert_eq!(row.w, name.w + 16.0 + del.w);
+}
+
+#[test]
+fn align_centers_row_children_and_cols_fixes_text_width() {
+    // SUI-SPEC-M-ALIGN
+    let l = safeui_check::machine_layouts("c.ts", &screen("confirm"), &rules_with_layers());
+    let list = l.iter().find(|s| s.state == "list").unwrap();
+    let get = |id: &str| list.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (name, del, row) = (get("name-1"), get("delete-1"), get("row-1"));
+    assert_eq!(name.w, 8.0 * 14.0);
+    assert_eq!(row.h, 40.0);
+    assert_eq!(name.y, row.y + 10.0, "20px text centred in a 40px row");
+    assert_eq!(del.y, row.y);
+    // Buttons now line up in a column because the names share one width.
+    assert_eq!(get("delete-1").x, get("delete-2").x);
+    assert_eq!(get("delete-2").x, get("delete-3").x);
+}
+
+#[test]
+fn text_wider_than_cols_is_an_error() {
+    // SUI-SPEC-M-ALIGN
+    let src = screen("confirm").replace("cols: 14", "cols: 4");
+    let d = check_source("c.ts", &src, &rules_with_layers());
+    assert!(d.iter().any(|x| x.code == "SUI0109"), "{d:?}");
 }

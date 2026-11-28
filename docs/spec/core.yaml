@@ -73,3 +73,5 @@
   summary: "row lays children out horizontally (width = sum + gaps, height = tallest child). input is a fixed box: width 8*cols+16 (default cols 20), height 40; it is interactive for occlusion, and if it declares onInput the state must handle that event (SUI0107)."
 - id: SUI-SPEC-M-LAYER-BOX
   summary: "A layer lays its children out as a column inside `padding` with `gap`; omitted width/height auto-size to content (content + 2*padding); an explicit size smaller than the content is SUI0108. `scrim: true` or `mayCover: \"all\"` covers everything on purpose (base buttons become inert); otherwise mayCover lists ids. Text, button and input in the base view are all occlusion targets."
+- id: SUI-SPEC-M-ALIGN
+  summary: "stack `align` (start|center|end) positions children horizontally inside the stack's width; row `align` positions them vertically inside the row's height. text `cols` fixes the text box width in display columns so rows can line up; content wider than cols is SUI0109."
