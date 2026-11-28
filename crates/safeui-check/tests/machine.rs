@@ -910,3 +910,32 @@ fn int_dependent_text_is_checked_for_every_value() {
     // ten digits of range would not fit 3 columns either: widening the range is caught
     assert!(has(&src.replace("max: 9", "max: 99"), "SUI0109"));
 }
+
+#[test]
+fn numeric_when_expands_into_variants_with_int_witnesses() {
+    // SUI-SPEC-M-INT-WHEN
+    let rules = rules_with_layers();
+    let src = read("examples/screens/cart.ts");
+    assert!(check_source("c.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    assert_eq!(l.len(), 2);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    let full = l
+        .iter()
+        .find(|s| s.state.ends_with("[qty>=1=yes]"))
+        .unwrap();
+    let empty = l.iter().find(|s| s.state.ends_with("[qty>=1=no]")).unwrap();
+    assert!(has(full, "pay") && !has(full, "empty"));
+    assert!(has(empty, "empty") && !has(empty, "pay"));
+    assert_eq!(full.context["qty"], "1", "the initial value is preferred");
+    assert_eq!(empty.context["qty"], "0");
+    let undeclared = src.replace(
+        "key: \"qty\", is: \"atLeast\"",
+        "key: \"nope\", is: \"atLeast\"",
+    );
+    assert!(check_source("c.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+}

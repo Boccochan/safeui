@@ -1,5 +1,6 @@
 // A cart whose total follows the quantity (SUI-SPEC-M-INT-TEXT): the checker renders the total for
-// every quantity 0..9 and requires the fixed `cols` box to fit the widest one.
+// every quantity 0..9 and requires the fixed `cols` box to fit the widest one. `when` on the int hides
+// Pay and shows a hint when the cart is empty (SUI-SPEC-M-INT-WHEN).
 const cart = machine({
   id: "cart",
   initial: "main",
@@ -15,7 +16,8 @@ const cart = machine({
           button({ id: "plus", label: "+", onPress: "inc" }),
         ] }),
         text({ id: "total", content: ["Total: $", val({ key: "qty", times: 12 })], cols: 11, variant: "heading" }),
-        button({ id: "pay", label: "Pay", onPress: "pay", background: color("primary"), color: color("white") }),
+        text({ id: "empty", content: "Your cart is empty", variant: "caption", color: color("text"), when: { key: "qty", is: "atMost", n: 0 } }),
+        button({ id: "pay", label: "Pay", onPress: "pay", background: color("primary"), color: color("white"), when: { key: "qty", is: "atLeast", n: 1 } }),
       ] }),
       on: {
         inc: { to: "main", set: { qty: "+1" } },

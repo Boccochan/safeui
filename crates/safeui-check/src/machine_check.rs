@@ -768,7 +768,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             if let Some((atom, _)) = &n.when {
                 keys.insert(atom.clone());
                 for key in crate::model::Atom::parse(atom).keys() {
-                    if !m.context.contains_key(key) {
+                    if !m.context.contains_key(key) && !m.ints.contains_key(key) {
                         emit(
                             "SUI0110",
                             Severity::Error,
@@ -815,7 +815,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        for (_, suffix, vview, _) in view_variants(&s.view, &m.context) {
+        for (_, suffix, vview, _) in view_variants(&s.view, &m.context, &m.ints) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, vw, &mut flow);
@@ -1002,7 +1002,7 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     m.states
         .iter()
         .flat_map(|(name, s)| {
-            view_variants(&s.view, &m.context).into_iter().map(
+            view_variants(&s.view, &m.context, &m.ints).into_iter().map(
                 move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
                     layout_flow(&view, 0.0, 0.0, vw, &mut flow);
@@ -1077,6 +1077,7 @@ pub type Variant = (
 fn witness(
     assign: &BTreeMap<String, bool>,
     initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
 ) -> Option<BTreeMap<String, String>> {
     use crate::model::Atom;
     let atoms: Vec<(Atom, bool)> = assign.iter().map(|(a, v)| (Atom::parse(a), *v)).collect();
@@ -1088,6 +1089,32 @@ fn witness(
     let cands: Vec<Vec<String>> = keys
         .iter()
         .map(|k| {
+            if let Some(spec) = ints.get(k) {
+                // ints: every value of a small range, else the interesting boundary values
+                let (lo, hi) = (spec.min as i64, spec.max as i64);
+                let mut vals: Vec<i64> = if hi - lo < 64 {
+                    (lo..=hi).collect()
+                } else {
+                    let mut v = vec![lo, spec.initial as i64, hi];
+                    for (a, _) in &atoms {
+                        if let Atom::AtLeast(ak, n) = a {
+                            if ak == k {
+                                v.extend([*n as i64 - 1, *n as i64]);
+                            }
+                        }
+                    }
+                    v.retain(|x| (lo..=hi).contains(x));
+                    v
+                };
+                // start from the initial value so unconditioned keys keep it
+                if let Some(p) = vals.iter().position(|v| *v == spec.initial as i64) {
+                    let first = vals.remove(p);
+                    vals.insert(0, first);
+                }
+                let mut seen = BTreeSet::new();
+                vals.retain(|v| seen.insert(*v));
+                return vals.iter().map(|v| v.to_string()).collect();
+            }
             let mut c = vec![String::new()];
             if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
                 c.push(v.clone());
@@ -1137,7 +1164,11 @@ fn witness(
 /// One concrete view per realisable combination of the `when` conditions it uses
 /// (SUI-SPEC-M-WHEN, SUI-SPEC-M-WHEN-VALUES). Each variant is `(assignment, label suffix, view,
 /// witness context)`; a view without conditions has one variant.
-pub fn view_variants(view: &Node, initial: &BTreeMap<String, String>) -> Vec<Variant> {
+pub fn view_variants(
+    view: &Node,
+    initial: &BTreeMap<String, String>,
+    ints: &BTreeMap<String, crate::model::IntSpec>,
+) -> Vec<Variant> {
     let mut keys = BTreeSet::new();
     collect_when_keys(view, &mut keys);
     let keys: Vec<String> = keys.into_iter().take(MAX_WHEN_KEYS).collect();
@@ -1151,7 +1182,7 @@ pub fn view_variants(view: &Node, initial: &BTreeMap<String, String>) -> Vec<Var
         let Some(ctx) = (if keys.is_empty() {
             Some(BTreeMap::new())
         } else {
-            witness(&assign, initial)
+            witness(&assign, initial, ints)
         }) else {
             continue;
         };
