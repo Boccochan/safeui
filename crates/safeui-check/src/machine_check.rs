@@ -47,6 +47,52 @@ pub fn cells(s: &str) -> f64 {
         .sum()
 }
 
+/// Typography variants (SUI-SPEC-M-TYPO): (name, px per display cell, line height).
+/// Cell = ceil(0.6 * font size) for the monospace face; must match packages/ui/src/render.ts.
+pub const VARIANTS: &[(&str, f64, f64)] = &[
+    ("body", 8.0, 20.0),
+    ("heading", 11.0, 28.0),
+    ("caption", 7.0, 16.0),
+];
+
+pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
+    VARIANTS.iter().find(|v| v.0 == name).map(|v| (v.1, v.2))
+}
+
+/// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
+pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let mut any = false;
+    for word in s.split_whitespace() {
+        any = true;
+        let w = cells(word);
+        if w > cols {
+            return Err(format!(
+                "word `{word}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if cur == 0.0 {
+            cur = w;
+        } else if cur + 1.0 + w <= cols {
+            cur += 1.0 + w;
+        } else {
+            lines += 1;
+            cur = w;
+        }
+    }
+    Ok(if any { lines } else { 1 })
+}
+
+fn text_size(n: &Node) -> (f64, f64) {
+    let (cell, line) = variant_metrics(&n.variant).unwrap_or((8.0, TEXT_H));
+    match (n.wrap, n.cols) {
+        (true, Some(cols)) => {
+            let lines = wrap_lines(&n.label, cols).unwrap_or(1);
+            (cell * cols, line * lines as f64)
+        }
+        _ => (cell * n.cols.unwrap_or_else(|| cells(&n.label)), line),
+    }
+}
 /// Children that take part in flow layout (layers are overlays).
 fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {
     n.children.iter().filter(|c| c.kind != Kind::Layer)
@@ -85,7 +131,7 @@ fn layer_content(n: &Node) -> (f64, f64) {
 
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
-        Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
+        Kind::Text => text_size(n),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Stack | Kind::Row => {
@@ -354,13 +400,59 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    // SUI0114 unknown variant; SUI0115 text that cannot wrap deterministically.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for t in all.into_iter().filter(|t| t.kind == Kind::Text) {
+            if variant_metrics(&t.variant).is_none() {
+                emit(
+                    "SUI0114",
+                    Severity::Error,
+                    t.offset,
+                    format!(
+                        "text `{}` has unknown variant `{}` in state `{name}`",
+                        t.id, t.variant
+                    ),
+                    format!(
+                        "use one of: {}",
+                        VARIANTS.iter().map(|v| v.0).collect::<Vec<_>>().join(", ")
+                    ),
+                    vec![],
+                );
+            }
+            if t.wrap {
+                let problem = match t.cols {
+                    None => Some("`wrap` needs a `cols` width".to_string()),
+                    Some(c) if c > 30.0 => {
+                        Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
+                    }
+                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
+                        "wrapping text with wide (East Asian) characters is not supported"
+                            .to_string(),
+                    ),
+                    Some(c) => wrap_lines(&t.label, c).err(),
+                };
+                if let Some(p) = problem {
+                    emit(
+                        "SUI0115",
+                        Severity::Error,
+                        t.offset,
+                        format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
+                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     // SUI0109: text with a fixed `cols` box must fit its content.
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for t in all {
             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
-                if cells(&t.label) > cols {
+                if !t.wrap && cells(&t.label) > cols {
                     emit(
                         "SUI0109",
                         Severity::Error,
@@ -396,6 +488,37 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0110 (when keys) / SUI0116: conditions must use declared context keys, and few of them.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        let mut keys = BTreeSet::new();
+        for n in all {
+            if let Some((key, _)) = &n.when {
+                keys.insert(key.clone());
+                if !m.context.contains_key(key) {
+                    emit(
+                        "SUI0110",
+                        Severity::Error,
+                        n.offset,
+                        format!("`when` of {} `{}` uses `{key}`, which machine `{}` does not declare in `context` (state `{name}`)", kind_name(&n.kind), n.id, m.id),
+                        format!("add `{key}: \"\"` to the machine's `context`, or use one of: {}", m.context.keys().cloned().collect::<Vec<_>>().join(", ")),
+                        vec![],
+                    );
+                }
+            }
+        }
+        if keys.len() > MAX_WHEN_KEYS {
+            emit(
+                "SUI0116",
+                Severity::Error,
+                s.view.offset,
+                format!("state `{name}` has `when` conditions on {} context keys; at most {MAX_WHEN_KEYS} are supported (each combination is checked)", keys.len()),
+                "split the view into more states, or reduce the number of conditional keys".into(),
+                vec![],
+            );
+        }
+    }
     let reach = paths(m);
     for (name, s) in &m.states {
         if !reach.contains_key(name) && m.states.contains_key(&m.initial) {
@@ -415,53 +538,55 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         f64::from(rules.viewport.width),
         f64::from(rules.viewport.height),
     );
-    for (name, s) in &m.states {
-        let Some(repro) = reach.get(name) else {
+    for (base_name, s) in &m.states {
+        let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        let mut flow = Vec::new();
-        layout_flow(&s.view, 0.0, 0.0, &mut flow);
-        let mut layers = Vec::new();
-        collect_layers(&s.view, &mut layers);
-        for l in layers {
-            if !rules.layers.is_empty() && !rules.layers.contains(&l.layer) {
-                emit(
-                    "SUI0104",
-                    Severity::Error,
-                    l.offset,
-                    format!("layer `{}` is not in rules.layers", l.layer),
-                    format!("use one of: {}", rules.layers.join(", ")),
-                    repro.clone(),
-                );
-            }
-            let Some(rect) = place(l, vw, vh) else {
-                emit(
-                    "SUI0105",
-                    Severity::NeedsReview,
-                    l.offset,
-                    format!("unknown place `{}` for layer `{}`", l.place, l.id),
-                    "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
-                    repro.clone(),
-                );
-                continue;
-            };
-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
-                emit(
-                    "SUI0106",
-                    Severity::Error,
-                    l.offset,
-                    format!(
-                        "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
-                        l.id
-                    ),
-                    "reduce its width/height or choose another place".into(),
-                    repro.clone(),
-                );
-            }
-            // SUI0108: explicit size smaller than the content.
-            let (cw, ch) = layer_content(l);
-            if cw > rect.w || ch > rect.h {
-                emit(
+        for (_, suffix, vview) in view_variants(&s.view) {
+            let name = &format!("{base_name}{suffix}");
+            let mut flow = Vec::new();
+            layout_flow(&vview, 0.0, 0.0, &mut flow);
+            let mut layers = Vec::new();
+            collect_layers(&vview, &mut layers);
+            for l in layers {
+                if !rules.layers.is_empty() && !rules.layers.contains(&l.layer) {
+                    emit(
+                        "SUI0104",
+                        Severity::Error,
+                        l.offset,
+                        format!("layer `{}` is not in rules.layers", l.layer),
+                        format!("use one of: {}", rules.layers.join(", ")),
+                        repro.clone(),
+                    );
+                }
+                let Some(rect) = place(l, vw, vh) else {
+                    emit(
+                        "SUI0105",
+                        Severity::NeedsReview,
+                        l.offset,
+                        format!("unknown place `{}` for layer `{}`", l.place, l.id),
+                        "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                        repro.clone(),
+                    );
+                    continue;
+                };
+                if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
+                    emit(
+                        "SUI0106",
+                        Severity::Error,
+                        l.offset,
+                        format!(
+                            "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
+                            l.id
+                        ),
+                        "reduce its width/height or choose another place".into(),
+                        repro.clone(),
+                    );
+                }
+                // SUI0108: explicit size smaller than the content.
+                let (cw, ch) = layer_content(l);
+                if cw > rect.w || ch > rect.h {
+                    emit(
                     "SUI0108",
                     Severity::Error,
                     l.offset,
@@ -472,13 +597,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     "omit width/height to size the layer to its content, or enlarge it".into(),
                     repro.clone(),
                 );
-            }
-            // SUI0100: occlusion of base-view leaves (button, input, text).
-            if let Some(allowed) = covers(l) {
-                for (id, kind, r) in &flow {
-                    let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
-                    if leaf && rect.overlaps(r) && !allowed.contains(id) {
-                        emit(
+                }
+                // SUI0100: occlusion of base-view leaves (button, input, text).
+                if let Some(allowed) = covers(l) {
+                    for (id, kind, r) in &flow {
+                        let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
+                        if leaf && rect.overlaps(r) && !allowed.contains(id) {
+                            emit(
                             "SUI0100",
                             Severity::Error,
                             l.offset,
@@ -490,11 +615,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                             format!("move or shrink the layer, or add \"{id}\" to its mayCover (or use mayCover: \"all\" / scrim: true for a modal) if covering is intended"),
                             repro.clone(),
                         );
+                        }
                     }
                 }
             }
         }
     }
+    out.extend(check_contrast(file, source, rules, m));
     out
 }
 
@@ -506,6 +633,8 @@ pub struct StateLayout {
     pub nodes: Vec<(String, Rect)>,
     /// child id -> parent id (the containing stack, row or layer).
     pub parents: BTreeMap<String, String>,
+    /// Condition assignment of this variant (key -> non-empty), empty when the state has no `when`.
+    pub when: BTreeMap<String, bool>,
 }
 
 fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
@@ -523,29 +652,246 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     );
     m.states
         .iter()
-        .map(|(name, s)| {
-            let mut flow = Vec::new();
-            layout_flow(&s.view, 0.0, 0.0, &mut flow);
-            let mut nodes: Vec<(String, Rect)> =
-                flow.into_iter().map(|(id, _, r)| (id, r)).collect();
-            let mut layers = Vec::new();
-            collect_layers(&s.view, &mut layers);
-            for l in layers {
-                if let Some(r) = place(l, vw, vh) {
-                    nodes.push((l.id.clone(), r));
-                    let mut inner = Vec::new();
-                    layout_layer_children(l, &r, &mut inner);
-                    nodes.extend(inner.into_iter().map(|(id, _, r)| (id, r)));
-                }
-            }
-            let mut parents = BTreeMap::new();
-            collect_parents(&s.view, &mut parents);
-            StateLayout {
-                machine: m.id.clone(),
-                state: name.clone(),
-                nodes,
-                parents,
-            }
+        .flat_map(|(name, s)| {
+            view_variants(&s.view)
+                .into_iter()
+                .map(move |(assignment, suffix, view)| {
+                    let mut flow = Vec::new();
+                    layout_flow(&view, 0.0, 0.0, &mut flow);
+                    let mut nodes: Vec<(String, Rect)> =
+                        flow.into_iter().map(|(id, _, r)| (id, r)).collect();
+                    let mut layers = Vec::new();
+                    collect_layers(&view, &mut layers);
+                    for l in layers {
+                        if let Some(r) = place(l, vw, vh) {
+                            nodes.push((l.id.clone(), r));
+                            let mut inner = Vec::new();
+                            layout_layer_children(l, &r, &mut inner);
+                            nodes.extend(inner.into_iter().map(|(id, _, r)| (id, r)));
+                        }
+                    }
+                    let mut parents = BTreeMap::new();
+                    collect_parents(&view, &mut parents);
+                    StateLayout {
+                        machine: m.id.clone(),
+                        state: format!("{name}{suffix}"),
+                        nodes,
+                        parents,
+                        when: assignment,
+                    }
+                })
         })
         .collect()
+}
+
+/// Maximum distinct context keys used in `when` conditions of one state (2^N variants).
+pub const MAX_WHEN_KEYS: usize = 4;
+
+fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
+    if let Some((k, _)) = &n.when {
+        out.insert(k.clone());
+    }
+    for c in &n.children {
+        collect_when_keys(c, out);
+    }
+}
+
+/// Copy of `n` with nodes whose condition is false under `assign` removed.
+fn filter_when(n: &Node, assign: &BTreeMap<String, bool>) -> Option<Node> {
+    if let Some((k, want)) = &n.when {
+        if assign.get(k).copied().unwrap_or(*want) != *want {
+            return None;
+        }
+    }
+    let mut out = n.clone();
+    out.children = n
+        .children
+        .iter()
+        .filter_map(|c| filter_when(c, assign))
+        .collect();
+    Some(out)
+}
+
+/// One concrete view per combination of the `when` keys it uses (SUI-SPEC-M-WHEN).
+/// Each variant is `(assignment, label suffix, view)`; a view without conditions has one variant.
+pub fn view_variants(view: &Node) -> Vec<(BTreeMap<String, bool>, String, Node)> {
+    let mut keys = BTreeSet::new();
+    collect_when_keys(view, &mut keys);
+    let keys: Vec<String> = keys.into_iter().take(MAX_WHEN_KEYS).collect();
+    let mut out = Vec::new();
+    for bits in 0..(1u32 << keys.len()) {
+        let assign: BTreeMap<String, bool> = keys
+            .iter()
+            .enumerate()
+            .map(|(i, k)| (k.clone(), bits & (1 << i) != 0))
+            .collect();
+        let label = if keys.is_empty() {
+            String::new()
+        } else {
+            let parts: Vec<String> = keys
+                .iter()
+                .map(|k| format!("{k}={}", if assign[k] { "nonempty" } else { "empty" }))
+                .collect();
+            format!("[{}]", parts.join(","))
+        };
+        if let Some(v) = filter_when(view, &assign) {
+            out.push((assign, label, v));
+        }
+    }
+    out
+}
+
+/// Hex colour of a palette token, or why it cannot be resolved.
+fn resolve_color(rules: &Rules, token: &str) -> Result<[u8; 3], String> {
+    let hex = rules
+        .colors
+        .get(token)
+        .ok_or_else(|| format!("palette colour `{token}` has no entry in rules.colors"))?;
+    crate::contrast::parse_hex(hex)
+        .ok_or_else(|| format!("rules.colors.{token} (`{hex}`) is not #rgb or #rrggbb"))
+}
+
+fn hex_of(c: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", c[0], c[1], c[2])
+}
+
+struct ContrastCtx<'a> {
+    file: &'a str,
+    source: &'a str,
+    rules: &'a Rules,
+    state: &'a str,
+    out: Vec<Diagnostic>,
+}
+
+impl ContrastCtx<'_> {
+    fn review(&mut self, n: &Node, why: String) {
+        self.out.push(Diagnostic {
+            code: "SUI0112".into(),
+            severity: Severity::NeedsReview,
+            message: format!(
+                "contrast of {} `{}` could not be computed in state `{}`: {why}",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: None,
+            found: None,
+            help: Some("define the colour as #rgb or #rrggbb in rules.yaml `colors`, or have a human review the contrast".into()),
+            repro_path: vec![],
+        });
+    }
+
+    fn measure(&mut self, n: &Node, fg: [u8; 3], bg: [u8; 3]) {
+        let min = self.rules.min_contrast;
+        let r = crate::contrast::ratio(fg, bg);
+        // Compare on the displayed (2-decimal) value so 4.499 does not print as "4.50 < 4.5".
+        if (r * 100.0).round() / 100.0 >= min {
+            return;
+        }
+        let mut better: Vec<(String, f64)> = self
+            .rules
+            .palette
+            .iter()
+            .filter_map(|name| {
+                let c = resolve_color(self.rules, name).ok()?;
+                let cr = crate::contrast::ratio(c, bg);
+                (cr >= min).then(|| (name.clone(), cr))
+            })
+            .collect();
+        better.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let hint = if better.is_empty() {
+            "no palette colour reaches the minimum on this background; change the background"
+                .to_string()
+        } else {
+            let list: Vec<String> = better
+                .iter()
+                .take(3)
+                .map(|(name, cr)| format!("{name} ({cr:.2}:1)"))
+                .collect();
+            format!(
+                "use a colour that passes on this background, e.g. {}",
+                list.join(", ")
+            )
+        };
+        self.out.push(Diagnostic {
+            code: "SUI0111".into(),
+            severity: Severity::Error,
+            message: format!(
+                "{} `{}` has contrast {r:.2}:1 in state `{}`",
+                kind_name(&n.kind),
+                n.id,
+                self.state
+            ),
+            location: locate(self.file, self.source, n.offset),
+            expected: Some(format!(">= {min}:1")),
+            found: Some(format!("{r:.2}:1 ({} on {})", hex_of(fg), hex_of(bg))),
+            help: Some(hint),
+            repro_path: vec![],
+        });
+    }
+
+    fn token(&mut self, n: &Node, token: &Option<String>, default: &str) -> Option<[u8; 3]> {
+        match token {
+            None => crate::contrast::parse_hex(default),
+            Some(t) => match resolve_color(self.rules, t) {
+                Ok(c) => Some(c),
+                Err(why) => {
+                    self.review(n, why);
+                    None
+                }
+            },
+        }
+    }
+
+    /// `bg` is the inherited background; `None` means it was unresolvable (already reported).
+    fn walk(&mut self, n: &Node, bg: Option<[u8; 3]>) {
+        use crate::contrast::{DEFAULT_BUTTON_BACKGROUND, DEFAULT_TEXT};
+        match n.kind {
+            Kind::Text => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                if let (Some(fg), Some(bg)) = (fg, bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Button => {
+                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                let own_bg = self.token(n, &n.background, DEFAULT_BUTTON_BACKGROUND);
+                if let (Some(fg), Some(bg)) = (fg, own_bg) {
+                    self.measure(n, fg, bg);
+                }
+            }
+            Kind::Stack | Kind::Row | Kind::Layer => {
+                let next = match &n.background {
+                    None => bg,
+                    Some(_) => self.token(n, &n.background, ""),
+                };
+                for c in &n.children {
+                    self.walk(c, next);
+                }
+            }
+            Kind::Input => {}
+        }
+    }
+}
+
+/// SUI0111/SUI0112: WCAG contrast of text and button labels against their background.
+/// Skipped when rules.colors is empty (no data to compute from).
+pub fn check_contrast(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+    if rules.colors.is_empty() {
+        return vec![];
+    }
+    let page = crate::contrast::parse_hex(crate::contrast::PAGE_BACKGROUND);
+    let mut ctx = ContrastCtx {
+        file,
+        source,
+        rules,
+        state: "",
+        out: vec![],
+    };
+    for (name, s) in &m.states {
+        ctx.state = name;
+        ctx.walk(&s.view, page);
+    }
+    ctx.out
 }

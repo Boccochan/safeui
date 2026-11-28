@@ -1,0 +1,1 @@
+A projects list with three rows (name on the left, a "Delete" button on the right, columns lined up, vertically centred). Pressing Delete (`ask`) opens a centred modal with a dimmed background: text "Delete this project?", a "Cancel" button (back to the list) and a red "Confirm" button (back to the list).

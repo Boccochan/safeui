@@ -1,0 +1,1 @@
+A dashboard with a heading, two summary rows of text, and a "Refresh" button. Pressing Refresh shows a loading text, then (event `loaded`) a blue info toast "Updated" in the bottom-end corner that auto-dismisses after 3 seconds. The toast must not cover the Refresh button or the summary text.

@@ -1,8 +1,11 @@
-/target
-node_modules
 *.snap.new
-.pending-snap
-.review-work/
-.review-out/
+.eval-runs/
 .eval-work/
 .gallery/
+.pending-snap
+.review-out/
+.review-work/
+/target
+mutants.out.old/
+mutants.out/
+node_modules

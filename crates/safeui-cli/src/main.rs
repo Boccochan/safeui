@@ -74,6 +74,7 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             } else {
                 print_human(&diags, files);
             }
+            log_eval_run(&diags);
             Ok(exit_code(&diags) as u8)
         }
         "explain" => {
@@ -187,7 +188,8 @@ fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
                 )
                 .collect();
             out.push(serde_json::json!({
-                "file": name, "machine": sl.machine, "state": sl.state, "nodes": nodes
+                "file": name, "machine": sl.machine, "state": sl.state, "nodes": nodes,
+                "when": sl.when.iter().map(|(k, v)| (k.clone(), if *v { "nonempty" } else { "empty" })).collect::<std::collections::BTreeMap<_, _>>()
             }));
         }
     }
@@ -292,6 +294,25 @@ fn render_human(w: &mut impl std::io::Write, diags: &[Diagnostic], files: usize)
         let _ = writeln!(w);
     }
     let _ = writeln!(w, "checked {files} file(s), {} diagnostic(s)", diags.len());
+}
+
+/// Opt-in invocation log for the eval runner (SUI-SPEC-EVAL-LOG): when `SAFEUI_EVAL_LOG` names a
+/// file, every `check` appends one JSON line with the exit code and the diagnostic codes.
+fn log_eval_run(diags: &[Diagnostic]) {
+    let Ok(path) = std::env::var("SAFEUI_EVAL_LOG") else {
+        return;
+    };
+    let mut codes: Vec<&str> = diags.iter().map(|d| d.code.as_str()).collect();
+    codes.sort_unstable();
+    codes.dedup();
+    let line = serde_json::json!({"cmd": "check", "exit": exit_code(diags), "codes": codes});
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
+        let _ = std::io::Write::write_all(&mut f, format!("{line}\n").as_bytes());
+    }
 }
 
 #[cfg(test)]

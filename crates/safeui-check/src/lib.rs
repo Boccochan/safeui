@@ -1,5 +1,6 @@
 //! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
 
+pub mod contrast;
 pub mod eval;
 pub mod explain;
 pub mod machine_check;
@@ -130,6 +131,24 @@ impl<'a> Visit<'a> for Checker<'_, '_> {
                         "SUI0002",
                         lit.span.start,
                         format!("space step {} is not in the scale", lit.value),
+                        Some(format!("one of: {allowed}")),
+                        Some(lit.value.to_string()),
+                        format!("use one of the allowed steps: {allowed}"),
+                    );
+                }
+                ("radius", Some(Argument::NumericLiteral(lit)))
+                    if !self
+                        .rules
+                        .radius_steps
+                        .iter()
+                        .any(|s| f64::from(*s) == lit.value) =>
+                {
+                    // SUI-SPEC-CHECK-RADIUS
+                    let allowed = join_steps(&self.rules.radius_steps);
+                    self.push(
+                        "SUI0113",
+                        lit.span.start,
+                        format!("radius step {} is not in the scale", lit.value),
                         Some(format!("one of: {allowed}")),
                         Some(lit.value.to_string()),
                         format!("use one of the allowed steps: {allowed}"),

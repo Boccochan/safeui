@@ -8,6 +8,12 @@ import { resolve } from "node:path";
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const theme = { ...ui.defaultTheme, ...(layout.colors ?? {}) };
+// Context for a layout variant: declared values, with `when` keys forced empty or non-empty.
+function ctxFor(m, st) {
+  const ctx = { ...(m.context ?? {}) };
+  for (const [k, v] of Object.entries(st.when ?? {})) ctx[k] = v === "empty" ? "" : ctx[k] || "x";
+  return ctx;
+}
 const TOL = 0.5;
 
 function loadMachines(file) {
@@ -26,7 +32,7 @@ const cache = new Map();
 for (const st of layout.states) {
   if (!cache.has(st.file)) cache.set(st.file, loadMachines(st.file));
   const m = cache.get(st.file).find((x) => x.id === st.machine);
-  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
+  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
   for (const n of st.nodes) {
     const box = await page.locator(`[data-safeui-id="${n.id}"]`).first().boundingBox();
     checked++;

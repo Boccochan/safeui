@@ -80,4 +80,29 @@
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
 - id: SUI-SPEC-M-HELPERS
-  summary: "The static evaluator also follows pure helper functions (`function f(a) {...}`, `const f = (a) => ...`) whose body is one expression or `const` declarations ending in `return`; string/number `+`, number `-` and `*`; template literals; `cond ? a : b` on a known boolean; member access on known objects and `.length`; and `.map(fn)` over known arrays (fn gets item and index). Calls, references and nesting are limited to depth 32 and 200000 evaluation steps per machine. Anything else (statements like if/for, other methods, unknown variables, a function used as a value) stays SUI0105 and names the offending expression."
+  summary: "The static evaluator also follows pure helper functions (`function f(a) {...}`, `const f = (a) => ...`) whose body is one expression or `const` declarations ending in `return`; string/number `+`, number `-` and `*`; template literals; `cond ? a : b` on a known boolean; member access on known objects and `.length`; and `.map(fn)` over known arrays (fn gets item and index). Calls, references and nesting share a depth limit of 32 (a view reached through machine, states and a state leaves about 26 reference hops) and 200000 evaluation steps per machine. Anything else (statements like if/for, other methods, unknown variables, a function used as a value) stays SUI0105 and names the offending expression."
+
+- id: SUI-SPEC-EVAL-LOG
+  summary: "When SAFEUI_EVAL_LOG names a file, each `safeui check` appends one JSON line {cmd, exit, codes[]} (codes sorted, unique). It is the only way the eval runner counts an agent's check runs and the diagnostic codes it met; without the variable nothing is written."
+- id: SUI-SPEC-EVAL-RUNNER
+  summary: "`cargo xtask evals --yes [--runs N] [--tasks a,b] [--budget-usd X] [--model M]` runs each evals/live/<task>.md prompt in a fresh agent (headless `claude -p`), then independently re-checks the produced app.ts. Without --yes it only prints the plan and the cost warning. Results (pass/fail, check runs, diagnostic codes, cost, turns, duration) go to <out>/results.json and results.md. At least 10 live tasks exist."
+
+- id: SUI-SPEC-REVIEW-CI
+  summary: "`cargo xtask review` also writes <out>/summary.json {changed_states, changes{added,removed,moved,resized,moved_resized}, derived, needs_review, errors}. The review workflow runs it on every pull request (base vs head of examples/screens), uploads <out> as an artifact, posts/updates one sticky PR comment from summary.json, labels the PR `needs-review` when needs_review > 0, and fails only in strict mode (repository variable SAFEUI_STRICT_REVIEW=true)."
+- id: SUI-SPEC-M-WHEN
+  summary: "Any node may declare `when: { key, is: \"empty\"|\"nonempty\" }` on a machine context key. The checker expands every state into one concrete view per combination of the keys it uses (at most 4 keys, else SUI0116) and runs layout, occlusion and event checks on each, reporting states as `state[key=empty,...]`. `safeui layout` emits the variants with their `when` assignment; renderToHtml hides nodes whose condition is false for the given context. An undeclared key is SUI0110."
+
+- id: SUI-SPEC-M-TYPO
+  summary: "text `variant` is body (8px/cell, 20px line, 13px font), heading (11px/cell, 28px line, 18px bold) or caption (7px/cell, 16px line, 11px). Cell = ceil(0.6*font size) for the monospace face. Width = cell * (cols or content cells); height = one line. Unknown variant is SUI0114."
+- id: SUI-SPEC-M-WRAP
+  summary: "text with `wrap: true` and `cols` (<= 30) wraps greedily at spaces inside a cols*cell wide box; height = line * line count; layout predicts the same line count as the browser. SUI0115 (error) when cols is missing/too large, a word is wider than the box, or the text has wide characters. SUI0109 does not apply to wrapped text."
+
+- id: SUI-SPEC-CONTRAST
+  summary: "WCAG 2.x contrast (relative luminance, ratio 1..21) is checked for every text and button label against its background. Background = nearest ancestor stack/row/layer `background`, else the page background #ffffff (a layer without background shows the page); a button uses its own `background` or #e8e8e8; default text colour is #000000. Ratios are compared at 2 decimals against rules.min_contrast (default 4.5). SUI0111 (error) carries expected `>= N:1`, found `R:1 (fg on bg)` and palette colours that pass, best first. SUI0112 (needs_review) when a used token has no #rgb/#rrggbb entry in rules.colors. Skipped entirely when rules.colors is empty."
+
+- id: SUI-SPEC-CHECK-RADIUS
+  summary: "SUI0113 (error): radius(n) with a literal step not in rules.radius_steps (default 0-4; one step = 4px). help lists allowed steps."
+- id: SUI-SPEC-UI-BORDER
+  summary: "stack, row and layer accept `border` (colour token, drawn as an inset 1px ring so the box size is unchanged); stack, row, layer and button accept `radius` (radius token). Neither affects layout."
+- id: SUI-SPEC-RULES-SYNC
+  summary: "safeui.rules.yaml (used by the plugin/hook/CI) and examples/rules.yaml (used by tests) are byte-identical, so changing one without the other fails the test suite."

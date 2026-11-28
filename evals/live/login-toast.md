@@ -1,0 +1,1 @@
+A login screen. States: `idle` (heading "Sign in", an email input, a password input, a primary-coloured "Sign in" button that sends `submit` and goes to `error`) and `error` (the same form plus a red error toast "Wrong password" overlay that auto-dismisses back to idle after 4 seconds and can also be dismissed with `dismiss`). The toast must not cover the form.

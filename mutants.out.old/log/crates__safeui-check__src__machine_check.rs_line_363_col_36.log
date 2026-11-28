@@ -1,0 +1,265 @@
+
+*** crates/safeui-check/src/machine_check.rs:363:36: replace > with >= in check_machine
+
+*** mutation diff:
+--- crates/safeui-check/src/machine_check.rs
++++ replace > with >= in check_machine
+@@ -355,17 +355,17 @@
+         }
+     }
+     // SUI0109: text with a fixed `cols` box must fit its content.
+     for (name, s) in &m.states {
+         let mut all = Vec::new();
+         collect_all(&s.view, &mut all);
+         for t in all {
+             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
+-                if cells(&t.label) > cols {
++                if cells(&t.label) >= /* ~ changed by cargo-mutants ~ */ cols {
+                     emit(
+                         "SUI0109",
+                         Severity::Error,
+                         t.offset,
+                         format!(
+                             "text `{}` needs {} columns but cols is {cols} in state `{name}`",
+                             t.id,
+                             cells(&t.label)
+
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --no-run --verbose --package=safeui-check@0.0.0
+       Fresh unicode-ident v1.0.27
+       Fresh proc-macro2 v1.0.107
+       Fresh stable_deref_trait v1.2.1
+       Fresh itoa v1.0.19
+       Fresh siphasher v1.0.4
+       Fresh allocator-api2 v0.2.21
+       Fresh quote v1.0.47
+       Fresh hashbrown v0.17.2
+       Fresh phf_shared v0.14.0
+       Fresh writeable v0.6.4
+       Fresh syn v3.0.10
+       Fresh serde_core v1.0.229
+       Fresh zmij v1.0.23
+       Fresh litemap v0.8.3
+       Fresh rustc-hash v2.1.3
+       Fresh utf_types v1.0.0
+       Fresh cfg-if v1.0.5
+       Fresh synstructure v0.14.0
+       Fresh serde_derive v1.0.229
+       Fresh zerovec-derive v0.11.7
+       Fresh displaydoc v0.2.7
+       Fresh rustversion v1.0.23
+       Fresh oxc_data_structures v0.152.0
+       Fresh static_assertions v1.1.0
+       Fresh utf8_iter v1.1.0
+       Fresh zerofrom-derive v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh serde v1.0.229
+       Fresh castaway v0.2.4
+       Fresh oxc_allocator v0.152.0
+       Fresh icu_locale_fallback_data v2.4.0
+       Fresh fastrand v2.5.0
+       Fresh zerofrom v0.1.8
+       Fresh compact_str v0.10.0
+       Fresh oxc_estree v0.152.0
+       Fresh phf_generator v0.14.0
+       Fresh oxc_ast_macros v0.152.0
+       Fresh icu_segmenter_data v2.4.0
+       Fresh smallvec v1.16.6
+       Fresh syn v2.0.119
+       Fresh memchr v2.8.3
+       Fresh yoke v0.8.4
+       Fresh oxc_str v0.152.0
+       Fresh phf_macros v0.14.0
+       Fresh unicode-width v0.2.3
+       Fresh cow-utils v0.1.3
+       Fresh autocfg v1.5.1
+       Fresh smawk v0.3.3
+       Fresh nonmax v0.5.5
+       Fresh zerovec v0.11.9
+       Fresh zerotrie v0.2.5
+       Fresh oxc_span v0.152.0
+       Fresh phf v0.14.0
+       Fresh bytecount v0.6.9
+       Fresh unicode-id-start v1.5.0
+       Fresh percent-encoding v2.3.2
+       Fresh tinystr v0.8.5
+       Fresh potential_utf v0.1.6
+       Fresh unicode-segmentation v1.13.3
+       Fresh bitflags v2.13.2
+       Fresh dragonbox_ecma v0.1.12
+       Fresh oxc_index v5.0.1
+       Fresh equivalent v1.0.3
+       Fresh icu_locale_core v2.4.0
+       Fresh icu_collections v2.4.0
+       Fresh num-traits v0.2.19
+       Fresh oxc_syntax v0.152.0
+       Fresh indexmap v2.14.2
+       Fresh unsafe-libyaml v0.2.11
+       Fresh ryu v1.0.23
+       Fresh seq-macro v0.3.6
+       Fresh icu_provider v2.4.0
+       Fresh num-integer v0.1.47
+       Fresh serde_yaml v0.9.34+deprecated
+       Fresh serde_json v1.0.154
+       Fresh icu_locale_fallback v2.4.0
+       Fresh num-bigint v0.5.1
+       Fresh safeui-diag v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-diag)
+       Fresh safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-rules)
+       Fresh icu_segmenter v2.4.0
+       Fresh textwrap v0.16.4
+       Fresh oxc_diagnostics v0.152.0
+       Fresh oxc_regular_expression v0.152.0
+       Fresh oxc_ast v0.152.0
+       Fresh oxc_ecmascript v0.152.0
+       Fresh oxc_ast_visit v0.152.0
+       Fresh oxc_parser v0.152.0
+       Dirty safeui-check v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-check): the file `crates\safeui-check\src\machine_check.rs` has changed (13440331531.820542700s, 28s after last build at 13440331503.423689700s)
+   Compiling safeui-check v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-check)
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui_check --edition=2021 'crates\safeui-check\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=e87cc4855ae14083 -C extra-filename=-20a7be2cb6cab001 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'oxc_allocator=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_allocator-a1ed08f84b245d9c.rlib' --extern 'oxc_ast=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast-020ea7f5b7e72330.rlib' --extern 'oxc_ast_visit=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast_visit-fa0ccffdc8996ce5.rlib' --extern 'oxc_parser=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_parser-f257175e909eba0f.rlib' --extern 'oxc_span=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_span-f15b428a5fc0a885.rlib' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rlib' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rlib'`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui_check --edition=2021 'crates\safeui-check\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=5f7ddcc8ad1b5d19 -C extra-filename=-f18b6b3e9a4b7187 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'oxc_allocator=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_allocator-a1ed08f84b245d9c.rmeta' --extern 'oxc_ast=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast-020ea7f5b7e72330.rmeta' --extern 'oxc_ast_visit=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast_visit-fa0ccffdc8996ce5.rmeta' --extern 'oxc_parser=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_parser-f257175e909eba0f.rmeta' --extern 'oxc_span=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_span-f15b428a5fc0a885.rmeta' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rmeta' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rmeta'`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name layout_golden --edition=2021 'crates\safeui-check\tests\layout_golden.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=f5355e503befa121 -C extra-filename=-f38703fdf266137f --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'oxc_allocator=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_allocator-a1ed08f84b245d9c.rlib' --extern 'oxc_ast=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast-020ea7f5b7e72330.rlib' --extern 'oxc_ast_visit=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast_visit-fa0ccffdc8996ce5.rlib' --extern 'oxc_parser=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_parser-f257175e909eba0f.rlib' --extern 'oxc_span=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_span-f15b428a5fc0a885.rlib' --extern 'safeui_check=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_check-f18b6b3e9a4b7187.rlib' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rlib' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rlib'`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name machine --edition=2021 'crates\safeui-check\tests\machine.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=b6535b9d6e523514 -C extra-filename=-2c53565c76b24c06 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'oxc_allocator=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_allocator-a1ed08f84b245d9c.rlib' --extern 'oxc_ast=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast-020ea7f5b7e72330.rlib' --extern 'oxc_ast_visit=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_ast_visit-fa0ccffdc8996ce5.rlib' --extern 'oxc_parser=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_parser-f257175e909eba0f.rlib' --extern 'oxc_span=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\liboxc_span-f15b428a5fc0a885.rlib' --extern 'safeui_check=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_check-f18b6b3e9a4b7187.rlib' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rlib' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rlib'`
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.13s
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\safeui_check-20a7be2cb6cab001.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\layout_golden-f38703fdf266137f.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\machine-2c53565c76b24c06.exe`
+
+*** result: Success
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --verbose --package=safeui-check@0.0.0
+       Fresh unicode-ident v1.0.27
+       Fresh proc-macro2 v1.0.107
+       Fresh quote v1.0.47
+       Fresh syn v3.0.10
+       Fresh synstructure v0.14.0
+       Fresh zerofrom-derive v0.1.8
+       Fresh zerofrom v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh stable_deref_trait v1.2.1
+       Fresh yoke v0.8.4
+       Fresh serde_core v1.0.229
+       Fresh zerovec-derive v0.11.7
+       Fresh serde_derive v1.0.229
+       Fresh serde v1.0.229
+       Fresh zerovec v0.11.9
+       Fresh displaydoc v0.2.7
+       Fresh siphasher v1.0.4
+       Fresh allocator-api2 v0.2.21
+       Fresh itoa v1.0.19
+       Fresh hashbrown v0.17.2
+       Fresh phf_shared v0.14.0
+       Fresh writeable v0.6.4
+       Fresh zmij v1.0.23
+       Fresh rustversion v1.0.23
+       Fresh tinystr v0.8.5
+       Fresh litemap v0.8.3
+       Fresh icu_locale_core v2.4.0
+       Fresh castaway v0.2.4
+       Fresh potential_utf v0.1.6
+       Fresh zerotrie v0.2.5
+       Fresh cfg-if v1.0.5
+       Fresh static_assertions v1.1.0
+       Fresh rustc-hash v2.1.3
+       Fresh utf_types v1.0.0
+       Fresh oxc_data_structures v0.152.0
+       Fresh icu_locale_fallback_data v2.4.0
+       Fresh utf8_iter v1.1.0
+       Fresh compact_str v0.10.0
+       Fresh oxc_allocator v0.152.0
+       Fresh icu_provider v2.4.0
+       Fresh fastrand v2.5.0
+       Fresh oxc_estree v0.152.0
+       Fresh smallvec v1.16.6
+       Fresh oxc_ast_macros v0.152.0
+       Fresh icu_segmenter_data v2.4.0
+       Fresh icu_locale_fallback v2.4.0
+       Fresh icu_collections v2.4.0
+       Fresh oxc_str v0.152.0
+       Fresh phf_generator v0.14.0
+       Fresh syn v2.0.119
+       Fresh memchr v2.8.3
+       Fresh smawk v0.3.3
+       Fresh phf_macros v0.14.0
+       Fresh oxc_span v0.152.0
+       Fresh icu_segmenter v2.4.0
+       Fresh unicode-width v0.2.3
+       Fresh autocfg v1.5.1
+       Fresh cow-utils v0.1.3
+       Fresh unicode-segmentation v1.13.3
+       Fresh bytecount v0.6.9
+       Fresh textwrap v0.16.4
+       Fresh phf v0.14.0
+       Fresh nonmax v0.5.5
+       Fresh bitflags v2.13.2
+       Fresh unicode-id-start v1.5.0
+       Fresh percent-encoding v2.3.2
+       Fresh equivalent v1.0.3
+       Fresh oxc_diagnostics v0.152.0
+       Fresh dragonbox_ecma v0.1.12
+       Fresh oxc_index v5.0.1
+       Fresh indexmap v2.14.2
+       Fresh ryu v1.0.23
+       Fresh unsafe-libyaml v0.2.11
+       Fresh seq-macro v0.3.6
+       Fresh oxc_regular_expression v0.152.0
+       Fresh oxc_syntax v0.152.0
+       Fresh num-traits v0.2.19
+       Fresh serde_yaml v0.9.34+deprecated
+       Fresh num-integer v0.1.47
+       Fresh oxc_ast v0.152.0
+       Fresh serde_json v1.0.154
+       Fresh safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-rules)
+       Fresh num-bigint v0.5.1
+       Fresh oxc_ast_visit v0.152.0
+       Fresh safeui-diag v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-diag)
+       Fresh oxc_ecmascript v0.152.0
+       Fresh oxc_parser v0.152.0
+       Fresh safeui-check v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-check)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.98s
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\safeui_check-20a7be2cb6cab001.exe`
+
+running 7 tests
+test explain::tests::every_emitted_code_has_an_explanation ... ok
+test tests::forbidden_apis ... ok
+test tests::forbidden_props ... ok
+test tests::clean_source_passes ... ok
+test tests::color_outside_palette ... ok
+test tests::space_outside_scale ... ok
+test tests::syntax_errors_are_reported_and_stop_other_checks ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.38s
+
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\layout_golden-f38703fdf266137f.exe`
+
+running 13 tests
+test buttons_inside_a_scrim_layer_are_not_inert_but_covered_base_buttons_are ... ok
+test layer_children_flow_in_a_column_inside_padding_and_gap ... ok
+test layers_are_placed_with_a_16px_margin_in_a_360x640_viewport ... ok
+test overlap_is_strict_touching_edges_do_not_cover ... ok
+test const_reference_chains_are_limited_to_31_hops ... ok
+test explicit_layer_size_must_cover_the_content_exactly ... ok
+test layers_must_fit_the_viewport_exactly ... ok
+test may_cover_other_than_a_list_or_all_is_not_analysable ... ok
+test stack_alignment_positions_children_inside_the_padded_width ... ok
+test text_cols_must_hold_the_content_exactly ... FAILED
+test row_alignment_positions_children_inside_the_padded_height ... ok
+test space_diagnostic_lists_the_allowed_steps ... ok
+test unanalysable_machine_without_a_span_is_reported_at_the_call ... ok
+
+failures:
+
+---- text_cols_must_hold_the_content_exactly stdout ----
+
+thread 'text_cols_must_hold_the_content_exactly' (15888) panicked at crates\safeui-check\tests\layout_golden.rs:223:5:
+assertion failed: !wide(4)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    text_cols_must_hold_the_content_exactly
+
+test result: FAILED. 12 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.20s
+
+error: test failed, to rerun pass `-p safeui-check --test layout_golden`
+
+*** result: Failure(101)

@@ -1,0 +1,1 @@
+A profile form with Name and Bio inputs whose typed text is kept in the machine context, a primary "Save" button and a "Reset" button. Saving shows "Saving..." in place of the buttons, then a green "Profile saved" toast that auto-dismisses after 3 seconds.

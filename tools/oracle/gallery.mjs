@@ -8,6 +8,12 @@ import { resolve, join } from "node:path";
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const theme = { ...ui.defaultTheme, ...(layout.colors ?? {}) };
+// Context for a layout variant: declared values, with `when` keys forced empty or non-empty.
+function ctxFor(m, st) {
+  const ctx = { ...(m.context ?? {}) };
+  for (const [k, v] of Object.entries(st.when ?? {})) ctx[k] = v === "empty" ? "" : ctx[k] || "x";
+  return ctx;
+}
 const outDir = process.argv[3];
 mkdirSync(outDir, { recursive: true });
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -29,7 +35,7 @@ const page = await browser.newPage({ viewport: layout.viewport });
 let html = "";
 for (const st of layout.states) {
   const m = machineOf(st.file, st.machine);
-  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
+  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
   const name = `${st.machine}-${st.state}`.replace(/[^\w-]/g, "_");
   await page.screenshot({ path: join(outDir, `${name}.png`) });
   html += `<figure><figcaption>${esc(st.machine)} / ${esc(st.state)}<br><small>${esc(st.file)}</small></figcaption><img src="${name}.png"></figure>`;

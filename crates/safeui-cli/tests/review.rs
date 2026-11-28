@@ -80,3 +80,30 @@ fn diff_and_check_json_carry_the_fields_the_review_page_reads() {
         assert!(js.contains(k), "review.mjs no longer reads {k}");
     }
 }
+
+#[test]
+fn ci_workflow_reads_the_summary_fields_the_review_script_writes() {
+    // SUI-SPEC-REVIEW-CI
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let js = fs::read_to_string(root.join("tools/oracle/review.mjs")).unwrap();
+    let yml = fs::read_to_string(root.join(".github/workflows/review.yml")).unwrap();
+    for field in [
+        "changed_states",
+        "changes",
+        "derived",
+        "needs_review",
+        "errors",
+    ] {
+        assert!(js.contains(field), "review.mjs does not write {field}");
+        assert!(
+            yml.contains(&format!("s.{field}")) || yml.contains(&format!(".{field}")),
+            "review.yml does not read {field}"
+        );
+    }
+    assert!(
+        yml.contains("safeui-review"),
+        "sticky comment marker / artifact name"
+    );
+    assert!(yml.contains("SAFEUI_STRICT_REVIEW"));
+    assert!(yml.contains("pull_request"));
+}

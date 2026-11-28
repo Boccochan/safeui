@@ -2,12 +2,12 @@
 
 pub const SPEC: &str = r#"{
   "components": [
-    {"kind": "stack", "props": {"id": "string", "gap": "space(step)", "padding?": "space(step) inside the box", "align?": "start|center|end (horizontal)", "background?": "color(name)", "children": "View[]"}, "layout": "column; width = widest child, height = sum of children + gaps"},
-    {"kind": "text", "props": {"id": "string", "content": "string", "cols?": "fixed width in display columns", "color?": "color(name)"}, "layout": "8px per display cell (wide characters count 2), 20px high"},
-    {"kind": "row", "props": {"id": "string", "gap": "space(step)", "padding?": "space(step) inside the box", "align?": "start|center|end (vertical)", "background?": "color(name)", "children": "View[]"}, "layout": "horizontal; width = sum of children + gaps, height = tallest child"},
-    {"kind": "button", "props": {"id": "string", "label": "string", "onPress": "event name; the state's `on` must handle it (SUI0107)", "background?": "color(name)", "color?": "color(name)"}, "layout": "8px per display cell + 32px, 40px high"},
+    {"kind": "stack", "props": {"id": "string", "gap": "space(step)", "border?": "color(name) outline", "radius?": "radius(step)", "padding?": "space(step) inside the box", "align?": "start|center|end (horizontal)", "background?": "color(name)", "children": "View[]"}, "layout": "column; width = widest child, height = sum of children + gaps"},
+    {"kind": "text", "props": {"id": "string", "content": "string", "cols?": "fixed width in display columns", "variant?": "body|heading|caption", "wrap?": "true: wrap inside a cols-wide box (cols <= 30, no wide characters)", "color?": "color(name)"}, "layout": "8px per display cell (wide characters count 2), 20px high"},
+    {"kind": "row", "props": {"id": "string", "gap": "space(step)", "border?": "color(name) outline", "radius?": "radius(step)", "padding?": "space(step) inside the box", "align?": "start|center|end (vertical)", "background?": "color(name)", "children": "View[]"}, "layout": "horizontal; width = sum of children + gaps, height = tallest child"},
+    {"kind": "button", "props": {"id": "string", "label": "string", "onPress": "event name; the state's `on` must handle it (SUI0107)", "background?": "color(name)", "color?": "color(name)", "radius?": "radius(step)"}, "layout": "8px per display cell + 32px, 40px high"},
     {"kind": "input", "props": {"id": "string", "placeholder?": "string", "cols?": "width in display columns, default 20", "onInput?": "event name; if set the state's `on` must handle it", "bind?": "key declared in the machine's context; the input shows and edits that value (SUI0110)"}, "layout": "8px per column + 16px wide, 40px high"},
-    {"kind": "layer", "props": {"id": "string", "layer": "name from rules.layers", "place": "top-start|top-end|bottom-start|bottom-end|center", "padding?": "space(step)", "gap?": "space(step)", "background?": "color(name)", "border?": "color(name) outline", "scrim?": "true dims the viewport behind it (modal) and covers everything on purpose", "mayCover?": "ids of base-view nodes it may cover on purpose, or \"all\"", "width?": "px, omit to size to content", "height?": "px, omit to size to content", "children": "View[] laid out as a column inside padding"}, "layout": "overlay placed in the viewport with a 16px margin; not part of the flow; content larger than an explicit size is SUI0108"}
+    {"kind": "layer", "props": {"id": "string", "layer": "name from rules.layers", "place": "top-start|top-end|bottom-start|bottom-end|center", "padding?": "space(step)", "gap?": "space(step)", "background?": "color(name)", "border?": "color(name) outline", "radius?": "radius(step)", "scrim?": "true dims the viewport behind it (modal) and covers everything on purpose", "mayCover?": "ids of base-view nodes it may cover on purpose, or \"all\"", "width?": "px, omit to size to content", "height?": "px, omit to size to content", "children": "View[] laid out as a column inside padding"}, "layout": "overlay placed in the viewport with a 16px margin; not part of the flow; content larger than an explicit size is SUI0108"}
   ],
   "machine": {
     "shape": "machine({ id, initial, context?: { <key>: \"<initial string>\" }, states: { <name>: { view, on: { <event>: <state> }, after?: { ms, to } } } })",
@@ -17,6 +17,7 @@ pub const SPEC: &str = r#"{
       "declare views as literals, top-level consts or pure helper functions (const declarations then return; template literals, ternaries on known booleans and .map over known arrays are fine); anything the checker cannot evaluate statically becomes SUI0105"
     ]
   },
+  "when": "any node may set when: { key, is: \"empty\"|\"nonempty\" } on a machine context key; every combination of keys is checked as its own variant (max 4 keys, SUI0116)",
   "rules": [
     "every node needs a unique id within its state's view",
     "styles use only color() and space() tokens",
