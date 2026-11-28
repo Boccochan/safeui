@@ -10,12 +10,13 @@ const login = machine({
   initial: "idle",
   states: {
     idle: {
-      view: stack({ id: "root", gap: space(4), children: [...form] }),
+      view: stack({ id: "root", padding: space(4), gap: space(4), children: [...form] }),
       on: { submit: "error", edit: "idle" },
     },
     error: {
       view: stack({
         id: "root",
+        padding: space(4),
         gap: space(4),
         children: [
           ...form,

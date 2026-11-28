@@ -293,3 +293,16 @@ fn text_wider_than_cols_is_an_error() {
     let d = check_source("c.ts", &src, &rules_with_layers());
     assert!(d.iter().any(|x| x.code == "SUI0109"), "{d:?}");
 }
+
+#[test]
+fn stack_padding_grows_the_box_and_offsets_children() {
+    // SUI-SPEC-M-PADDING
+    let l = safeui_check::machine_layouts("l.ts", &screen("login"), &rules_with_layers());
+    let idle = l.iter().find(|s| s.state == "idle").unwrap();
+    let get = |id: &str| idle.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (root, title) = (get("root"), get("title"));
+    assert_eq!((title.x, title.y), (16.0, 16.0));
+    let last = get("submit");
+    assert_eq!(root.h, last.y + last.h + 16.0 - root.y);
+    assert_eq!(root.w, get("email").w + 32.0);
+}

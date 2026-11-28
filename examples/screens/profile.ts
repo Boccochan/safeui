@@ -13,6 +13,7 @@ const profile = machine({
     editing: {
       view: stack({
         id: "root",
+        padding: space(4),
         gap: space(3),
         children: [
           ...fields,
@@ -29,12 +30,13 @@ const profile = machine({
       on: { save: "saving", reset: "editing", edit: "editing" },
     },
     saving: {
-      view: stack({ id: "root", gap: space(3), children: [...fields, text({ id: "saving", content: "Saving...", color: color("warning") })] }),
+      view: stack({ id: "root", padding: space(4), gap: space(3), children: [...fields, text({ id: "saving", content: "Saving...", color: color("warning") })] }),
       on: { done: "saved", edit: "saving" },
     },
     saved: {
       view: stack({
         id: "root",
+        padding: space(4),
         gap: space(3),
         children: [
           ...fields,

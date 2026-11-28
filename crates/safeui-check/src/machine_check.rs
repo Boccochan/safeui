@@ -88,8 +88,10 @@ fn size(n: &Node) -> (f64, f64) {
         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
-        Kind::Stack => flow_size(n, false),
-        Kind::Row => flow_size(n, true),
+        Kind::Stack | Kind::Row => {
+            let (w, h) = flow_size(n, n.kind == Kind::Row);
+            (w + 2.0 * n.padding, h + 2.0 * n.padding)
+        }
         Kind::Layer => {
             let (cw, ch) = layer_content(n);
             (n.width.unwrap_or(cw), n.height.unwrap_or(ch))
@@ -103,18 +105,30 @@ pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>
     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
     match n.kind {
         Kind::Stack => {
-            let mut cy = y;
+            let mut cy = y + n.padding;
+            let inner_w = w - 2.0 * n.padding;
             for c in flow_children(n) {
                 let cw = size(c).0;
-                layout_flow(c, x + align_offset(&n.align, w, cw), cy, out);
+                layout_flow(
+                    c,
+                    x + n.padding + align_offset(&n.align, inner_w, cw),
+                    cy,
+                    out,
+                );
                 cy += size(c).1 + n.gap;
             }
         }
         Kind::Row => {
-            let mut cx = x;
+            let mut cx = x + n.padding;
+            let inner_h = h - 2.0 * n.padding;
             for c in flow_children(n) {
                 let ch = size(c).1;
-                layout_flow(c, cx, y + align_offset(&n.align, h, ch), out);
+                layout_flow(
+                    c,
+                    cx,
+                    y + n.padding + align_offset(&n.align, inner_h, ch),
+                    out,
+                );
                 cx += size(c).0 + n.gap;
             }
         }

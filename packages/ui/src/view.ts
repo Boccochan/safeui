@@ -6,6 +6,8 @@ export type StackView = {
   readonly kind: "stack";
   readonly id: string;
   readonly gap: SpaceToken;
+  /** Space inside the box around the children. */
+  readonly padding?: SpaceToken;
   /** Horizontal alignment of children (default start). */
   readonly align?: Align;
   readonly background?: ColorToken;
@@ -16,6 +18,7 @@ export type RowView = {
   readonly kind: "row";
   readonly id: string;
   readonly gap: SpaceToken;
+  readonly padding?: SpaceToken;
   /** Vertical alignment of children (default start). */
   readonly align?: Align;
   readonly background?: ColorToken;

@@ -45,7 +45,7 @@ export function renderToHtml(v: View, theme: Theme = defaultTheme): string {
       const dir = v.kind === "row" ? "row" : "column";
       const bg = v.background ? `;background:${col(v.background)}` : "";
       const items = { start: "flex-start", center: "center", end: "flex-end" }[v.align ?? "start"];
-      const css = `display:flex;flex-direction:${dir};align-items:${items};width:max-content;gap:${v.gap}px${bg}`;
+      const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}`;
       // Layers are overlays: emitted after the flow content, outside the flex box.
       const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
       const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");

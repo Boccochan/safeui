@@ -283,6 +283,9 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
     match kind {
         Kind::Stack | Kind::Row => {
             n.gap = number(field(m, "gap", at)?, at)?;
+            if let Some(v) = m.get("padding") {
+                n.padding = number(v, at)?;
+            }
             if let Some(v) = m.get("align") {
                 n.align = string(v, at)?;
                 if !matches!(n.align.as_str(), "start" | "center" | "end") {

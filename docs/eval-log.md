@@ -25,3 +25,14 @@ Gallery of round-1 screens showed: invisible modal/toast boxes, toast overlappin
 - examples/screens/{login,confirm,profile}.ts are clean, and all 88 predicted rectangles match Edge.
 Not re-run with fresh agents yet (costs money); the new vocabulary is untested by an AI author.
 Known visual limits: no vertical centring/alignment inside rows, no column alignment between rows, no text wrapping.
+
+## 2026-11-28 round 3: fresh agents, new vocabulary
+Same three tasks, written by new sub-agents using row/input/layer styling/scrim/after.
+Result: all three exit 0 on the FIRST check run (3 runs total, 0 diagnostics); independent re-check and the browser oracle (70 rectangles) agree, and the rendered screens look designed (coloured buttons, inputs, scrim + bordered dialog, toasts that do not cover the form).
+Observations from the agents:
+- A clean pass does not tell an author that overlays stay clear of content; two agents said they could not verify it. (The checker does test it; the message is not surfaced when nothing fails.)
+- Inputs have no `value`; typing is only an event (statechart cannot hold the text).
+- No text size/weight, no borders/radius on rows.
+- The scrim makes covered buttons inert, so SUI0107 deliberately does not fire for them (one agent expected it to).
+Added after the round: stack/row `align`, text `cols` (SUI0109), stack/row `padding`.
+Caveat: only 3 tasks x 1 run, all written by the same model family as the library's author; this is evidence of usability, not a success rate.

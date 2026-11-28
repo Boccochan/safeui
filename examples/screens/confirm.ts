@@ -10,12 +10,13 @@ const confirm = machine({
   initial: "list",
   states: {
     list: {
-      view: stack({ id: "root", gap: space(3), children: [heading, ...rows] }),
+      view: stack({ id: "root", padding: space(4), gap: space(3), children: [heading, ...rows] }),
       on: { ask: "confirming" },
     },
     confirming: {
       view: stack({
         id: "root",
+        padding: space(4),
         gap: space(3),
         children: [
           heading,
