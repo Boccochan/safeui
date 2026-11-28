@@ -842,6 +842,37 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     }
                     continue;
                 }
+                // a plain string key (input, toggle) takes a literal or the pressed button's arg
+                if m.context.contains_key(key) && !m.ints.contains_key(key) {
+                    let mut all = Vec::new();
+                    collect_all(&s.view, &mut all);
+                    let bad: Option<(u32, String)> = if op == "$arg" {
+                        all.iter()
+                            .filter(|n| n.kind == Kind::Button && &n.on_press == event)
+                            .find(|b| b.arg.is_none())
+                            .map(|b| {
+                                (
+                                    b.offset,
+                                    format!("button `{}` sends `{event}` without an `arg`", b.id),
+                                )
+                            })
+                    } else if op.starts_with('=') {
+                        None
+                    } else {
+                        Some((s.offset, format!("`{op}` cannot add to the string `{key}`; assign a text, e.g. set: {{ {key}: \"\" }}")))
+                    };
+                    if let Some((offset, msg)) = bad {
+                        emit(
+                            "SUI0123",
+                            Severity::Error,
+                            offset,
+                            format!("`set` of event `{event}` in state `{name}`: {msg}"),
+                            "use a text literal (\"\" clears an input, \"on\" switches a toggle on) or \"$arg\"".into(),
+                            vec![],
+                        );
+                    }
+                    continue;
+                }
                 if op == "$arg" {
                     let mut all = Vec::new();
                     collect_all(&s.view, &mut all);

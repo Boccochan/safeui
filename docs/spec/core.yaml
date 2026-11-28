@@ -170,3 +170,5 @@
   summary: "`safeui.rules.yaml` (the project rules) and `examples/rules.yaml` (used by examples, the oracle and the review job) must have identical content, so the two copies cannot drift; a test compares them."
 - id: SUI-SPEC-ORACLE-TS
   summary: "The oracle, gallery and review scripts strip TypeScript type annotations (node:module stripTypeScriptTypes) before evaluating a screen, so a screen the checker accepts with type annotations can also be rendered and compared."
+- id: SUI-SPEC-M-SET-STRING
+  summary: "`set` also works on plain string context keys (inputs, toggles, flags): a text literal (\"\" clears an input, \"on\" turns a toggle on) or \"$arg\" (every button that sends the event must have an `arg`); \"+n\"/\"-n\" on a string is SUI0123. This matches the runtime `applyEvent`, which already assigned string keys. The checker used to reject it, so an input could not be cleared after Send."
