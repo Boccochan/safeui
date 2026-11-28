@@ -714,3 +714,24 @@ fn fill_and_justify_lay_out_against_the_viewport() {
         .any(|d| d.code == "SUI0119"));
     assert!(check_source("s.ts", &src, &rules).is_empty());
 }
+
+#[test]
+fn anchored_layer_hangs_off_its_anchor() {
+    // SUI-SPEC-M-ANCHOR
+    let rules = rules_with_layers();
+    let src = read("examples/screens/dropdown.ts");
+    let l = safeui_check::machine_layouts("d.ts", &src, &rules);
+    let open = l.iter().find(|s| s.state == "open").unwrap();
+    let r = |id: &str| open.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(r("menu").x, r("more").x);
+    assert_eq!(r("menu").y, r("more").y + r("more").h + 4.0);
+    assert!(check_source("d.ts", &src, &rules).is_empty());
+    let missing = src.replace("anchor: \"more\"", "anchor: \"nope\"");
+    assert!(check_source("d.ts", &missing, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0120"));
+    let covering = src.replace("mayCover: [\"body\", \"delete\"], ", "");
+    assert!(check_source("d.ts", &covering, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0100"));
+}
