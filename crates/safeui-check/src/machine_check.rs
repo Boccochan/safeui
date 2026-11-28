@@ -184,7 +184,8 @@ fn size(n: &Node) -> (f64, f64) {
         ),
         Kind::Stack | Kind::Row => {
             let (w, h) = flow_size(n, n.kind == Kind::Row);
-            (w + 2.0 * n.padding, h + 2.0 * n.padding)
+            // a `fillHeight` root gets the viewport height through `height` (see layout_flow)
+            (w + 2.0 * n.padding, n.height.unwrap_or(h + 2.0 * n.padding))
         }
         Kind::Layer => {
             let (cw, ch) = layer_content(n);
@@ -195,8 +196,20 @@ fn size(n: &Node) -> (f64, f64) {
 
 /// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.
 /// A `fill` root is as wide as the viewport `vw` (SUI-SPEC-M-FILL).
-pub fn layout_flow(n: &Node, x: f64, y: f64, vw: f64, out: &mut Vec<(String, Kind, Rect)>) {
-    layout_node(n, x, y, n.fill.then_some(vw), out);
+pub fn layout_flow(
+    n: &Node,
+    x: f64,
+    y: f64,
+    (vw, vh): (f64, f64),
+    out: &mut Vec<(String, Kind, Rect)>,
+) {
+    if n.fill_height {
+        let mut root = n.clone();
+        root.height = Some(vh);
+        layout_node(&root, x, y, n.fill.then_some(vw), out);
+    } else {
+        layout_node(n, x, y, n.fill.then_some(vw), out);
+    }
 }
 
 /// Widths a row gives its children: fill children share what is left after the others and the gaps.
@@ -221,9 +234,20 @@ fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String,
     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
     match n.kind {
         Kind::Stack => {
-            let mut cy = y + n.padding;
             let inner_w = w - 2.0 * n.padding;
-            for c in flow_children(n) {
+            let inner_h = h - 2.0 * n.padding;
+            let kids: Vec<&Node> = flow_children(n).collect();
+            let used: f64 = kids.iter().map(|c| size(c).1).sum::<f64>()
+                + n.gap * kids.len().saturating_sub(1) as f64;
+            let free = (inner_h - used).max(0.0);
+            // vertical distribution only has room to move in a stack with a definite height
+            let (mut cy, extra) = match n.justify.as_str() {
+                "end" => (y + n.padding + free, 0.0),
+                "center" => (y + n.padding + free / 2.0, 0.0),
+                "between" if kids.len() > 1 => (y + n.padding, free / (kids.len() - 1) as f64),
+                _ => (y + n.padding, 0.0),
+            };
+            for c in kids {
                 let cw = if c.fill { inner_w } else { size(c).0 };
                 layout_node(
                     c,
@@ -232,7 +256,7 @@ fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String,
                     c.fill.then_some(cw),
                     out,
                 );
-                cy += size(c).1 + n.gap;
+                cy += size(c).1 + n.gap + extra;
             }
         }
         Kind::Row => {
@@ -795,6 +819,35 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0125: `fillHeight` only on the root stack, and the content must fit the viewport height.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all.iter().filter(|n| n.fill_height) {
+            if n.id != s.view.id {
+                emit(
+                    "SUI0125",
+                    Severity::Error,
+                    n.offset,
+                    format!("`fillHeight` on `{}` is only supported on the root stack of a state (`{}`), in state `{name}`", n.id, s.view.id),
+                    "move `fillHeight` to the root stack and use `justify` to place its children".into(),
+                    vec![],
+                );
+            } else {
+                let natural = flow_size(n, false).1 + 2.0 * n.padding;
+                if natural > f64::from(rules.viewport.height) {
+                    emit(
+                        "SUI0125",
+                        Severity::Error,
+                        n.offset,
+                        format!("the content of `{}` is {natural}px tall but the viewport is {}px, in state `{name}`", n.id, rules.viewport.height),
+                        "shorten the content or drop `fillHeight`".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     // SUI0124: int-dependent text must be statically checkable (fixed cols, int keys, few values).
     for (name, s) in &m.states {
         let mut all = Vec::new();
@@ -934,7 +987,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         for (_, suffix, vview, _) in view_variants(&s.view, &m.context, &m.ints, &m.choices) {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
-            layout_flow(&vview, 0.0, 0.0, vw, &mut flow);
+            layout_flow(&vview, 0.0, 0.0, (vw, vh), &mut flow);
             // SUI0118: base content wider than the viewport (SUI-SPEC-M-OVERFLOW).
             if let Some((id, _, r)) = flow.iter().find(|(_, _, r)| r.x + r.w > vw) {
                 let leaves: Vec<String> = flow
@@ -1122,7 +1175,7 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                 .into_iter()
                 .map(move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
-                    layout_flow(&view, 0.0, 0.0, vw, &mut flow);
+                    layout_flow(&view, 0.0, 0.0, (vw, vh), &mut flow);
                     let flow_ref = flow.clone();
                     let mut nodes: Vec<(String, Rect)> =
                         flow.into_iter().map(|(id, _, r)| (id, r)).collect();

@@ -310,6 +310,8 @@ pub struct Node {
     pub max: Option<f64>,
     /// stack/row stretches to the available width (SUI-SPEC-M-FILL).
     pub fill: bool,
+    /// A root stack as tall as the viewport (SUI-SPEC-M-FILL-HEIGHT).
+    pub fill_height: bool,
     /// Row main-axis distribution: start (default), center, end or between.
     pub justify: String,
     /// Event an input sends when edited.
@@ -402,6 +404,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         value: None,
         max: None,
         fill: false,
+        fill_height: false,
         justify: "start".into(),
         on_input: None,
         bind: None,
@@ -426,12 +429,16 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             if let Some(Value::Bool(b)) = m.get("fill") {
                 n.fill = *b;
             }
+            if let Some(Value::Bool(b)) = m.get("fillHeight") {
+                if kind != Kind::Stack {
+                    return unsupported(at, "`fillHeight` is for stacks");
+                }
+                n.fill_height = *b;
+            }
             if let Some(v) = m.get("justify") {
                 n.justify = string(v, at)?;
-                if kind != Kind::Row
-                    || !matches!(n.justify.as_str(), "start" | "center" | "end" | "between")
-                {
-                    return unsupported(at, "`justify` is for rows: start, center, end or between");
+                if !matches!(n.justify.as_str(), "start" | "center" | "end" | "between") {
+                    return unsupported(at, "`justify` must be start, center, end or between");
                 }
             }
             if let Some(v) = m.get("align") {

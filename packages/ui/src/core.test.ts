@@ -276,3 +276,9 @@ test("SUI-SPEC-M-COMPACT: compact buttons render narrower and shorter", async ()
   assert.match(compact, /width:32px;height:32px/);
   assert.match(renderToHtml(button({ id: "d", label: "21", onPress: "pick" })), /width:48px;height:40px/);
 });
+
+test("SUI-SPEC-M-FILL-HEIGHT: a fillHeight stack renders as tall as the viewport with vertical justify", () => {
+  const html = renderToHtml(stack({ id: "r", fill: true, fillHeight: true, justify: "between", gap: space(0), children: [] }));
+  assert.match(html, /height:100vh/);
+  assert.match(html, /justify-content:space-between/);
+});

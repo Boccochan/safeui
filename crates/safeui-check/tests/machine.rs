@@ -1155,3 +1155,47 @@ fn compact_buttons_fit_a_seven_column_calendar() {
     assert_eq!(rr("d21").w, rr("c21").w);
     assert!(r("d21").w < r("c21").w);
 }
+
+#[test]
+fn fill_height_pins_the_last_child_to_the_bottom() {
+    // SUI-SPEC-M-FILL-HEIGHT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/chat-pinned.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    let on = l
+        .iter()
+        .find(|s| s.context.get("draft").is_some_and(|d| !d.is_empty()))
+        .unwrap();
+    let r = |id: &str| on.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(r("root").h, 640.0);
+    assert_eq!(r("top").y, 12.0, "the top group stays at the top");
+    // the composer's bottom edge sits at viewport height minus the root padding (12)
+    assert_eq!(r("composer").y + r("composer").h, 640.0 - 12.0);
+    let has = |s: &str, code: &str| {
+        check_source("c.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    assert!(has(
+        &src.replace(
+            "id: \"top\", fill: true,",
+            "id: \"top\", fill: true, fillHeight: true,"
+        ),
+        "SUI0125"
+    ));
+    // content taller than the viewport cannot fill it: 40 bubbles do not fit in 640px
+    let rows = (0..40)
+        .map(|i| format!("text({{ id: \"x{i}\", content: \"line\" }})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let tall = src.replace(
+        "text({ id: \"title\", content: \"Aiko\", variant: \"heading\" }),",
+        &format!("{rows},"),
+    );
+    assert!(has(&tall, "SUI0125"));
+}
