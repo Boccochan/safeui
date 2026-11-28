@@ -133,7 +133,7 @@ fn eval_call(c: &CallExpression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Va
     match (name, arg) {
         ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
-        ("stack" | "text" | "button" | "layer", Value::Obj(at, mut map)) => {
+        ("stack" | "row" | "text" | "button" | "input" | "layer", Value::Obj(at, mut map)) => {
             map.insert("kind".into(), Value::Str(name.into()));
             Ok(Value::Obj(at, map))
         }
@@ -176,8 +176,10 @@ pub struct State {
 #[derive(Debug, Clone, PartialEq)]
 pub enum Kind {
     Stack,
+    Row,
     Text,
     Button,
+    Input,
     Layer,
 }
 
@@ -192,9 +194,19 @@ pub struct Node {
     pub label: String,
     pub layer: String,
     pub place: String,
-    pub width: f64,
-    pub height: f64,
+    /// Layer size; `None` means auto-size to content.
+    pub width: Option<f64>,
+    pub height: Option<f64>,
     pub may_cover: Vec<String>,
+    /// `mayCover: "all"`.
+    pub cover_all: bool,
+    /// Layer draws a backdrop over the whole viewport; implies covering everything.
+    pub scrim: bool,
+    pub padding: f64,
+    /// Input width in display cells.
+    pub cols: Option<f64>,
+    /// Event an input sends when edited.
+    pub on_input: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -237,6 +249,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "stack" => Kind::Stack,
         "text" => Kind::Text,
         "button" => Kind::Button,
+        "row" => Kind::Row,
+        "input" => Kind::Input,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -248,18 +262,31 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         label: String::new(),
         layer: String::new(),
         place: String::new(),
-        width: 0.0,
-        height: 0.0,
+        width: None,
+        height: None,
         may_cover: vec![],
+        cover_all: false,
+        scrim: false,
+        padding: 0.0,
+        cols: None,
+        on_input: None,
         on_press: String::new(),
     };
-    if matches!(kind, Kind::Stack | Kind::Layer) {
+    if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
         if let Some(Value::Arr(items)) = m.get("children") {
             n.children = items.iter().map(node).collect::<Result<_, _>>()?;
         }
     }
     match kind {
-        Kind::Stack => n.gap = number(field(m, "gap", at)?, at)?,
+        Kind::Stack | Kind::Row => n.gap = number(field(m, "gap", at)?, at)?,
+        Kind::Input => {
+            if let Some(v) = m.get("cols") {
+                n.cols = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("onInput") {
+                n.on_input = Some(string(v, at)?);
+            }
+        }
         Kind::Text => n.label = string(field(m, "content", at)?, at)?,
         Kind::Button => {
             n.label = string(field(m, "label", at)?, at)?;
@@ -268,13 +295,31 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         Kind::Layer => {
             n.layer = string(field(m, "layer", at)?, at)?;
             n.place = string(field(m, "place", at)?, at)?;
-            n.width = number(field(m, "width", at)?, at)?;
-            n.height = number(field(m, "height", at)?, at)?;
-            if let Some(Value::Arr(ids)) = m.get("mayCover") {
-                n.may_cover = ids
-                    .iter()
-                    .map(|i| string(i, at))
-                    .collect::<Result<_, _>>()?;
+            if let Some(v) = m.get("width") {
+                n.width = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("height") {
+                n.height = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("padding") {
+                n.padding = number(v, at)?;
+            }
+            if let Some(v) = m.get("gap") {
+                n.gap = number(v, at)?;
+            }
+            if let Some(Value::Bool(b)) = m.get("scrim") {
+                n.scrim = *b;
+            }
+            match m.get("mayCover") {
+                Some(Value::Arr(ids)) => {
+                    n.may_cover = ids
+                        .iter()
+                        .map(|i| string(i, at))
+                        .collect::<Result<_, _>>()?;
+                }
+                Some(Value::Str(s)) if s == "all" => n.cover_all = true,
+                Some(_) => return unsupported(at, "`mayCover` must be an array of ids or \"all\""),
+                None => {}
             }
         }
     }

@@ -231,6 +231,7 @@ fn oracle() -> ExitCode {
             "examples/dynamic-ok",
             "examples/dynamic-bad",
             "examples/dynamic-cjk",
+            "examples/screens",
         ])
         .current_dir(&root)
         .output();

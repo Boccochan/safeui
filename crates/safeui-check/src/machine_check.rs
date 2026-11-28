@@ -1,5 +1,5 @@
 //! T2 statechart checks and T3 layout/occlusion checks
-//! (SUI-SPEC-M-STATE, SUI-SPEC-M-LAYOUT, SUI-SPEC-M-OCCLUSION).
+//! (SUI-SPEC-M-STATE, SUI-SPEC-M-LAYOUT, SUI-SPEC-M-OCCLUSION, SUI-SPEC-M-EVENTS, SUI-SPEC-M-AFTER).
 
 use crate::locate;
 use crate::model::{Kind, Machine, Node};
@@ -22,6 +22,10 @@ impl Rect {
 }
 
 const MARGIN: f64 = 16.0;
+const TEXT_H: f64 = 20.0;
+const BUTTON_H: f64 = 40.0;
+const INPUT_H: f64 = 40.0;
+const DEFAULT_INPUT_COLS: f64 = 20.0;
 
 /// Display cells: East Asian wide characters and emoji take 2, everything else 1.
 /// Must stay identical to `cells` in packages/ui/src/render.ts (SUI-SPEC-M-LAYOUT).
@@ -43,35 +47,76 @@ pub fn cells(s: &str) -> f64 {
         .sum()
 }
 
-fn size(n: &Node) -> (f64, f64) {
-    let chars = cells(&n.label);
-    match n.kind {
-        Kind::Text => (8.0 * chars, 20.0),
-        Kind::Button => (8.0 * chars + 32.0, 40.0),
-        Kind::Stack => {
-            let flow: Vec<_> = n
-                .children
-                .iter()
-                .filter(|c| c.kind != Kind::Layer)
-                .collect();
-            let w = flow.iter().map(|c| size(c).0).fold(0.0, f64::max);
-            let gaps = n.gap * flow.len().saturating_sub(1) as f64;
-            (w, flow.iter().map(|c| size(c).1).sum::<f64>() + gaps)
-        }
-        Kind::Layer => (n.width, n.height),
+/// Children that take part in flow layout (layers are overlays).
+fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {
+    n.children.iter().filter(|c| c.kind != Kind::Layer)
+}
+
+fn flow_size(n: &Node, row: bool) -> (f64, f64) {
+    let kids: Vec<(f64, f64)> = flow_children(n).map(size).collect();
+    let gaps = n.gap * kids.len().saturating_sub(1) as f64;
+    if row {
+        (
+            kids.iter().map(|k| k.0).sum::<f64>() + gaps,
+            kids.iter().map(|k| k.1).fold(0.0, f64::max),
+        )
+    } else {
+        (
+            kids.iter().map(|k| k.0).fold(0.0, f64::max),
+            kids.iter().map(|k| k.1).sum::<f64>() + gaps,
+        )
     }
 }
 
-/// Flow layout of the base view; layers are skipped (they are overlays).
+/// Content size a layer needs (children as a column plus padding on both sides).
+fn layer_content(n: &Node) -> (f64, f64) {
+    let (w, h) = flow_size(n, false);
+    (w + 2.0 * n.padding, h + 2.0 * n.padding)
+}
+
+fn size(n: &Node) -> (f64, f64) {
+    match n.kind {
+        Kind::Text => (8.0 * cells(&n.label), TEXT_H),
+        Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
+        Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
+        Kind::Stack => flow_size(n, false),
+        Kind::Row => flow_size(n, true),
+        Kind::Layer => {
+            let (cw, ch) = layer_content(n);
+            (n.width.unwrap_or(cw), n.height.unwrap_or(ch))
+        }
+    }
+}
+
+/// Flow layout; layers are skipped (they are overlays) and handled by `layout_layer_children`.
 pub fn layout_flow(n: &Node, x: f64, y: f64, out: &mut Vec<(String, Kind, Rect)>) {
     let (w, h) = size(n);
     out.push((n.id.clone(), n.kind.clone(), Rect { x, y, w, h }));
-    if n.kind == Kind::Stack {
-        let mut cy = y;
-        for c in n.children.iter().filter(|c| c.kind != Kind::Layer) {
-            layout_flow(c, x, cy, out);
-            cy += size(c).1 + n.gap;
+    match n.kind {
+        Kind::Stack => {
+            let mut cy = y;
+            for c in flow_children(n) {
+                layout_flow(c, x, cy, out);
+                cy += size(c).1 + n.gap;
+            }
         }
+        Kind::Row => {
+            let mut cx = x;
+            for c in flow_children(n) {
+                layout_flow(c, cx, y, out);
+                cx += size(c).0 + n.gap;
+            }
+        }
+        _ => {}
+    }
+}
+
+/// Lay out a placed layer's children inside its padding box as a column.
+fn layout_layer_children(l: &Node, rect: &Rect, out: &mut Vec<(String, Kind, Rect)>) {
+    let mut cy = rect.y + l.padding;
+    for c in flow_children(l) {
+        layout_flow(c, rect.x + l.padding, cy, out);
+        cy += size(c).1 + l.gap;
     }
 }
 
@@ -85,7 +130,7 @@ fn collect_layers<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
 }
 
 fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
-    let (w, h) = (l.width, l.height);
+    let (w, h) = size(l);
     let (x, y) = match l.place.as_str() {
         "top-start" => (MARGIN, MARGIN),
         "top-end" => (vw - w - MARGIN, MARGIN),
@@ -97,21 +142,32 @@ fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
     Some(Rect { x, y, w, h })
 }
 
-fn collect_buttons<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
-    if n.kind == Kind::Button {
-        out.push(n);
-    }
-    for c in &n.children {
-        collect_buttons(c, out);
-    }
-}
-
 fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>) {
     if !seen.insert(n.id.clone()) {
         dup.insert(n.id.clone());
     }
     for c in &n.children {
         collect_ids(c, seen, dup);
+    }
+}
+
+fn collect_interactive<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+    if matches!(n.kind, Kind::Button | Kind::Input) {
+        out.push(n);
+    }
+    for c in &n.children {
+        collect_interactive(c, out);
+    }
+}
+
+fn kind_name(k: &Kind) -> &'static str {
+    match k {
+        Kind::Button => "button",
+        Kind::Input => "input",
+        Kind::Text => "text",
+        Kind::Stack => "stack",
+        Kind::Row => "row",
+        Kind::Layer => "layer",
     }
 }
 
@@ -142,6 +198,19 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
         }
     }
     out
+}
+
+/// Ids a layer covers on purpose; `None` means "everything" (mayCover "all" or a scrim).
+fn covers(l: &Node) -> Option<&[String]> {
+    if l.cover_all || l.scrim {
+        None
+    } else {
+        Some(&l.may_cover)
+    }
+}
+
+fn subtree_has(n: &Node, id: &str) -> bool {
+    n.id == id || n.children.iter().any(|c| subtree_has(c, id))
 }
 
 pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
@@ -206,26 +275,38 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 );
             }
         }
-        // SUI-SPEC-M-EVENTS: every button must send an event this state handles.
-        let mut buttons = Vec::new();
-        collect_buttons(&s.view, &mut buttons);
-        // Buttons a layer intentionally covers (e.g. behind a modal) are inert, so exempt them.
-        let mut covered_layers = Vec::new();
-        collect_layers(&s.view, &mut covered_layers);
-        let covered: BTreeSet<&String> = covered_layers
-            .iter()
-            .flat_map(|l| l.may_cover.iter())
-            .collect();
-        for b in buttons {
-            if !covered.contains(&b.id) && !s.on.contains_key(&b.on_press) {
-                emit(
-                    "SUI0107",
-                    Severity::Error,
-                    b.offset,
-                    format!("button `{}` sends `{}`, which state `{name}` does not handle", b.id, b.on_press),
-                    format!("add `{}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op), or change onPress", b.on_press),
-                    vec![],
-                );
+        // SUI-SPEC-M-EVENTS: every button (and input with onInput) must send an event this state
+        // handles, unless a layer covers it on purpose (then it is inert).
+        let mut interactive = Vec::new();
+        collect_interactive(&s.view, &mut interactive);
+        let mut layers = Vec::new();
+        collect_layers(&s.view, &mut layers);
+        let inert = |id: &String| {
+            layers.iter().any(|l| match covers(l) {
+                None => !subtree_has(l, id),
+                Some(ids) => ids.contains(id),
+            })
+        };
+        for b in interactive {
+            let event = match b.kind {
+                Kind::Button => Some(&b.on_press),
+                _ => b.on_input.as_ref(),
+            };
+            if let Some(event) = event {
+                if !inert(&b.id) && !s.on.contains_key(event) {
+                    emit(
+                        "SUI0107",
+                        Severity::Error,
+                        b.offset,
+                        format!(
+                            "{} `{}` sends `{event}`, which state `{name}` does not handle",
+                            kind_name(&b.kind),
+                            b.id
+                        ),
+                        format!("add `{event}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op), or change the event name"),
+                        vec![],
+                    );
+                }
             }
         }
         let (mut seen, mut dup) = (BTreeSet::new(), BTreeSet::new());
@@ -303,16 +384,39 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     repro.clone(),
                 );
             }
-            for (id, kind, r) in &flow {
-                if *kind == Kind::Button && rect.overlaps(r) && !l.may_cover.contains(id) {
-                    emit(
-                        "SUI0100",
-                        Severity::Error,
-                        l.offset,
-                        format!("layer `{}` covers button `{id}` in state `{name}`", l.id),
-                        format!("move or shrink the layer, or add \"{id}\" to its mayCover if covering is intended"),
-                        repro.clone(),
-                    );
+            // SUI0108: explicit size smaller than the content.
+            let (cw, ch) = layer_content(l);
+            if cw > rect.w || ch > rect.h {
+                emit(
+                    "SUI0108",
+                    Severity::Error,
+                    l.offset,
+                    format!(
+                        "layer `{}` content needs {cw}x{ch} but the layer is {}x{} in state `{name}`",
+                        l.id, rect.w, rect.h
+                    ),
+                    "omit width/height to size the layer to its content, or enlarge it".into(),
+                    repro.clone(),
+                );
+            }
+            // SUI0100: occlusion of base-view leaves (button, input, text).
+            if let Some(allowed) = covers(l) {
+                for (id, kind, r) in &flow {
+                    let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
+                    if leaf && rect.overlaps(r) && !allowed.contains(id) {
+                        emit(
+                            "SUI0100",
+                            Severity::Error,
+                            l.offset,
+                            format!(
+                                "layer `{}` covers {} `{id}` in state `{name}`",
+                                l.id,
+                                kind_name(kind)
+                            ),
+                            format!("move or shrink the layer, or add \"{id}\" to its mayCover (or use mayCover: \"all\" / scrim: true for a modal) if covering is intended"),
+                            repro.clone(),
+                        );
+                    }
                 }
             }
         }
@@ -326,7 +430,7 @@ pub struct StateLayout {
     pub machine: String,
     pub state: String,
     pub nodes: Vec<(String, Rect)>,
-    /// child id -> parent id (the containing stack or layer).
+    /// child id -> parent id (the containing stack, row or layer).
     pub parents: BTreeMap<String, String>,
 }
 
@@ -337,7 +441,7 @@ fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
     }
 }
 
-/// Flow nodes plus placed layers, per state, in sorted state order.
+/// Flow nodes plus placed layers and their children, per state, in sorted state order.
 pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     let (vw, vh) = (
         f64::from(rules.viewport.width),
@@ -355,6 +459,9 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
             for l in layers {
                 if let Some(r) = place(l, vw, vh) {
                     nodes.push((l.id.clone(), r));
+                    let mut inner = Vec::new();
+                    layout_layer_children(l, &r, &mut inner);
+                    nodes.extend(inner.into_iter().map(|(id, _, r)| (id, r)));
                 }
             }
             let mut parents = BTreeMap::new();

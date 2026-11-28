@@ -67,3 +67,19 @@ test("SUI-SPEC-M-AFTER: timeouts count as transitions for reachability", () => {
   });
   assert.deepEqual(reachable(t), ["a", "b"]);
 });
+
+test("SUI-SPEC-UI-RENDER: row, input and layer boxes render with fixed geometry and theme colours", async () => {
+  const { row, input, layer, defaultTheme } = await import("./index.ts");
+  const r = row({ id: "r", gap: space(2), children: [text({ id: "a", content: "ab" }), input({ id: "i", cols: 10, placeholder: "p", onInput: "edit" })] });
+  const html = renderToHtml(r);
+  assert.match(html, /flex-direction:row/);
+  assert.match(html, /width:96px/); // 8*10 + 16
+  assert.match(html, /data-safeui-on-input="edit"/);
+  const l = layer({ id: "l", layer: "modal", place: "center", padding: space(4), gap: space(2), background: color("primary"), scrim: true, children: [] });
+  const lh = renderToHtml(l, { ...defaultTheme, primary: "#123456" });
+  assert.match(lh, /data-safeui-scrim/);
+  assert.match(lh, /background:#123456/);
+  assert.match(lh, /padding:16px/);
+  assert.match(lh, /width:max-content/);
+  assert.deepEqual(duplicateIds(r), []);
+});

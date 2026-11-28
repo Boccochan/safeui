@@ -67,3 +67,9 @@
   summary: "SUI0107 (error): a button in a state's view (including inside layers) sends an event that the state's `on` does not handle. Use the state itself as the target for a deliberate no-op. Buttons that a layer lists in mayCover in that state are exempt (they are intentionally inert)."
 - id: SUI-SPEC-M-AFTER
   summary: "A state may declare `after: { ms, to }` (a timeout as data; the library has no timers). `to` must be a declared state (SUI0102) and counts as a transition for reachability, with repro step `after <ms>ms -> <state>`."
+- id: SUI-SPEC-RULES-COLORS
+  summary: "rules.yaml may map palette names to CSS hex colours in `colors`; the layout JSON carries them so renderers can paint tokens. Lint: keys must be palette names, values hex (#rgb, #rrggbb, #rrggbbaa), and when colors is non-empty every palette name needs an entry."
+- id: SUI-SPEC-M-ROW-INPUT
+  summary: "row lays children out horizontally (width = sum + gaps, height = tallest child). input is a fixed box: width 8*cols+16 (default cols 20), height 40; it is interactive for occlusion, and if it declares onInput the state must handle that event (SUI0107)."
+- id: SUI-SPEC-M-LAYER-BOX
+  summary: "A layer lays its children out as a column inside `padding` with `gap`; omitted width/height auto-size to content (content + 2*padding); an explicit size smaller than the content is SUI0108. `scrim: true` or `mayCover: \"all\"` covers everything on purpose (base buttons become inert); otherwise mayCover lists ids. Text, button and input in the base view are all occlusion targets."

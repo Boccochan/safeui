@@ -25,7 +25,7 @@ fn read(rel: &str) -> String {
 fn bad_example_reports_occlusion_with_repro_path_and_orphan_state() {
     // SUI-SPEC-M-OCCLUSION, SUI-SPEC-M-STATE
     let d = run(&read("examples/dynamic-bad/checkout.ts"));
-    assert_eq!(codes(&d), vec!["SUI0100", "SUI0101"]);
+    assert_eq!(codes(&d), vec!["SUI0100", "SUI0100", "SUI0101"]);
     let occ = d.iter().find(|x| x.code == "SUI0100").unwrap();
     assert!(occ
         .message
@@ -43,8 +43,10 @@ fn ok_example_is_clean() {
 #[test]
 fn may_cover_allows_intentional_overlap() {
     // SUI-SPEC-M-OCCLUSION
-    let src = read("examples/dynamic-bad/checkout.ts")
-        .replace("children: []", "mayCover: [\"pay\"], children: []");
+    let src = read("examples/dynamic-bad/checkout.ts").replace(
+        "children: []",
+        "mayCover: [\"pay\", \"title\"], children: []",
+    );
     assert_eq!(codes(&run(&src)), vec!["SUI0101"]);
 }
 
@@ -92,8 +94,9 @@ fn const_references_are_resolved_and_still_checked() {
     // SUI-SPEC-M-CONST
     let src = read("examples/dynamic-const/checkout.ts");
     let d = run(&src);
-    assert_eq!(codes(&d), vec!["SUI0100"], "{d:?}");
+    assert_eq!(codes(&d), vec!["SUI0100", "SUI0100"], "{d:?}");
     assert!(d[0].message.contains("`notice` covers button `pay`"));
+    assert!(d[1].message.contains("`notice` covers text `title`"));
     // Moving the layer fixes it, proving the const was really evaluated.
     assert!(run(&src.replace("top-start", "bottom-end")).is_empty());
 }
@@ -168,7 +171,101 @@ fn buttons_covered_on_purpose_need_no_handler() {
         .replace("dismiss: \"idle\", pay: \"toast\"", "dismiss: \"idle\"")
         .replace(
             "place: \"bottom-end\"",
-            "place: \"top-start\", mayCover: [\"pay\"]",
+            "place: \"top-start\", mayCover: [\"pay\", \"title\"]",
         );
     assert!(run(&src).is_empty(), "{:?}", run(&src));
+}
+
+fn screen(name: &str) -> String {
+    read(&format!("examples/screens/{name}.ts"))
+}
+
+fn rules_with_layers() -> safeui_rules::Rules {
+    safeui_rules::parse(&read("examples/rules.yaml")).unwrap()
+}
+
+#[test]
+fn real_screens_are_clean() {
+    // SUI-SPEC-M-LAYER-BOX
+    for s in ["login", "confirm", "profile"] {
+        let d = check_source(&format!("{s}.ts"), &screen(s), &rules_with_layers());
+        assert!(d.is_empty(), "{s}: {d:?}");
+    }
+}
+
+#[test]
+fn text_and_inputs_can_be_covered_too() {
+    // SUI-SPEC-M-LAYER-BOX
+    let src = screen("login").replace("place: \"bottom-end\"", "place: \"top-start\"");
+    let d = check_source("login.ts", &src, &rules_with_layers());
+    let msgs: Vec<_> = d.iter().map(|x| x.message.clone()).collect();
+    assert!(
+        msgs.iter().any(|m| m.contains("covers text `title`")),
+        "{msgs:?}"
+    );
+    assert!(
+        msgs.iter().any(|m| m.contains("covers input `email`")),
+        "{msgs:?}"
+    );
+}
+
+#[test]
+fn scrim_and_may_cover_all_cover_everything_on_purpose() {
+    // SUI-SPEC-M-LAYER-BOX
+    let confirm = screen("confirm");
+    assert!(check_source("c.ts", &confirm, &rules_with_layers()).is_empty());
+    let no_scrim = confirm
+        .replace("scrim: true,", "")
+        .replace("place: \"center\"", "place: \"top-start\"");
+    let d = check_source("c.ts", &no_scrim, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0100" && x.message.contains("delete-1")),
+        "{d:?}"
+    );
+    let with_all = no_scrim.replace(
+        "padding: space(4),",
+        "padding: space(4), mayCover: \"all\",",
+    );
+    assert!(check_source("c.ts", &with_all, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn explicit_layer_size_smaller_than_content_is_an_error() {
+    // SUI-SPEC-M-LAYER-BOX
+    let src = screen("login").replace(
+        "place: \"bottom-end\",",
+        "place: \"bottom-end\", width: 40, height: 20,",
+    );
+    let d = check_source("login.ts", &src, &rules_with_layers());
+    assert!(d.iter().any(|x| x.code == "SUI0108"), "{d:?}");
+}
+
+#[test]
+fn input_events_must_be_handled_and_inputs_have_fixed_boxes() {
+    // SUI-SPEC-M-ROW-INPUT
+    let src = screen("profile").replace(", edit: \"editing\"", "");
+    let d = check_source("p.ts", &src, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0107" && x.message.contains("input `name`")),
+        "{d:?}"
+    );
+    let l = safeui_check::machine_layouts("p.ts", &screen("profile"), &rules_with_layers());
+    let editing = l.iter().find(|s| s.state == "editing").unwrap();
+    let name = editing.nodes.iter().find(|(id, _)| id == "name").unwrap().1;
+    assert_eq!((name.w, name.h), (8.0 * 28.0 + 16.0, 40.0));
+}
+
+#[test]
+fn rows_lay_children_out_horizontally() {
+    // SUI-SPEC-M-ROW-INPUT
+    let l = safeui_check::machine_layouts("c.ts", &screen("confirm"), &rules_with_layers());
+    let list = l.iter().find(|s| s.state == "list").unwrap();
+    let get = |id: &str| list.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (name, del) = (get("name-1"), get("delete-1"));
+    assert_eq!(name.y, del.y);
+    assert_eq!(del.x, name.x + name.w + 16.0);
+    let row = get("row-1");
+    assert_eq!(row.w, name.w + 16.0 + del.w);
 }

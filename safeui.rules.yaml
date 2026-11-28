@@ -1,5 +1,14 @@
 version: 1
-palette: [primary, surface, danger]
+palette: [primary, surface, danger, success, warning, text, white]
+colors:
+  primary: "#1a73e8"
+  surface: "#f1f3f4"
+  danger: "#d93025"
+  success: "#188038"
+  warning: "#b06000"
+  text: "#202124"
+  white: "#ffffff"
 space_steps: [0, 1, 2, 3, 4, 6, 8]
 forbidden_apis: [useEffect, useLayoutEffect, setTimeout, setInterval, document, window]
 forbidden_props: [style, className]
+layers: [base, dropdown, modal, toast]

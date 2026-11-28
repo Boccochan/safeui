@@ -100,6 +100,13 @@ pub const ALL: &[Explanation] = &[
         bad: "button({ id: 'reset', label: 'Reset', onPress: 'reset' }) in a state whose on has no `reset`",
         good: "add `reset: 'editing'` to the state's `on` (the state itself is a valid no-op target)",
     },
+    Explanation {
+        code: "SUI0108",
+        title: "layer content larger than its box",
+        why: "A layer's children (plus padding) need more room than the explicit width/height, so content would overlap or be clipped.",
+        bad: "layer({ ..., width: 40, height: 20, children: [text({ content: 'A long message' })] })",
+        good: "omit width/height so the layer sizes itself to its content",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -115,7 +122,7 @@ mod tests {
         // SUI-SPEC-CLI-EXPLAIN
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
-            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
