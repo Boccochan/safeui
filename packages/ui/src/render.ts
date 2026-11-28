@@ -69,8 +69,9 @@ export function renderToHtml(
           : parent === "row"
             ? "flex:1 1 0;min-width:0"
             : "align-self:stretch";
-      const just = v.kind === "row" && v.justify ? `;justify-content:${{ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }[v.justify]}` : "";
-      const css = `display:flex;flex-direction:${dir};align-items:${items}${just};box-sizing:border-box;${width};padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
+      const just = v.justify ? `;justify-content:${{ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }[v.justify]}` : "";
+      const tall = v.kind === "stack" && v.fillHeight ? ";height:100vh" : "";
+      const css = `display:flex;flex-direction:${dir};align-items:${items}${just}${tall};box-sizing:border-box;${width};padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
       // Layers are overlays: emitted after the flow content, outside the flex box.
       const flow = v.children.filter((c) => c.kind !== "layer").map((c) => render(c, v.kind === "row" ? "row" : "stack")).join("");
       const overlays = v.children.filter((c) => c.kind === "layer").map((c) => render(c)).join("");

@@ -31,6 +31,10 @@ export type StackView = {
   readonly when?: When;
   /** Stretch to the available width: the viewport at the root, the parent's inner width otherwise; in a `fill` row, fill children share the leftover width. */
   readonly fill?: boolean;
+  /** Root stack only: as tall as the viewport; combine with `justify` to pin children to the bottom (SUI-SPEC-M-FILL-HEIGHT). */
+  readonly fillHeight?: boolean;
+  /** Vertical distribution of children in a `fillHeight` stack (default start). */
+  readonly justify?: "start" | "center" | "end" | "between";
   readonly gap: SpaceToken;
   /** Space inside the box around the children. */
   readonly padding?: SpaceToken;
