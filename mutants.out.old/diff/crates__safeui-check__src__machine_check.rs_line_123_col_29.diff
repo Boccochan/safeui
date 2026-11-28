@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace - with + in layout_flow
+@@ -115,17 +115,17 @@
+                     cy,
+                     out,
+                 );
+                 cy += size(c).1 + n.gap;
+             }
+         }
+         Kind::Row => {
+             let mut cx = x + n.padding;
+-            let inner_h = h - 2.0 * n.padding;
++            let inner_h = h + /* ~ changed by cargo-mutants ~ */ 2.0 * n.padding;
+             for c in flow_children(n) {
+                 let ch = size(c).1;
+                 layout_flow(
+                     c,
+                     cx,
+                     y + n.padding + align_offset(&n.align, inner_h, ch),
+                     out,
+                 );
