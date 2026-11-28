@@ -884,3 +884,29 @@ fn int_context_set_transitions_and_bound_progress_are_validated() {
     );
     assert!(check_source("s.ts", &mixed, &rules).is_empty());
 }
+
+#[test]
+fn int_dependent_text_is_checked_for_every_value() {
+    // SUI-SPEC-M-INT-TEXT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/cart.ts");
+    assert!(check_source("c.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    let total = l[0].nodes.iter().find(|(i, _)| i == "total").unwrap().1;
+    assert_eq!((total.w, total.h), (11.0 * 11.0, 28.0));
+    let has = |s: &str, code: &str| {
+        check_source("c.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // "Total: $108" is 11 cells; 10 is too narrow only for the widest value (qty 9)
+    assert!(has(&src.replace("cols: 11,", "cols: 10,"), "SUI0109"));
+    assert!(has(&src.replace("cols: 11, variant", "variant"), "SUI0124"));
+    assert!(has(
+        &src.replace("val({ key: \"qty\", times: 12 })", "val({ key: \"nope\" })"),
+        "SUI0124"
+    ));
+    assert!(has(&src.replace("times: 12", "times: 1.5"), "SUI0124"));
+    // ten digits of range would not fit 3 columns either: widening the range is caught
+    assert!(has(&src.replace("max: 9", "max: 99"), "SUI0109"));
+}

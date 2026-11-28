@@ -5,6 +5,109 @@ use crate::eval::unsupported;
 pub use crate::eval::{collect_consts, eval_machine_call, Env, Unsupported, Value};
 use std::collections::BTreeMap;
 
+/// Most int values enumerated per text; more is SUI0124.
+const MAX_INT_VALUES: i64 = 256;
+
+/// Render the parts of an int-dependent text for one assignment of ints.
+fn render_parts(parts: &[Part], ints: &BTreeMap<String, i64>) -> String {
+    parts
+        .iter()
+        .map(|p| match p {
+            Part::Lit(s) => s.clone(),
+            Part::Val { key, times, plus } => {
+                format!("{}", (ints[key] as f64 * times + plus) as i64)
+            }
+        })
+        .collect()
+}
+
+/// For texts with int-dependent parts: set `label` to the widest rendering over every reachable
+/// combination of int values (so the usual width checks apply), or record why that is impossible.
+fn widen_texts(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
+    if n.kind == Kind::Text && !n.parts.is_empty() {
+        let keys: Vec<&String> = n
+            .parts
+            .iter()
+            .filter_map(|p| match p {
+                Part::Val { key, .. } => Some(key),
+                Part::Lit(_) => None,
+            })
+            .collect();
+        let mut problem = None;
+        for p in &n.parts {
+            if let Part::Val { key, times, plus } = p {
+                if !ints.contains_key(key) {
+                    problem = Some(format!("`{key}` is not an int in `context`"));
+                } else if times.fract() != 0.0 || plus.fract() != 0.0 {
+                    problem = Some("`times` and `plus` must be integers".to_string());
+                }
+            }
+        }
+        if n.wrap {
+            problem = Some("int-dependent text cannot `wrap`".to_string());
+        } else if n.cols.is_none() {
+            problem = Some("int-dependent text needs a fixed `cols` width".to_string());
+        }
+        if problem.is_none() {
+            let mut uniq: Vec<&String> = keys.clone();
+            uniq.sort();
+            uniq.dedup();
+            let ranges: Vec<(i64, i64)> = uniq
+                .iter()
+                .map(|k| (ints[*k].min as i64, ints[*k].max as i64))
+                .collect();
+            let total: i64 = ranges
+                .iter()
+                .map(|(lo, hi)| hi - lo + 1)
+                .try_fold(1i64, |a, c| a.checked_mul(c.max(1)))
+                .unwrap_or(i64::MAX);
+            if total > MAX_INT_VALUES {
+                problem = Some(format!(
+                    "its ints have {total} combinations; at most {MAX_INT_VALUES} are checked"
+                ));
+            } else {
+                let mut cur: Vec<i64> = ranges.iter().map(|r| r.0).collect();
+                let mut widest = String::new();
+                let mut widest_w = -1.0;
+                loop {
+                    let assign: BTreeMap<String, i64> = uniq
+                        .iter()
+                        .zip(&cur)
+                        .map(|(k, v)| ((*k).clone(), *v))
+                        .collect();
+                    let s = render_parts(&n.parts, &assign);
+                    let w = crate::machine_check::cells(&s);
+                    if w > widest_w {
+                        widest_w = w;
+                        widest = s;
+                    }
+                    let mut i = cur.len();
+                    loop {
+                        if i == 0 {
+                            break;
+                        }
+                        i -= 1;
+                        cur[i] += 1;
+                        if cur[i] <= ranges[i].1 {
+                            i = usize::MAX;
+                            break;
+                        }
+                        cur[i] = ranges[i].0;
+                    }
+                    if i != usize::MAX {
+                        break;
+                    }
+                }
+                n.label = widest;
+            }
+        }
+        n.parts_problem = problem;
+    }
+    for c in &mut n.children {
+        widen_texts(c, ints);
+    }
+}
+
 /// A bounded integer context value (SUI-SPEC-M-INT-CONTEXT).
 #[derive(Debug, Clone, PartialEq)]
 pub struct IntSpec {
@@ -73,6 +176,18 @@ pub enum Kind {
     Layer,
 }
 
+/// Part of a text whose content depends on an int (SUI-SPEC-M-INT-TEXT).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Part {
+    Lit(String),
+    /// `key * times + plus`, printed as an integer.
+    Val {
+        key: String,
+        times: f64,
+        plus: f64,
+    },
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Node {
     pub offset: u32,
@@ -80,7 +195,7 @@ pub struct Node {
     pub id: String,
     pub children: Vec<Node>,
     pub gap: f64,
-    /// text content or button label
+    /// text content or button label; for a text with `parts` the widest rendering over every int value
     pub label: String,
     pub layer: String,
     pub place: String,
@@ -105,6 +220,10 @@ pub struct Node {
     pub variant: String,
     /// Text wraps inside a `cols` wide box.
     pub wrap: bool,
+    /// Literal and int-dependent pieces of a text (empty for a plain string).
+    pub parts: Vec<Part>,
+    /// Why the int-dependent text cannot be checked (SUI0124).
+    pub parts_problem: Option<String>,
     /// Choices of a `select` (SUI-SPEC-M-SELECT).
     pub options: Vec<String>,
     /// Progress bar value and maximum (SUI-SPEC-M-PROGRESS).
@@ -194,6 +313,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cols: None,
         variant: "body".into(),
         wrap: false,
+        parts: vec![],
+        parts_problem: None,
         options: vec![],
         value: None,
         max: None,
@@ -275,7 +396,27 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             }
         }
         Kind::Text => {
-            n.label = string(field(m, "content", at)?, at)?;
+            match field(m, "content", at)? {
+                Value::Arr(items) => {
+                    for it in items {
+                        n.parts.push(match it {
+                            Value::Str(s) => Part::Lit(s.clone()),
+                            Value::Obj(_, o) => Part::Val {
+                                key: string(field(o, "key", at)?, at)?,
+                                times: o.get("times").map_or(Ok(1.0), |v| number(v, at))?,
+                                plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
+                            },
+                            _ => {
+                                return unsupported(
+                                    at,
+                                    "text content parts must be strings or val({ key })",
+                                )
+                            }
+                        });
+                    }
+                }
+                other => n.label = string(other, at)?,
+            }
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
             }
@@ -454,6 +595,9 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             )
         }
         None => {}
+    }
+    for st in out.values_mut() {
+        widen_texts(&mut st.view, &ints);
     }
     Ok(Machine {
         offset: at,

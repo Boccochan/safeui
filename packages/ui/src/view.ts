@@ -57,12 +57,28 @@ export type RowView = {
   readonly radius?: RadiusToken;
   readonly children: readonly View[];
 };
+/** A number shown in text: `key * times + plus` of an int context key (SUI-SPEC-M-INT-TEXT). */
+export type ValExpr = {
+  readonly kind: "val";
+  readonly key: string;
+  readonly times?: number;
+  readonly plus?: number;
+};
+export const val = (p: Omit<ValExpr, "kind">): ValExpr => ({ kind: "val", ...p });
+/** Resolve a text's content for a context (ints are stored as numeric strings). */
+export function resolveText(content: string | readonly (string | ValExpr)[], ctx: Readonly<Record<string, string>>): string {
+  if (typeof content === "string") return content;
+  return content
+    .map((p) => (typeof p === "string" ? p : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0))))
+    .join("");
+}
 export type TextView = {
   readonly kind: "text";
   readonly id: string;
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
-  readonly content: string;
+  /** A string, or parts mixing strings and `val` numbers (then `cols` is required, SUI0124). */
+  readonly content: string | readonly (string | ValExpr)[];
   /** Fixed width in display columns (>= content); lets rows line up in columns. */
   readonly cols?: number;
   /** Typography variant (default body): fixed font size, line height and cell width. */

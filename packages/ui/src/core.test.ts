@@ -209,3 +209,12 @@ test("SUI-SPEC-M-INT-CONTEXT: applyEvent clamps int updates and progress follows
   assert.match(renderToHtml(bar, undefined, { step: "5" }), /aria-valuenow="5"[^>]*>.*width:80px;height:12px;background/);
   assert.match(renderToHtml(bar, undefined, { step: "0" }), /width:0px;height:12px/);
 });
+
+test("SUI-SPEC-M-INT-TEXT: val parts resolve against the context", async () => {
+  const { val, resolveText } = await import("./index.ts");
+  const parts = ["Total: $", val({ key: "qty", times: 12, plus: 1 })];
+  assert.equal(resolveText(parts, { qty: "3" }), "Total: $37");
+  assert.equal(resolveText("plain", {}), "plain");
+  const html = renderToHtml(text({ id: "t", content: parts, cols: 11 }), undefined, { qty: "9" });
+  assert.match(html, />Total: \$109</);
+});

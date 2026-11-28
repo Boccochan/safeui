@@ -688,6 +688,23 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0124: int-dependent text must be statically checkable (fixed cols, int keys, few values).
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for t in all {
+            if let Some(p) = &t.parts_problem {
+                emit(
+                    "SUI0124",
+                    Severity::Error,
+                    t.offset,
+                    format!("text `{}` cannot be checked in state `{name}`: {p}", t.id),
+                    "give `cols`, reference only int keys with integer `times`/`plus`, and drop `wrap`".into(),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0122: a progress bar needs max > 0 and either a literal 0 <= value <= max or a bound int within 0..max.
     for (name, s) in &m.states {
         let mut all = Vec::new();
