@@ -1,0 +1,1 @@
+A settings screen: heading "Settings" and four rows, each with a label on the left and a button on the right ("Notifications" -> "On"/"Off" style toggle buttons are fine). Rows must line up in columns and be vertically centred. Pressing a toggle flips between two states for that setting (model at least two settings as separate state machines or as combined states).

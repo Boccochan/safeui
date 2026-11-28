@@ -1,0 +1,1 @@
+A three-step wizard: step 1 "Account" (input), step 2 "Plan" (two plan buttons "Basic" and "Pro"), step 3 "Done" (text and a "Restart" button). "Next" and "Back" buttons move between steps; Back is not shown on step 1 (model it as separate states).

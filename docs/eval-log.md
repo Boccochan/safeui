@@ -40,3 +40,10 @@ Caveat: only 3 tasks x 1 run, all written by the same model family as the librar
 ## 2026-11-28 round 4: input values
 Fixed the biggest gap from round 3: inputs can hold values. Machines declare `context` (string data); an input's `bind` names a key; `applyInput` is the pure update; renderToHtml takes the context. SUI0110 flags unknown keys. Input boxes are fixed-size, so layout (and the browser oracle, 88 rectangles) is unaffected.
 Not covered: derived/computed values, non-string data, validation messages depending on the value, and text that changes width with the value.
+
+## 2026-11-28 live eval run 1 (cargo xtask evals, issue #8)
+10 tasks x 1 run, fresh headless agents, library API + CLI only, $1 cap each.
+Result: **10/10 passed** (independent re-check exit 0), total cost **$1.56** (about $0.16 per screen, 4-8 turns, 23-59 s).
+Check runs per task: 1 (once), 2 (eight times), 3 (once). Diagnostics met: SUI0105 x7, SUI0107 x2, SUI0100 x1.
+The dominant first-draft failure is SUI0105 (7 of 10): agents naturally wrote helper functions (`form(...)`, `resultRow(n)`, `screen(...)`) to build views, which the static evaluator cannot follow, then rewrote everything as duplicated literals. Cause and fix idea: support pure helper functions / string concatenation / `.map` in the evaluator (tracked in the follow-up issue).
+Caveats: one run per task, same model family as the library author, tasks use only vocabulary already on main.

@@ -1,0 +1,1 @@
+An onboarding tour: a main screen with heading, text and a "Start tour" button; the tour shows three tooltip-like layers one after another ("Step 1/3 ...", "Step 2/3 ...", "Step 3/3 ...") each with a "Next" button (the last says "Finish"), and a "Skip" button on every step. Layers must not cover the heading or text they refer to unless you declare it intentional.

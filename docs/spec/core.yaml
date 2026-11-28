@@ -79,3 +79,7 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-EVAL-LOG
+  summary: "When SAFEUI_EVAL_LOG names a file, each `safeui check` appends one JSON line {cmd, exit, codes[]} (codes sorted, unique). It is the only way the eval runner counts an agent's check runs and the diagnostic codes it met; without the variable nothing is written."
+- id: SUI-SPEC-EVAL-RUNNER
+  summary: "`cargo xtask evals --yes [--runs N] [--tasks a,b] [--budget-usd X] [--model M]` runs each evals/live/<task>.md prompt in a fresh agent (headless `claude -p`), then independently re-checks the produced app.ts. Without --yes it only prints the plan and the cost warning. Results (pass/fail, check runs, diagnostic codes, cost, turns, duration) go to <out>/results.json and results.md. At least 10 live tasks exist."

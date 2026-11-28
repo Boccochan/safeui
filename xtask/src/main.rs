@@ -3,6 +3,8 @@
 //! Runs formatting, lints, tests, TypeScript checks, spec traceability and
 //! anti-cheating checks. An agent is not done until this exits 0.
 
+mod evals;
+
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
@@ -13,6 +15,7 @@ fn main() -> ExitCode {
         "verify" => verify(),
         "oracle" => oracle(),
         "review" => review(&std::env::args().skip(2).collect::<Vec<_>>()),
+        "evals" => evals::run(&std::env::args().skip(2).collect::<Vec<_>>(), &root()),
         _ => {
             eprintln!("usage: cargo xtask verify   (alias: cargo verify)");
             ExitCode::from(2)
