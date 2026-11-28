@@ -1386,3 +1386,41 @@ fn state_invariants_restrict_variants_and_are_enforced_on_transitions() {
         "SUI0127"
     ));
 }
+
+#[test]
+fn independent_text_parts_are_not_multiplied() {
+    // SUI-SPEC-M-INT-TEXT-INDEPENDENT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/quote-summary.ts");
+    // "Age 120, 5 kids, 36 months" is 26 cells, the coupled price "$290 / month" 12: both fit
+    assert!(
+        check_source("q.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("q.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("q.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // the line is exactly 26 cells wide at its widest: 25 columns are too narrow, 26 fit
+    assert!(has(&src.replace("cols: 30 }", "cols: 25 }"), "SUI0109"));
+    assert!(!has(&src.replace("cols: 30 }", "cols: 26 }"), "SUI0109"));
+    // a sum over wide ints is checked as one number over its interval: the largest sum 2*120 + 3*36 + 40
+    // is "388" (3 digits), so "$388 / month" is 12 cells
+    let coupled = src.replace(
+        "terms: [{ key: \"age\", times: 2 }, { key: \"kids\", times: 15 }]",
+        "terms: [{ key: \"age\", times: 2 }, { key: \"months\", times: 3 }]",
+    );
+    assert!(check_source("q.ts", &coupled, &rules).is_empty());
+    assert!(has(
+        &coupled.replace(
+            "variant: \"heading\", cols: 20",
+            "variant: \"heading\", cols: 3"
+        ),
+        "SUI0109"
+    ));
+    // two parts that really share keys and have too many combinations are still rejected
+    let both = src.replace("[\"Age \", val({ key: \"age\" }),", "[\"Age \", val({ terms: [{ key: \"age\" }, { key: \"months\" }, { key: \"kids\" }] }), val({ key: \"age\", times: 2 }),");
+    assert!(has(&both, "SUI0124"));
+}

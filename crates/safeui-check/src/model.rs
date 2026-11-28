@@ -3,10 +3,20 @@
 
 use crate::eval::unsupported;
 pub use crate::eval::{collect_consts, eval_machine_call, Env, Unsupported, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Most int values enumerated per text; more is SUI0124.
 const MAX_INT_VALUES: i64 = 256;
+
+/// Context keys one part of a text reads.
+fn part_keys_of(p: &Part) -> Vec<String> {
+    match p {
+        Part::Lit(_) => vec![],
+        Part::Val { key, .. } => vec![key.clone()],
+        Part::Sum { terms, .. } => terms.iter().map(|(k, _)| k.clone()).collect(),
+        Part::Count { keys, .. } => keys.clone(),
+    }
+}
 
 /// Values a key can take when a text is rendered for every combination.
 fn domain(
@@ -113,54 +123,130 @@ fn widen_texts(
             problem = Some("context-dependent text needs a fixed `cols` width".to_string());
         }
         if problem.is_none() {
-            let lists: Vec<Vec<String>> = keys
-                .iter()
-                .map(|k| match ints.get(k) {
-                    // one int with a wide range: its printed width only changes where the digit
-                    // count changes, so the ends and the powers of ten (and their neighbours) are exact
-                    Some(i) if keys.len() == 1 && (i.max - i.min) as i64 >= MAX_INT_VALUES => {
-                        let (lo, hi) = (i.min as i64, i.max as i64);
-                        let mut v = vec![lo, hi, i.initial as i64, 0];
-                        let mut p = 1i64;
-                        for _ in 0..15 {
-                            for b in [p - 1, p, -(p - 1), -p] {
-                                v.push(b);
-                            }
-                            p = p.saturating_mul(10);
-                        }
-                        v.retain(|x| (lo..=hi).contains(x));
-                        v.sort_unstable();
-                        v.dedup();
-                        v.iter().map(|x| x.to_string()).collect()
+            // Parts that share no key are independent: the widest text is each group's widest part
+            // rendering side by side (exact), so only coupled parts are enumerated together.
+            let part_keys: Vec<Vec<String>> = n.parts.iter().map(part_keys_of).collect();
+            let np = n.parts.len();
+            let mut group: Vec<usize> = (0..np).collect();
+            fn find(g: &[usize], mut i: usize) -> usize {
+                while g[i] != i {
+                    i = g[i];
+                }
+                i
+            }
+            for i in 0..np {
+                for j in (i + 1)..np {
+                    if part_keys[i].iter().any(|k| part_keys[j].contains(k)) {
+                        let (ri, rj) = (find(&group, i), find(&group, j));
+                        group[rj] = ri;
                     }
-                    _ => domain(k, ints, choices),
+                }
+            }
+            let mut rendered: Vec<String> = n
+                .parts
+                .iter()
+                .map(|p| match p {
+                    Part::Lit(s) => s.clone(),
+                    _ => String::new(),
                 })
                 .collect();
-            let total: i64 = lists
-                .iter()
-                .map(|l| l.len().max(1) as i64)
-                .try_fold(1i64, |a, c| a.checked_mul(c))
-                .unwrap_or(i64::MAX);
-            if total > MAX_INT_VALUES {
-                problem = Some(format!(
-                    "its ints/choices/keys have {total} combinations; at most {MAX_INT_VALUES} are checked"
-                ));
-            } else {
-                let mut cur = vec![0usize; keys.len()];
-                let mut widest = String::new();
-                let mut widest_w = -1.0;
+            let roots: BTreeSet<usize> = (0..np)
+                .filter(|i| !part_keys[*i].is_empty())
+                .map(|i| find(&group, i))
+                .collect();
+            'groups: for root in roots {
+                let members: Vec<usize> = (0..np).filter(|i| find(&group, *i) == root).collect();
+                let mut gkeys: Vec<String> =
+                    members.iter().flat_map(|i| part_keys[*i].clone()).collect();
+                gkeys.sort();
+                gkeys.dedup();
+                let lists: Vec<Vec<String>> = gkeys
+                    .iter()
+                    .map(|k| match ints.get(k) {
+                        // one int with a wide range: its printed width only changes where the digit
+                        // count changes, so the ends and the powers of ten (and their neighbours) are exact
+                        Some(i) if gkeys.len() == 1 && (i.max - i.min) as i64 >= MAX_INT_VALUES => {
+                            let (lo, hi) = (i.min as i64, i.max as i64);
+                            let mut v = vec![lo, hi, i.initial as i64, 0];
+                            let mut p = 1i64;
+                            for _ in 0..15 {
+                                for b in [p - 1, p, -(p - 1), -p] {
+                                    v.push(b);
+                                }
+                                p = p.saturating_mul(10);
+                            }
+                            v.retain(|x| (lo..=hi).contains(x));
+                            v.sort_unstable();
+                            v.dedup();
+                            v.iter().map(|x| x.to_string()).collect()
+                        }
+                        _ => domain(k, ints, choices),
+                    })
+                    .collect();
+                let total: i64 = lists
+                    .iter()
+                    .map(|l| l.len().max(1) as i64)
+                    .try_fold(1i64, |a, c| a.checked_mul(c))
+                    .unwrap_or(i64::MAX);
+                if total > MAX_INT_VALUES {
+                    // one sum over several wide ints: its printed width only changes at digit-count
+                    // boundaries inside [lowest, highest] possible sum; treating every integer in that
+                    // interval as reachable can only over-report the width (conservative)
+                    if let [only] = members.as_slice() {
+                        if let Part::Sum { terms, plus } = &n.parts[*only] {
+                            let (mut lo, mut hi) = (*plus, *plus);
+                            for (k, x) in terms {
+                                let i = &ints[k];
+                                let (a, b) = (i.min * x, i.max * x);
+                                lo += a.min(b);
+                                hi += a.max(b);
+                            }
+                            let (lo, hi) = (lo as i64, hi as i64);
+                            let mut v = vec![lo, hi, 0];
+                            let mut p = 1i64;
+                            for _ in 0..15 {
+                                for b in [p - 1, p, -(p - 1), -p] {
+                                    v.push(b);
+                                }
+                                p = p.saturating_mul(10);
+                            }
+                            v.retain(|x| (lo..=hi).contains(x));
+                            rendered[*only] = v
+                                .iter()
+                                .map(|x| x.to_string())
+                                .max_by(|a, b| {
+                                    crate::machine_check::cells(a)
+                                        .total_cmp(&crate::machine_check::cells(b))
+                                })
+                                .unwrap_or_default();
+                            continue 'groups;
+                        }
+                    }
+                    problem = Some(format!(
+                        "values that depend on each other ({}) have {total} combinations; at most {MAX_INT_VALUES} are checked",
+                        gkeys.join(", ")
+                    ));
+                    break 'groups;
+                }
+                let mut cur = vec![0usize; gkeys.len()];
+                let mut best_w = -1.0;
                 'all: loop {
-                    let assign: BTreeMap<String, String> = keys
+                    let assign: BTreeMap<String, String> = gkeys
                         .iter()
                         .zip(&cur)
                         .enumerate()
                         .map(|(i, (k, j))| (k.clone(), lists[i][*j].clone()))
                         .collect();
-                    let s = render_parts(&n.parts, &assign, ints);
-                    let w = crate::machine_check::cells(&s);
-                    if w > widest_w {
-                        widest_w = w;
-                        widest = s;
+                    let texts: Vec<String> = members
+                        .iter()
+                        .map(|i| render_parts(std::slice::from_ref(&n.parts[*i]), &assign, ints))
+                        .collect();
+                    let w: f64 = texts.iter().map(|t| crate::machine_check::cells(t)).sum();
+                    if w > best_w {
+                        best_w = w;
+                        for (m, t) in members.iter().zip(texts) {
+                            rendered[*m] = t;
+                        }
                     }
                     let mut i = cur.len();
                     loop {
@@ -175,7 +261,9 @@ fn widen_texts(
                         cur[i] = 0;
                     }
                 }
-                n.label = widest;
+            }
+            if problem.is_none() {
+                n.label = rendered.concat();
             }
         }
         n.parts_problem = problem;
