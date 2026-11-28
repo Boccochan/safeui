@@ -82,3 +82,31 @@ fn layout_subcommand_reports_predicted_rectangles() {
         (Some(144.0), Some(564.0))
     );
 }
+
+#[test]
+fn output_is_identical_for_any_thread_count() {
+    // SUI-SPEC-DIAG-ORDER
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+    let with_threads = |n: &str| {
+        Command::new(env!("CARGO_BIN_EXE_safeui"))
+            .current_dir(root)
+            .env("RAYON_NUM_THREADS", n)
+            .args([
+                "check",
+                "--rules",
+                "examples/rules.yaml",
+                "--format",
+                "json",
+                "examples",
+                "evals",
+            ])
+            .output()
+            .unwrap()
+            .stdout
+    };
+    let one = with_threads("1");
+    assert!(!one.is_empty());
+    for n in ["2", "8"] {
+        assert_eq!(one, with_threads(n), "threads={n}");
+    }
+}

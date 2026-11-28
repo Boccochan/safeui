@@ -5,6 +5,7 @@ mod components;
 mod diff;
 mod mcp;
 
+use rayon::prelude::*;
 use safeui_check::{check_source, explain::explain};
 use safeui_diag::{exit_code, sort_diagnostics, to_json, to_sarif, Diagnostic, Severity};
 use safeui_rules::Rules;
@@ -217,14 +218,18 @@ pub fn check_paths(rules: &Rules, paths: &[String]) -> Result<(Vec<Diagnostic>, 
     files.sort();
     files.dedup();
 
-    let mut diags = Vec::new();
-    for f in &files {
-        let source =
-            std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;
-        // Forward slashes keep output identical across platforms.
-        let name = f.to_string_lossy().replace('\\', "/");
-        diags.extend(check_source(&name, &source, rules));
-    }
+    // Files are checked in parallel; the final sort makes output independent of scheduling.
+    let per_file: Result<Vec<Vec<Diagnostic>>, String> = files
+        .par_iter()
+        .map(|f| {
+            let source = std::fs::read_to_string(f)
+                .map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+            // Forward slashes keep output identical across platforms.
+            let name = f.to_string_lossy().replace('\\', "/");
+            Ok(check_source(&name, &source, rules))
+        })
+        .collect();
+    let mut diags: Vec<Diagnostic> = per_file?.into_iter().flatten().collect();
     sort_diagnostics(&mut diags);
     Ok((diags, files.len()))
 }
