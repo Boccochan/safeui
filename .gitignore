@@ -1,4 +1,5 @@
 *.snap.new
+.eval-runs/
 .eval-work/
 .gallery/
 .pending-snap

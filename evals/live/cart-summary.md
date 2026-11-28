@@ -1,0 +1,1 @@
+A cart summary: three item rows (item name, quantity, price columns lined up), a total row, a primary "Checkout" button and a "Clear cart" button. Pressing "Clear cart" asks for confirmation with a centred modal (Cancel / Clear) with a dimmed background.

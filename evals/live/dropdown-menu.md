@@ -1,0 +1,1 @@
+A toolbar with a "Menu" button. Pressing it opens a dropdown layer under the button (use the dropdown layer name) listing three items "Profile", "Billing", "Sign out" as buttons; choosing any item or pressing a "Close" button closes it. The dropdown may cover content below the toolbar only if you declare that intent.

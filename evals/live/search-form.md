@@ -1,0 +1,1 @@
+A search screen: heading "Search", an input bound to context key `query`, a "Search" button, and a results area with three result rows (state `results`) or the text "No results" (state `empty`). Searching goes `idle` -> `results`; a "Clear" button returns to idle.
