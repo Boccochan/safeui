@@ -269,3 +269,12 @@ fn usage_guide_example_passes_the_checker() {
         String::from_utf8_lossy(&out.stdout)
     );
 }
+
+#[test]
+fn the_two_rules_files_are_identical() {
+    // SUI-SPEC-RULES-SYNC
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let a = std::fs::read_to_string(root.join("safeui.rules.yaml")).unwrap();
+    let b = std::fs::read_to_string(root.join("examples/rules.yaml")).unwrap();
+    assert_eq!(a.replace("\r\n", "\n"), b.replace("\r\n", "\n"));
+}

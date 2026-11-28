@@ -447,6 +447,26 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
     out
 }
 
+/// Narrow the interval of int `key` by the top-level `key >= n` (or its negation) conditions of a guard.
+fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
+    use crate::model::{Atom, WhenExpr};
+    match c {
+        WhenExpr::Atom(a, want) => {
+            if let Atom::AtLeast(k, n) = Atom::parse(a) {
+                if k == key {
+                    if *want {
+                        *lo = lo.max(n);
+                    } else {
+                        *hi = hi.min(n - 1.0);
+                    }
+                }
+            }
+        }
+        WhenExpr::All(v) => v.iter().for_each(|e| narrow(e, key, lo, hi)),
+        _ => {}
+    }
+}
+
 /// Ids a layer covers on purpose; `None` means "everything" (mayCover "all" or a scrim).
 fn covers(l: &Node) -> Option<&[String]> {
     if l.cover_all || l.scrim {
@@ -968,36 +988,44 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         }
         // every transition into a state with invariants must keep them
         for (name, s) in &m.states {
-            let mut edges: Vec<(String, String, BTreeMap<String, String>)> = Vec::new();
+            type Edge = (
+                String,
+                String,
+                BTreeMap<String, String>,
+                Option<crate::model::WhenExpr>,
+            );
+            let mut edges: Vec<Edge> = Vec::new();
             for (event, to) in &s.on {
                 if let Some(bs) = s.guards.get(event) {
                     for b in bs {
-                        edges.push((event.clone(), b.to.clone(), b.set.clone()));
+                        edges.push((event.clone(), b.to.clone(), b.set.clone(), b.cond.clone()));
                     }
                 } else {
                     edges.push((
                         event.clone(),
                         to.clone(),
                         s.sets.get(event).cloned().unwrap_or_default(),
+                        None,
                     ));
                 }
             }
             if let Some((_, to)) = &s.after {
                 if let Some(bs) = s.guards.get("$after") {
                     for b in bs {
-                        edges.push(("$after".into(), b.to.clone(), b.set.clone()));
+                        edges.push(("$after".into(), b.to.clone(), b.set.clone(), b.cond.clone()));
                     }
                 } else {
                     edges.push((
                         "$after".into(),
                         to.clone(),
                         s.sets.get("$after").cloned().unwrap_or_default(),
+                        None,
                     ));
                 }
             }
             let mut all = Vec::new();
             collect_all(&s.view, &mut all);
-            for (event, to, set) in edges {
+            for (event, to, set, cond) in edges {
                 let Some(target) = m.states.get(&to) else {
                     continue;
                 };
@@ -1009,7 +1037,11 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         .collect();
                     let violation: Option<String> = match inv {
                         Inv::Range(lo, hi) => full(k).and_then(|(smin, smax)| {
-                            let (a, b) = int_range(name, k)?;
+                            let (mut a, mut b) = int_range(name, k)?;
+                            // a branch condition `key >= n` / `key < n` narrows the source values
+                            if let Some(c) = &cond {
+                                narrow(c, k, &mut a, &mut b);
+                            }
                             let res = match set.get(k).and_then(|o| parse_op(o)) {
                                 None => (a, b),
                                 Some(SetOp::Assign(n)) => {

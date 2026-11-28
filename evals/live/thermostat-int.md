@@ -1,0 +1,1 @@
+A thermostat screen: the current temperature (default 21, range 16 to 30) as a big heading with "+" and "-" buttons that cannot go outside the range, a power toggle, and a mode selector (Heat, Cool, Auto). When the power is off the "+" and "-" buttons are not shown and the text "Off" replaces the temperature.

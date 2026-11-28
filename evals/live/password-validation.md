@@ -1,0 +1,1 @@
+A sign-up form: email input, password input, repeat-password input. Show "Password needs 8+ characters" while the password is shorter than 8, show "Passwords do not match" when the repeat is not equal to the password, and show the "Create account" button only when everything is valid. Pressing the button shows a success screen with "Welcome!" and a "Done" button back to the form.

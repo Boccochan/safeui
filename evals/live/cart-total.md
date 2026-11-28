@@ -1,0 +1,1 @@
+A shopping cart with two products: Coffee beans ($12) and Green tea ($8). Each row has "-" and "+" buttons and shows its quantity (0 to 9). Below the rows a heading shows the grand total in dollars, which must always be right. A "Checkout" button is shown only when the total is above zero; otherwise the text "Your cart is empty" is shown instead.

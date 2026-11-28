@@ -1,0 +1,1 @@
+A countdown timer screen. It shows the remaining seconds (starting at 10) as a heading and a progress bar of the same value. "Start" begins the countdown; while running the seconds go down by one every second and a "Pause" button replaces "Start". At 0 the timer stops by itself and "Time is up!" appears. A "Reset" button always returns to 10 seconds and the idle state.
