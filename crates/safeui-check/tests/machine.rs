@@ -466,11 +466,11 @@ fn when_keys_must_be_declared_and_limited() {
     assert!(check_source("s.ts", &bad, &rules)
         .iter()
         .any(|x| x.code == "SUI0110" && x.message.contains("`emial`")));
-    let many = (0..5)
+    let many = (0..13)
         .map(|i| format!("text({{ id: \"t{i}\", content: \"x\", when: {{ key: \"k{i}\", is: \"empty\" }} }})"))
         .collect::<Vec<_>>()
         .join(", ");
-    let ctx = (0..5)
+    let ctx = (0..13)
         .map(|i| format!("k{i}: \"\""))
         .collect::<Vec<_>>()
         .join(", ");
@@ -1113,7 +1113,7 @@ fn many_when_conditions_are_checked_by_sampling_and_reported_for_review() {
     assert_eq!(review.len(), 1, "{d:?}");
     assert_eq!(review[0].severity, Severity::NeedsReview);
     assert!(
-        review[0].message.contains("20 sampled variants"),
+        review[0].message.contains("28 sampled variants"),
         "{}",
         review[0].message
     );
@@ -1122,7 +1122,7 @@ fn many_when_conditions_are_checked_by_sampling_and_reported_for_review() {
         "no other diagnostics: {d:?}"
     );
     let l = safeui_check::machine_layouts("b.ts", &src, &rules);
-    assert_eq!(l.len(), 20);
+    assert_eq!(l.len(), 28);
     // a layout problem is still found in the sampled variants: a cell mark wider than its button
     let wide = src.replace("label: \"X\"", "label: \"XXXXXXXXXXXXXXXXXXXX\"");
     assert!(check_source("b.ts", &wide, &rules)
@@ -1705,4 +1705,40 @@ fn arg_guards_narrow_the_senders_in_the_invariant_check() {
     assert!(check_source("d.ts", &unguarded, &rules)
         .iter()
         .any(|d| d.code == "SUI0127"));
+}
+
+#[test]
+fn conditions_on_one_key_give_one_variant_per_value() {
+    // SUI-SPEC-M-WHEN-BY-VALUE
+    let rules = rules_with_layers();
+    let src = read("examples/screens/day-highlight.ts");
+    let d = check_source("h.ts", &src, &rules);
+    assert!(d.is_empty(), "exhaustive and clean: {d:?}");
+    let l = safeui_check::machine_layouts("h.ts", &src, &rules);
+    // 21 days -> 21 variants (every `equals` atom true for exactly one day); 42 atoms collapse to the key's values
+    assert_eq!(
+        l.len(),
+        21,
+        "{:?}",
+        l.iter().map(|s| &s.state).collect::<Vec<_>>()
+    );
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    let d7 = l.iter().find(|s| s.context["day"] == "d7").unwrap();
+    assert!(has(d7, "on-d7") && !has(d7, "off-d7") && has(d7, "off-d8") && !has(d7, "on-d8"));
+    // independent keys still multiply: 5 boolean keys -> 32 variants, still exhaustive (no SUI0116)
+    let five = (0..5)
+        .map(|i| format!("text({{ id: \"t{i}\", content: \"x\", when: {{ key: \"k{i}\", is: \"nonempty\" }} }})"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let ctx = (0..5)
+        .map(|i| format!("k{i}: \"\""))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let m = format!("machine({{ id: \"m\", initial: \"a\", context: {{ {ctx} }}, states: {{ a: {{ view: stack({{ id: \"r\", gap: space(1), children: [{five}] }}), on: {{}} }} }} }});");
+    assert!(check_source("m.ts", &m, &rules)
+        .iter()
+        .all(|d| d.code != "SUI0116"));
+    assert_eq!(safeui_check::machine_layouts("m.ts", &m, &rules).len(), 32);
 }
