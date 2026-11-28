@@ -1424,3 +1424,49 @@ fn independent_text_parts_are_not_multiplied() {
     let both = src.replace("[\"Age \", val({ key: \"age\" }),", "[\"Age \", val({ terms: [{ key: \"age\" }, { key: \"months\" }, { key: \"kids\" }] }), val({ key: \"age\", times: 2 }),");
     assert!(has(&both, "SUI0124"));
 }
+
+#[test]
+fn val_map_and_div_are_evaluated_and_checked() {
+    // SUI-SPEC-M-VAL-MAP
+    let rules = rules_with_layers();
+    let src = read("examples/screens/mail-detail.ts");
+    assert!(
+        check_source("m.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("m.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("m.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // the longest subject "New pull request" is 16 cells: 15 columns is too narrow
+    assert!(has(
+        &src.replace(
+            "variant: \"heading\", cols: 18",
+            "variant: \"heading\", cols: 15"
+        ),
+        "SUI0109"
+    ));
+    // a missing entry for an option, and a map on something that is not a choice
+    assert!(has(
+        &src.replace(", m3: \"Statement ready\"", ""),
+        "SUI0124"
+    ));
+    assert!(has(
+        &src.replace(
+            "val({ key: \"open\", map: { m1: \"Aiko\", m2: \"GitHub\", m3: \"Bank\" } })",
+            "val({ key: \"temp\", map: { a: \"x\" } })"
+        ),
+        "SUI0124"
+    ));
+    // 45 C = 113 F: "113 deg F" is 9 cells, so 9 fit and 8 do not
+    assert!(has(
+        &src.replace(
+            "when: { key: \"unit\", is: \"equals\", value: \"F\" }, cols: 10",
+            "when: { key: \"unit\", is: \"equals\", value: \"F\" }, cols: 8"
+        ),
+        "SUI0109"
+    ));
+    assert!(has(&src.replace("div: 5,", "div: 0,"), "SUI0124"));
+}

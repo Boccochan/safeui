@@ -86,6 +86,10 @@ export type ValExpr = {
   readonly key?: string;
   readonly times?: number;
   readonly plus?: number;
+  /** `round(key * times / div) + plus` (rounds half up), e.g. Celsius to Fahrenheit: times 9, div 5, plus 32 (SUI-SPEC-M-VAL-MAP). */
+  readonly div?: number;
+  /** Show the text of the option of a choice `key`: one entry per option (SUI-SPEC-M-VAL-MAP). */
+  readonly map?: Readonly<Record<string, string>>;
   /** `sum(key * times) + plus` over several int keys (SUI-SPEC-M-VAL-SUM); use instead of `key`. */
   readonly terms?: readonly { readonly key: string; readonly times?: number }[];
   /** How many of these plain keys (e.g. toggles) are non-empty, or empty with `is: "empty"`. */
@@ -106,9 +110,11 @@ export function resolveText(content: string | readonly (string | ValExpr)[], ctx
             ? String(p.count.filter((k) => ((ctx[k] ?? "") === "") === (p.is === "empty")).length)
             : p.key === undefined
               ? ""
-              : p.times === undefined && p.plus === undefined
-              ? (ctx[p.key] ?? "")
-              : String(Number(ctx[p.key] ?? 0) * (p.times ?? 1) + (p.plus ?? 0)),
+              : p.map !== undefined
+                ? (p.map[ctx[p.key] ?? ""] ?? "")
+                : p.times === undefined && p.plus === undefined && p.div === undefined
+                  ? (ctx[p.key] ?? "")
+                  : String(Math.floor((Number(ctx[p.key] ?? 0) * (p.times ?? 1)) / (p.div ?? 1) + 0.5) + (p.plus ?? 0)),
     )
     .join("");
 }

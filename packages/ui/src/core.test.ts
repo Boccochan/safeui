@@ -344,3 +344,13 @@ test("SUI-SPEC-M-GUARDS: the first holding branch decides the state and the upda
   assert.equal(transition(m, "ask", "answer"), "wrong", "no context: default branch");
   assert.deepEqual(reachable(m), ["ask", "right", "wrong"]);
 });
+
+test("SUI-SPEC-M-VAL-MAP: resolveText looks up options and converts with div", async () => {
+  const { val, resolveText } = await import("./index.ts");
+  assert.equal(resolveText([val({ key: "open", map: { m1: "Lunch", m2: "PR" } })], { open: "m2" }), "PR");
+  const f = [val({ key: "temp", times: 9, div: 5, plus: 32 }), " F"];
+  assert.equal(resolveText(f, { temp: "21" }), "70 F");
+  assert.equal(resolveText(f, { temp: "0" }), "32 F");
+  assert.equal(resolveText(f, { temp: "-5" }), "23 F");
+  assert.equal(resolveText(f, { temp: "45" }), "113 F");
+});
