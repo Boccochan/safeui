@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/lib.rs
++++ replace == with != in Checker<'_, '_>::check_machine_call
+@@ -191,17 +191,17 @@
+             Ok(m) => {
+                 let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
+                 self.out.extend(d);
+             }
+             Err(u) => self.out.push(Diagnostic {
+                 code: "SUI0105".into(),
+                 severity: Severity::NeedsReview,
+                 message: format!("machine could not be analysed statically: {}", u.what),
+-                location: locate(self.file, self.source, if u.offset == 0 { call.span.start } else { u.offset }),
++                location: locate(self.file, self.source, if u.offset != /* ~ changed by cargo-mutants ~ */ 0 { call.span.start } else { u.offset }),
+                 expected: Some("a literal object using only stack/text/button/layer/space/color".into()),
+                 found: Some(u.what),
+                 help: Some("inline the declaration as literals so it can be checked, or have a human review this machine".into()),
+                 repro_path: vec![],
+             }),
+         }
+     }
+ }

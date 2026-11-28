@@ -131,7 +131,7 @@ fn eval_call(c: &CallExpression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Va
     };
     let arg = eval(arg_expr(arg, c.span.start)?, env, depth)?;
     match (name, arg) {
-        ("space", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
+        ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         ("stack" | "row" | "text" | "button" | "input" | "layer", Value::Obj(at, mut map)) => {
             map.insert("kind".into(), Value::Str(name.into()));
@@ -217,6 +217,10 @@ pub struct Node {
     pub on_input: Option<String>,
     /// Context key an input is bound to.
     pub bind: Option<String>,
+    /// Palette token of the text colour (text, button label).
+    pub color: Option<String>,
+    /// Palette token of the background (stack, row, button, layer).
+    pub background: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
 }
@@ -284,6 +288,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         wrap: false,
         on_input: None,
         bind: None,
+        color: None,
+        background: None,
         on_press: String::new(),
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
@@ -360,6 +366,11 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 Some(_) => return unsupported(at, "`mayCover` must be an array of ids or \"all\""),
                 None => {}
             }
+        }
+    }
+    for (key, slot) in [("color", &mut n.color), ("background", &mut n.background)] {
+        if let Some(v) = m.get(key) {
+            *slot = Some(string(v, at)?);
         }
     }
     Ok(n)

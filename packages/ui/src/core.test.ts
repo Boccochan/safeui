@@ -106,3 +106,13 @@ test("SUI-SPEC-M-TYPO: variants set fixed cell width, line height and weight; wr
   assert.match(w, /height:auto/);
   assert.match(w, /white-space:normal/);
 });
+
+test("SUI-SPEC-UI-BORDER: border draws an inset ring and radius rounds corners without changing size", async () => {
+  const { radius } = await import("./index.ts");
+  const s = stack({ id: "p", gap: space(1), padding: space(4), border: color("primary"), radius: radius(2), children: [] });
+  const html = renderToHtml(s, { primary: "#123456" });
+  assert.match(html, /box-shadow:inset 0 0 0 1px #123456/);
+  assert.match(html, /border-radius:8px/);
+  assert.match(html, /padding:16px/);
+  assert.match(renderToHtml(button({ id: "b", label: "Go", onPress: "x", radius: radius(1) })), /border-radius:4px/);
+});

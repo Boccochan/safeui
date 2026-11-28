@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ replace print_human with ()
+@@ -256,17 +256,17 @@
+         path.extension().and_then(|e| e.to_str()),
+         Some("ts" | "tsx")
+     ) {
+         out.push(path.to_path_buf());
+     }
+ }
+ 
+ fn print_human(diags: &[Diagnostic], files: usize) {
+-    render_human(&mut std::io::stdout(), diags, files);
++    () /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn render_human(w: &mut impl std::io::Write, diags: &[Diagnostic], files: usize) {
+     for d in diags {
+         let sev = match d.severity {
+             Severity::Error => "error",
+             Severity::NeedsReview => "needs_review",
+             Severity::Warning => "warning",

@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/model.rs
++++ replace > with == in eval
+@@ -58,17 +58,17 @@
+                 env.insert(id.name.to_string(), init);
+             }
+         }
+     }
+     env
+ }
+ 
+ pub fn eval(e: &Expression<'_>, env: &Env<'_, '_>, depth: u32) -> Result<Value, Unsupported> {
+-    if depth > MAX_DEPTH {
++    if depth == /* ~ changed by cargo-mutants ~ */ MAX_DEPTH {
+         return unsupported(e.span().start, "reference chain too deep or cyclic");
+     }
+     match e {
+         Expression::Identifier(id) => match env.get(id.name.as_str()) {
+             Some(target) => eval(target, env, depth + 1),
+             None => unsupported(
+                 id.span.start,
+                 &format!("reference to `{}` which is not a top-level const", id.name),

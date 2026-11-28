@@ -361,3 +361,109 @@ fn wrapping_is_greedy_and_validated() {
         .iter()
         .any(|x| x.code == "SUI0115"));
 }
+
+fn tiny(view: &str) -> String {
+    format!(
+        "machine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: {view}, on: {{}} }} }} }});"
+    )
+}
+
+#[test]
+fn low_contrast_text_is_an_error_with_candidates() {
+    // SUI-SPEC-CONTRAST
+    let src = tiny(
+        "stack({ id: \"root\", gap: space(1), background: color(\"surface\"), children: [text({ id: \"t\", content: \"Hi\", color: color(\"white\") })] })",
+    );
+    let d = check_source("c.ts", &src, &rules_with_layers());
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert_eq!(d[0].code, "SUI0111");
+    assert_eq!(d[0].expected.as_deref(), Some(">= 4.5:1"));
+    assert!(
+        d[0].found
+            .as_deref()
+            .unwrap()
+            .contains("#ffffff on #f1f3f4"),
+        "{:?}",
+        d[0].found
+    );
+    let help = d[0].help.as_deref().unwrap();
+    assert!(
+        help.contains("text (") && help.contains("success ("),
+        "{help}"
+    );
+    // The same text on the default page background (white) is the same colour on itself: also fails.
+    let on_page = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"white\") })");
+    assert_eq!(
+        check_source("c.ts", &on_page, &rules_with_layers())[0].code,
+        "SUI0111"
+    );
+    // Good pairs pass.
+    let ok = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"text\") })");
+    assert!(check_source("c.ts", &ok, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn buttons_use_their_own_background_and_layers_their_own_fill() {
+    // SUI-SPEC-CONTRAST
+    let white_on_default =
+        tiny("button({ id: \"b\", label: \"Go\", onPress: \"x\", color: color(\"white\") })")
+            .replace("on: {}", "on: { x: \"a\" }");
+    let d = check_source("c.ts", &white_on_default, &rules_with_layers());
+    assert_eq!(
+        d[0].code, "SUI0111",
+        "white on the default grey button fails: {d:?}"
+    );
+    let toast = tiny(
+        "stack({ id: \"root\", gap: space(1), children: [layer({ id: \"l\", layer: \"toast\", place: \"bottom-end\", background: color(\"danger\"), children: [text({ id: \"t\", content: \"x\", color: color(\"white\") })] })] })",
+    );
+    assert!(check_source("c.ts", &toast, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn unresolvable_colours_need_review_and_empty_colors_skips_the_check() {
+    // SUI-SPEC-CONTRAST
+    let rules = safeui_rules::parse(
+        "version: 1\npalette: [a, b]\ncolors: {a: '#000000'}\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n",
+    )
+    .unwrap();
+    let src = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"b\") })");
+    let d = check_source("c.ts", &src, &rules);
+    assert_eq!(codes(&d), vec!["SUI0112"]);
+    assert_eq!(d[0].severity, Severity::NeedsReview);
+    let none = safeui_rules::parse(
+        "version: 1\npalette: [a]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\n",
+    )
+    .unwrap();
+    assert!(check_source(
+        "c.ts",
+        &tiny("text({ id: \"t\", content: \"Hi\", color: color(\"a\") })"),
+        &none
+    )
+    .is_empty());
+}
+
+#[test]
+fn min_contrast_is_configurable() {
+    // SUI-SPEC-CONTRAST
+    let src = tiny("text({ id: \"t\", content: \"Hi\", color: color(\"primary\") })");
+    assert!(check_source("c.ts", &src, &rules_with_layers()).is_empty());
+    let strict =
+        safeui_rules::parse(&format!("{}min_contrast: 7\n", read("examples/rules.yaml"))).unwrap();
+    assert_eq!(check_source("c.ts", &src, &strict)[0].code, "SUI0111");
+}
+
+#[test]
+fn radius_steps_are_validated_and_cards_render_without_layout_change() {
+    // SUI-SPEC-CHECK-RADIUS, SUI-SPEC-UI-BORDER
+    let rules = rules_with_layers();
+    assert!(check_source("a.ts", "radius(2);", &rules).is_empty());
+    let d = check_source("a.ts", "radius(9);", &rules);
+    assert_eq!(codes(&d), vec!["SUI0113"]);
+    assert_eq!(d[0].expected.as_deref(), Some("one of: 0, 1, 2, 3, 4"));
+    assert!(check_source("card.ts", &screen("card"), &rules).is_empty());
+    // border/radius are evaluated as constructors and do not change geometry (padding 16 each side).
+    let l = safeui_check::machine_layouts("card.ts", &screen("card"), &rules);
+    let panel = l[0].nodes.iter().find(|(i, _)| i == "panel").unwrap().1;
+    let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
+    assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
+}

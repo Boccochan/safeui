@@ -1,0 +1,25 @@
+--- crates/safeui-cli/src/main.rs
++++ delete match arm "mcp" in run
+@@ -114,21 +114,17 @@
+                 let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
+                 serde_json::from_str(&t).map_err(|e| format!("{p} is not valid JSON: {e}"))
+             };
+             let changes = diff::diff(&read(a)?, &read(b)?, all)?;
+             println!("{}", serde_json::json!({ "changes": changes }));
+             Ok(u8::from(!changes.is_empty()))
+         }
+         "hook" => hook(&opts),
+-        "mcp" => {
+-            let rules = load_rules(&rules_path()?)?;
+-            mcp::serve(&rules).map_err(|e| e.to_string())?;
+-            Ok(0)
+-        }
++         /* ~ changed by cargo-mutants ~ */
+         _ => Err(usage.into()),
+     }
+ }
+ 
+ /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.
+ fn hook(opts: &Options) -> Result<u8, String> {
+     let mut input = String::new();
+     std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;

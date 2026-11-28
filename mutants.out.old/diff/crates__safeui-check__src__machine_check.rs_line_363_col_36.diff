@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace > with >= in check_machine
+@@ -355,17 +355,17 @@
+         }
+     }
+     // SUI0109: text with a fixed `cols` box must fit its content.
+     for (name, s) in &m.states {
+         let mut all = Vec::new();
+         collect_all(&s.view, &mut all);
+         for t in all {
+             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
+-                if cells(&t.label) > cols {
++                if cells(&t.label) >= /* ~ changed by cargo-mutants ~ */ cols {
+                     emit(
+                         "SUI0109",
+                         Severity::Error,
+                         t.offset,
+                         format!(
+                             "text `{}` needs {} columns but cols is {cols} in state `{name}`",
+                             t.id,
+                             cells(&t.label)

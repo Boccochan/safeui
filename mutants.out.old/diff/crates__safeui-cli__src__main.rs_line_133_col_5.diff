@@ -1,0 +1,30 @@
+--- crates/safeui-cli/src/main.rs
++++ replace hook -> Result<u8, String> with Ok(0)
+@@ -125,26 +125,17 @@
+             Ok(0)
+         }
+         _ => Err(usage.into()),
+     }
+ }
+ 
+ /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.
+ fn hook(opts: &Options) -> Result<u8, String> {
+-    let mut input = String::new();
+-    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;
+-    let rules_path = opts
+-        .rules
+-        .clone()
+-        .unwrap_or_else(|| PathBuf::from("safeui.rules.yaml"));
+-    if !rules_path.exists() {
+-        return Ok(0);
+-    }
+-    Ok(hook_decision(&input, &load_rules(&rules_path)?))
++    Ok(0) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn hook_decision(input: &str, rules: &Rules) -> u8 {
+     let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {
+         return 0;
+     };
+     let Some(file) = v["tool_input"]["file_path"].as_str() else {
+         return 0;

@@ -1,0 +1,21 @@
+--- crates/safeui-rules/src/lib.rs
++++ replace || with && in lint
+@@ -164,17 +164,17 @@
+     }
+     if !r.colors.is_empty() {
+         for p in &r.palette {
+             if !r.colors.contains_key(p) {
+                 out.push(format!("palette name `{p}` has no entry in colors"));
+             }
+         }
+     }
+-    if r.viewport.width == 0 || r.viewport.height == 0 {
++    if r.viewport.width == 0 && /* ~ changed by cargo-mutants ~ */ r.viewport.height == 0 {
+         out.push("viewport must be non-zero".into());
+     }
+     out.sort();
+     out
+ }
+ 
+ #[cfg(test)]
+ mod lint_tests {
