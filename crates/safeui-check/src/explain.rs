@@ -136,6 +136,13 @@ pub const ALL: &[Explanation] = &[
         good: "variant: 'heading' (or body, caption)",
     },
     Explanation {
+        code: "SUI0119",
+        title: "fill inside a row that is not fill",
+        why: "`fill` children share the leftover width of a row, which only exists when the row itself has a definite width (a `fill` row or root).",
+        bad: "row({ id: 'r', gap: space(2), children: [stack({ id: 'a', fill: true, ... })] })",
+        good: "row({ id: 'r', fill: true, gap: space(2), children: [stack({ id: 'a', fill: true, ... })] })",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, no word wider than the box, and no wide characters, otherwise the line count (and layout) is not predictable.",
@@ -179,7 +186,7 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

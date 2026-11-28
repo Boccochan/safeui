@@ -43,6 +43,7 @@ export function renderToHtml(
   v: View,
   theme: Theme = defaultTheme,
   ctx: Readonly<Record<string, string>> = {},
+  parent: "root" | "stack" | "row" = "root",
 ): string {
   const col = (token: unknown): string => {
     const name = String(token);
@@ -52,7 +53,7 @@ export function renderToHtml(
     const nonempty = (ctx[v.when.key] ?? "") !== "";
     if (nonempty !== (v.when.is === "nonempty")) return "";
   }
-  const render = (n: View): string => renderToHtml(n, theme, ctx);
+  const render = (n: View, inside: "stack" | "row" = "stack"): string => renderToHtml(n, theme, ctx, inside);
   const id = `data-safeui-id="${esc(v.id)}"`;
   switch (v.kind) {
     case "stack":
@@ -62,10 +63,18 @@ export function renderToHtml(
       const items = { start: "flex-start", center: "center", end: "flex-end" }[v.align ?? "start"];
       const ring = v.border ? `;box-shadow:inset 0 0 0 1px ${col(v.border)}` : "";
       const rad = v.radius !== undefined ? `;border-radius:${v.radius}px` : "";
-      const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
+      const width = !v.fill
+        ? "width:max-content"
+        : parent === "root"
+          ? "width:100%"
+          : parent === "row"
+            ? "flex:1 1 0;min-width:0"
+            : "align-self:stretch";
+      const just = v.kind === "row" && v.justify ? `;justify-content:${{ start: "flex-start", center: "center", end: "flex-end", between: "space-between" }[v.justify]}` : "";
+      const css = `display:flex;flex-direction:${dir};align-items:${items}${just};box-sizing:border-box;${width};padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}${ring}${rad}`;
       // Layers are overlays: emitted after the flow content, outside the flex box.
-      const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
-      const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");
+      const flow = v.children.filter((c) => c.kind !== "layer").map((c) => render(c, v.kind === "row" ? "row" : "stack")).join("");
+      const overlays = v.children.filter((c) => c.kind === "layer").map((c) => render(c)).join("");
       return `<div ${id} style="${css}">${flow}</div>${overlays}`;
     }
     case "text": {
@@ -105,7 +114,7 @@ export function renderToHtml(
       const scrim = v.scrim
         ? `<div data-safeui-scrim style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45)"></div>`
         : "";
-      const inner = v.children.filter((c) => c.kind !== "layer").map(render).join("");
+      const inner = v.children.filter((c) => c.kind !== "layer").map((c) => render(c)).join("");
       return `${scrim}<div ${id} data-safeui-layer="${esc(v.layer)}" style="${css}">${inner}</div>`;
     }
   }

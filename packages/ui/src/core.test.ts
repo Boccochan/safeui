@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, color, duplicateIds, machine, reachable, renderToHtml, space, stack, text, transition } from "./index.ts";
+import { button, color, duplicateIds, machine, reachable, row, renderToHtml, space, stack, text, transition } from "./index.ts";
 
 const tree = stack({
   id: "root",
@@ -122,4 +122,12 @@ test("SUI-SPEC-UI-BORDER: border draws an inset ring and radius rounds corners w
   assert.match(html, /border-radius:8px/);
   assert.match(html, /padding:16px/);
   assert.match(renderToHtml(button({ id: "b", label: "Go", onPress: "x", radius: radius(1) })), /border-radius:4px/);
+});
+
+test("SUI-SPEC-M-FILL: fill and justify render as stretch/flex rules", () => {
+  const r = row({ id: "r", fill: true, justify: "between", gap: space(2), children: [row({ id: "c", fill: true, gap: space(0), children: [] })] });
+  const html = renderToHtml(r);
+  assert.match(html, /width:100%/);
+  assert.match(html, /justify-content:space-between/);
+  assert.match(html, /flex:1 1 0/);
 });

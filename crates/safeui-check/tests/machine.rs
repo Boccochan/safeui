@@ -622,3 +622,24 @@ fn radius_steps_are_validated_and_cards_render_without_layout_change() {
     let title = l[0].nodes.iter().find(|(i, _)| i == "title").unwrap().1;
     assert_eq!((title.x - panel.x, title.y - panel.y), (16.0, 16.0));
 }
+
+#[test]
+fn fill_and_justify_lay_out_against_the_viewport() {
+    // SUI-SPEC-M-FILL
+    let rules = rules_with_layers();
+    let src = read("examples/screens/shell.ts");
+    let l = safeui_check::machine_layouts("s.ts", &src, &rules);
+    let r = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(r("root").w, 360.0);
+    assert_eq!(r("header").w, 360.0);
+    // `between`: the account button ends at the right edge minus the header padding (12)
+    assert_eq!(r("account").x + r("account").w, 360.0 - 12.0);
+    // equal columns
+    assert_eq!(r("s1").w, r("s2").w);
+    // a fill child of a plain row is reported
+    let bad = src.replace("id: \"cards\", fill: true,", "id: \"cards\",");
+    assert!(check_source("s.ts", &bad, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0119"));
+    assert!(check_source("s.ts", &src, &rules).is_empty());
+}
