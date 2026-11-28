@@ -1,0 +1,340 @@
+
+*** crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(1)
+
+*** mutation diff:
+--- crates/safeui-cli/src/main.rs
++++ replace hook -> Result<u8, String> with Ok(1)
+@@ -125,26 +125,17 @@
+             Ok(0)
+         }
+         _ => Err(usage.into()),
+     }
+ }
+ 
+ /// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.
+ fn hook(opts: &Options) -> Result<u8, String> {
+-    let mut input = String::new();
+-    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;
+-    let rules_path = opts
+-        .rules
+-        .clone()
+-        .unwrap_or_else(|| PathBuf::from("safeui.rules.yaml"));
+-    if !rules_path.exists() {
+-        return Ok(0);
+-    }
+-    Ok(hook_decision(&input, &load_rules(&rules_path)?))
++    Ok(1) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ fn hook_decision(input: &str, rules: &Rules) -> u8 {
+     let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {
+         return 0;
+     };
+     let Some(file) = v["tool_input"]["file_path"].as_str() else {
+         return 0;
+
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --no-run --verbose --package=safeui-cli@0.0.0
+       Fresh unicode-ident v1.0.27
+       Fresh proc-macro2 v1.0.107
+       Fresh quote v1.0.47
+       Fresh syn v3.0.10
+       Fresh synstructure v0.14.0
+       Fresh zerofrom-derive v0.1.8
+       Fresh zerofrom v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh stable_deref_trait v1.2.1
+       Fresh serde_derive v1.0.229
+       Fresh zerovec-derive v0.11.7
+       Fresh displaydoc v0.2.7
+       Fresh yoke v0.8.4
+       Fresh siphasher v1.0.4
+       Fresh itoa v1.0.19
+       Fresh allocator-api2 v0.2.21
+       Fresh writeable v0.6.4
+       Fresh serde_core v1.0.229
+       Fresh zerovec v0.11.9
+       Fresh phf_shared v0.14.0
+       Fresh hashbrown v0.17.2
+       Fresh zmij v1.0.23
+       Fresh litemap v0.8.3
+       Fresh zerotrie v0.2.5
+       Fresh serde v1.0.229
+       Fresh tinystr v0.8.5
+       Fresh rustversion v1.0.23
+       Fresh potential_utf v0.1.6
+       Fresh static_assertions v1.1.0
+       Fresh utf_types v1.0.0
+       Fresh cfg-if v1.0.5
+       Fresh castaway v0.2.4
+       Fresh icu_locale_core v2.4.0
+       Fresh oxc_data_structures v0.152.0
+       Fresh rustc-hash v2.1.3
+       Fresh utf8_iter v1.1.0
+       Fresh icu_locale_fallback_data v2.4.0
+       Fresh oxc_estree v0.152.0
+       Fresh oxc_allocator v0.152.0
+       Fresh compact_str v0.10.0
+       Fresh icu_provider v2.4.0
+       Fresh fastrand v2.5.0
+       Fresh icu_collections v2.4.0
+       Fresh oxc_ast_macros v0.152.0
+       Fresh icu_segmenter_data v2.4.0
+       Fresh smallvec v1.16.6
+       Fresh syn v2.0.119
+       Fresh phf_generator v0.14.0
+       Fresh icu_locale_fallback v2.4.0
+       Fresh oxc_str v0.152.0
+       Fresh memchr v2.8.3
+       Fresh smawk v0.3.3
+       Fresh unicode-width v0.2.3
+       Fresh autocfg v1.5.1
+       Fresh cow-utils v0.1.3
+       Fresh phf_macros v0.14.0
+       Fresh icu_segmenter v2.4.0
+       Fresh oxc_span v0.152.0
+       Fresh unicode-id-start v1.5.0
+       Fresh unicode-segmentation v1.13.3
+       Fresh percent-encoding v2.3.2
+       Fresh nonmax v0.5.5
+       Fresh phf v0.14.0
+       Fresh textwrap v0.16.4
+       Fresh bytecount v0.6.9
+       Fresh bitflags v2.13.2
+       Fresh oxc_index v5.0.1
+       Fresh dragonbox_ecma v0.1.12
+       Fresh oxc_diagnostics v0.152.0
+       Fresh oxc_syntax v0.152.0
+       Fresh num-traits v0.2.19
+       Fresh equivalent v1.0.3
+       Fresh oxc_regular_expression v0.152.0
+       Fresh num-integer v0.1.47
+       Fresh crossbeam-utils v0.8.23
+       Fresh indexmap v2.14.2
+       Fresh ryu v1.0.23
+       Fresh unsafe-libyaml v0.2.11
+       Fresh oxc_ast v0.152.0
+       Fresh crossbeam-epoch v0.9.21
+       Fresh num-bigint v0.5.1
+       Fresh serde_json v1.0.154
+       Fresh serde_yaml v0.9.34+deprecated
+       Fresh seq-macro v0.3.6
+       Fresh either v1.19.0
+       Fresh crossbeam-deque v0.8.8
+       Fresh oxc_ecmascript v0.152.0
+       Fresh safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-rules)
+       Fresh safeui-diag v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-diag)
+       Fresh oxc_ast_visit v0.152.0
+       Fresh oxc_parser v0.152.0
+       Fresh rayon-core v1.13.0
+       Fresh rayon v1.12.0
+       Fresh safeui-check v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-check)
+       Dirty safeui-cli v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-cli): the file `crates\safeui-cli\src\main.rs` has changed (13440331757.531870100s, 14s after last build at 13440331743.556706000s)
+   Compiling safeui-cli v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-cli)
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui --edition=2021 'crates\safeui-cli\src\main.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=cc78a2065bcc562a -C extra-filename=-eda44c8b003e0351 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'rayon=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\librayon-efe01afb3477a0ab.rlib' --extern 'safeui_check=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_check-f18b6b3e9a4b7187.rlib' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rlib' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rlib' --extern 'serde_json=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libserde_json-7c9811194dc58b14.rlib'`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui --edition=2021 'crates\safeui-cli\src\main.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=1083f0b653d72938 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps' --extern 'rayon=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\librayon-efe01afb3477a0ab.rlib' --extern 'safeui_check=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_check-f18b6b3e9a4b7187.rlib' --extern 'safeui_diag=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_diag-1e3b259cfdb1f2f4.rlib' --extern 'safeui_rules=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libsafeui_rules-7df315bf991d2ff6.rlib' --extern 'serde_json=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\libserde_json-7c9811194dc58b14.rlib'`
+warning: unused variable: `opts`
+   --> crates\safeui-cli\src\main.rs:132:9
+    |
+132 | fn hook(opts: &Options) -> Result<u8, String> {
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_opts`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: function `hook_decision` is never used
+   --> crates\safeui-cli\src\main.rs:136:4
+    |
+136 | fn hook_decision(input: &str, rules: &Rules) -> u8 {
+    |    ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `safeui-cli` (bin "safeui" test) generated 1 warning (1 duplicate)
+warning: `safeui-cli` (bin "safeui") generated 2 warnings (run `cargo fix --bin "safeui" -p safeui-cli` to apply 1 suggestion)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 8.45s
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\safeui-eda44c8b003e0351.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\cli-a649a4edc59c54cb.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\commands-c759a133566348bd.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\evals-01e9767bd41e43fc.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\plugin-69625e21c0751dce.exe`
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\review-86b06a8cc5426f93.exe`
+
+*** result: Success
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --verbose --package=safeui-cli@0.0.0
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+       Fresh unicode-ident v1.0.27
+       Fresh proc-macro2 v1.0.107
+       Fresh quote v1.0.47
+       Fresh syn v3.0.10
+       Fresh synstructure v0.14.0
+       Fresh zerofrom-derive v0.1.8
+       Fresh zerofrom v0.1.8
+       Fresh yoke-derive v0.8.4
+       Fresh stable_deref_trait v1.2.1
+       Fresh yoke v0.8.4
+       Fresh serde_core v1.0.229
+       Fresh serde_derive v1.0.229
+       Fresh zerovec-derive v0.11.7
+       Fresh zerovec v0.11.9
+       Fresh serde v1.0.229
+       Fresh displaydoc v0.2.7
+       Fresh allocator-api2 v0.2.21
+       Fresh itoa v1.0.19
+       Fresh siphasher v1.0.4
+       Fresh phf_shared v0.14.0
+       Fresh hashbrown v0.17.2
+       Fresh writeable v0.6.4
+       Fresh zmij v1.0.23
+       Fresh rustversion v1.0.23
+       Fresh tinystr v0.8.5
+       Fresh litemap v0.8.3
+       Fresh icu_locale_core v2.4.0
+       Fresh castaway v0.2.4
+       Fresh potential_utf v0.1.6
+       Fresh zerotrie v0.2.5
+       Fresh cfg-if v1.0.5
+       Fresh static_assertions v1.1.0
+       Fresh utf_types v1.0.0
+       Fresh oxc_data_structures v0.152.0
+       Fresh rustc-hash v2.1.3
+       Fresh oxc_allocator v0.152.0
+       Fresh utf8_iter v1.1.0
+       Fresh compact_str v0.10.0
+       Fresh icu_provider v2.4.0
+       Fresh icu_locale_fallback_data v2.4.0
+       Fresh oxc_estree v0.152.0
+       Fresh fastrand v2.5.0
+       Fresh phf_generator v0.14.0
+       Fresh oxc_str v0.152.0
+       Fresh oxc_ast_macros v0.152.0
+       Fresh icu_locale_fallback v2.4.0
+       Fresh icu_collections v2.4.0
+       Fresh icu_segmenter_data v2.4.0
+       Fresh smallvec v1.16.6
+       Fresh syn v2.0.119
+       Fresh memchr v2.8.3
+       Fresh phf_macros v0.14.0
+       Fresh icu_segmenter v2.4.0
+       Fresh oxc_span v0.152.0
+       Fresh cow-utils v0.1.3
+       Fresh smawk v0.3.3
+       Fresh unicode-width v0.2.3
+       Fresh autocfg v1.5.1
+       Fresh textwrap v0.16.4
+       Fresh phf v0.14.0
+       Fresh unicode-segmentation v1.13.3
+       Fresh bytecount v0.6.9
+       Fresh nonmax v0.5.5
+       Fresh bitflags v2.13.2
+       Fresh unicode-id-start v1.5.0
+       Fresh percent-encoding v2.3.2
+       Fresh oxc_diagnostics v0.152.0
+       Fresh oxc_index v5.0.1
+       Fresh dragonbox_ecma v0.1.12
+       Fresh num-traits v0.2.19
+       Fresh oxc_syntax v0.152.0
+       Fresh oxc_regular_expression v0.152.0
+       Fresh oxc_ast v0.152.0
+       Fresh num-integer v0.1.47
+       Fresh crossbeam-utils v0.8.23
+       Fresh equivalent v1.0.3
+       Fresh indexmap v2.14.2
+       Fresh crossbeam-epoch v0.9.21
+       Fresh num-bigint v0.5.1
+       Fresh ryu v1.0.23
+       Fresh unsafe-libyaml v0.2.11
+       Fresh serde_yaml v0.9.34+deprecated
+       Fresh oxc_ecmascript v0.152.0
+       Fresh crossbeam-deque v0.8.8
+       Fresh serde_json v1.0.154
+       Fresh seq-macro v0.3.6
+       Fresh oxc_parser v0.152.0
+       Fresh safeui-diag v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-diag)
+       Fresh rayon-core v1.13.0
+       Fresh safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-rules)
+       Fresh oxc_ast_visit v0.152.0
+       Fresh either v1.19.0
+       Fresh rayon v1.12.0
+       Fresh safeui-check v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-check)
+warning: unused variable: `opts`
+   --> crates\safeui-cli\src\main.rs:132:9
+    |
+132 | fn hook(opts: &Options) -> Result<u8, String> {
+    |         ^^^^ help: if this is intentional, prefix it with an underscore: `_opts`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `safeui-cli` (bin "safeui" test) generated 1 warning (run `cargo fix --bin "safeui" -p safeui-cli --tests` to apply 1 suggestion)
+       Fresh safeui-cli v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\crates\safeui-cli)
+warning: function `hook_decision` is never used
+   --> crates\safeui-cli\src\main.rs:136:4
+    |
+136 | fn hook_decision(input: &str, rules: &Rules) -> u8 {
+    |    ^^^^^^^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `safeui-cli` (bin "safeui") generated 2 warnings (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.97s
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\safeui-eda44c8b003e0351.exe`
+
+running 12 tests
+test diff::tests::file_path_is_not_part_of_the_key ... ok
+test diff::tests::identical_layouts_have_no_changes ... ok
+test diff::tests::a_move_along_one_axis_only_is_moved_not_resized ... ok
+test diff::tests::children_following_their_parent_are_derived ... ok
+test diff::tests::malformed_input_is_an_error ... ok
+test components::tests::spec_lists_every_view_kind_of_the_ts_library ... ok
+test mcp::tests::explain_and_get_rules_tools_work ... ok
+test diff::tests::classifies_changes_in_sorted_order ... ok
+test mcp::tests::notifications_get_no_reply_and_unknown_methods_error ... ok
+test tests::hook_ignores_non_ts_and_malformed_input ... ok
+test mcp::tests::lists_the_four_tools ... ok
+test tests::hook_blocks_with_exit_2_on_errors_and_passes_clean_files ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\cli-a649a4edc59c54cb.exe`
+
+running 5 tests
+test clean_example_passes ... ok
+test violations_fail_with_expected_codes ... ok
+test layout_subcommand_reports_predicted_rectangles ... ok
+test output_is_identical_across_runs_and_path_order ... ok
+test output_is_identical_for_any_thread_count ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.24s
+
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-KRmlxz.tmp\target\debug\deps\commands-c759a133566348bd.exe`
+
+running 7 tests
+test hook_blocks_on_errors_ignores_missing_rules_and_clean_files ... FAILED
+test mcp_server_answers_initialize_tools_and_parse_errors ... ok
+test explain_prints_title_why_and_examples_and_rejects_unknown_codes ... ok
+test rules_and_components_print_json ... ok
+test rules_check_exits_1_on_contradictions_and_0_when_clean ... ok
+test check_skips_node_modules_and_target_directories ... ok
+test check_supports_human_json_and_sarif_output ... ok
+
+failures:
+
+---- hook_blocks_on_errors_ignores_missing_rules_and_clean_files stdout ----
+
+thread 'hook_blocks_on_errors_ignores_missing_rules_and_clean_files' (21468) panicked at crates\safeui-cli\tests\commands.rs:176:5:
+assertion `left == right` failed
+  left: 1
+ right: 2
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    hook_blocks_on_errors_ignores_missing_rules_and_clean_files
+
+test result: FAILED. 6 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.50s
+
+error: test failed, to rerun pass `-p safeui-cli --test commands`
+
+*** result: Failure(101)

@@ -1,0 +1,88 @@
+crates/safeui-check/src/lib.rs:199:70: replace == with != in Checker<'_, '_>::check_machine_call
+crates/safeui-check/src/machine_check.rs:20:16: replace < with <= in Rect::overlaps
+crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with "xyzzy".into()
+crates/safeui-check/src/lib.rs:210:5: replace join_steps -> String with String::new()
+crates/safeui-check/src/machine_check.rs:20:82: replace < with <= in Rect::overlaps
+crates/safeui-check/src/machine_check.rs:20:91: replace + with * in Rect::overlaps
+crates/safeui-check/src/machine_check.rs:59:9: delete match arm "end" in align_offset
+crates/safeui-check/src/machine_check.rs:59:24: replace - with + in align_offset
+crates/safeui-check/src/machine_check.rs:59:24: replace - with / in align_offset
+crates/safeui-check/src/machine_check.rs:83:8: replace + with - in layer_content
+crates/safeui-check/src/machine_check.rs:83:14: replace * with + in layer_content
+crates/safeui-check/src/machine_check.rs:89:30: replace * with + in size
+crates/safeui-check/src/machine_check.rs:89:30: replace * with / in size
+crates/safeui-check/src/machine_check.rs:109:29: replace - with + in layout_flow
+crates/safeui-check/src/machine_check.rs:109:29: replace - with / in layout_flow
+crates/safeui-check/src/machine_check.rs:109:35: replace * with + in layout_flow
+crates/safeui-check/src/machine_check.rs:109:35: replace * with / in layout_flow
+crates/safeui-check/src/machine_check.rs:114:35: replace + with - in layout_flow
+crates/safeui-check/src/machine_check.rs:122:28: replace + with - in layout_flow
+crates/safeui-check/src/machine_check.rs:122:28: replace + with * in layout_flow
+crates/safeui-check/src/machine_check.rs:123:29: replace - with + in layout_flow
+crates/safeui-check/src/machine_check.rs:129:23: replace + with - in layout_flow
+crates/safeui-check/src/machine_check.rs:141:5: replace layout_layer_children with ()
+crates/safeui-check/src/machine_check.rs:141:25: replace + with - in layout_layer_children
+crates/safeui-check/src/machine_check.rs:141:25: replace + with * in layout_layer_children
+crates/safeui-check/src/machine_check.rs:143:31: replace + with - in layout_layer_children
+crates/safeui-check/src/machine_check.rs:143:31: replace + with * in layout_layer_children
+crates/safeui-check/src/machine_check.rs:144:12: replace += with -= in layout_layer_children
+crates/safeui-check/src/machine_check.rs:144:12: replace += with *= in layout_layer_children
+crates/safeui-check/src/machine_check.rs:144:25: replace + with - in layout_layer_children
+crates/safeui-check/src/machine_check.rs:144:25: replace + with * in layout_layer_children
+crates/safeui-check/src/machine_check.rs:161:9: delete match arm "top-end" in place
+crates/safeui-check/src/machine_check.rs:162:9: delete match arm "bottom-start" in place
+crates/safeui-check/src/machine_check.rs:161:30: replace - with + in place
+crates/safeui-check/src/machine_check.rs:161:30: replace - with / in place
+crates/safeui-check/src/machine_check.rs:161:26: replace - with + in place
+crates/safeui-check/src/machine_check.rs:161:26: replace - with / in place
+crates/safeui-check/src/machine_check.rs:162:43: replace - with + in place
+crates/safeui-check/src/machine_check.rs:162:43: replace - with / in place
+crates/safeui-check/src/machine_check.rs:162:39: replace - with + in place
+crates/safeui-check/src/machine_check.rs:162:39: replace - with / in place
+crates/safeui-check/src/machine_check.rs:164:31: replace / with % in place
+crates/safeui-check/src/machine_check.rs:164:26: replace - with / in place
+crates/safeui-check/src/machine_check.rs:164:47: replace / with % in place
+crates/safeui-check/src/machine_check.rs:164:42: replace - with + in place
+crates/safeui-check/src/machine_check.rs:164:42: replace - with / in place
+crates/safeui-check/src/machine_check.rs:245:5: replace subtree_has -> bool with false
+crates/safeui-check/src/machine_check.rs:245:16: replace || with && in subtree_has
+crates/safeui-check/src/machine_check.rs:363:36: replace > with >= in check_machine
+crates/safeui-check/src/machine_check.rs:448:69: replace || with && in check_machine
+crates/safeui-check/src/machine_check.rs:448:45: replace || with && in check_machine
+crates/safeui-check/src/machine_check.rs:448:23: replace < with <= in check_machine
+crates/safeui-check/src/machine_check.rs:448:39: replace < with == in check_machine
+crates/safeui-check/src/machine_check.rs:448:39: replace < with <= in check_machine
+crates/safeui-check/src/machine_check.rs:448:64: replace > with == in check_machine
+crates/safeui-check/src/machine_check.rs:448:64: replace > with >= in check_machine
+crates/safeui-check/src/machine_check.rs:448:55: replace + with - in check_machine
+crates/safeui-check/src/machine_check.rs:448:88: replace > with == in check_machine
+crates/safeui-check/src/machine_check.rs:448:88: replace > with >= in check_machine
+crates/safeui-check/src/machine_check.rs:448:79: replace + with - in check_machine
+crates/safeui-check/src/machine_check.rs:463:28: replace || with && in check_machine
+crates/safeui-check/src/machine_check.rs:512:5: replace collect_parents with ()
+crates/safeui-check/src/model.rs:66:14: replace > with == in eval
+crates/safeui-check/src/model.rs:66:14: replace > with >= in eval
+crates/safeui-check/src/model.rs:347:40: replace match guard s == "all" with true in node
+crates/safeui-cli/src/main.rs:40:17: delete match arm Some("sarif") in parse_flags
+crates/safeui-cli/src/main.rs:88:9: delete match arm "rules-check" in run
+crates/safeui-cli/src/main.rs:41:17: delete match arm Some("human") in parse_flags
+crates/safeui-cli/src/main.rs:79:9: delete match arm "explain" in run
+crates/safeui-cli/src/main.rs:94:9: delete match arm "rules" in run
+crates/safeui-cli/src/main.rs:98:9: delete match arm "components" in run
+crates/safeui-cli/src/main.rs:121:9: delete match arm "hook" in run
+crates/safeui-cli/src/main.rs:122:9: delete match arm "mcp" in run
+crates/safeui-cli/src/main.rs:92:25: delete ! in run
+crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(0)
+crates/safeui-cli/src/main.rs:139:8: delete ! in hook
+crates/safeui-cli/src/main.rs:133:5: replace hook -> Result<u8, String> with Ok(1)
+crates/safeui-cli/src/main.rs:250:54: replace || with && in collect
+crates/safeui-cli/src/main.rs:264:5: replace print_human with ()
+crates/safeui-cli/src/main.rs:289:12: delete ! in render_human
+crates/safeui-cli/src/main.rs:268:5: replace render_human with ()
+crates/safeui-cli/src/diff.rs:46:21: replace - with + in delta
+crates/safeui-cli/src/diff.rs:46:21: replace - with / in delta
+crates/safeui-cli/src/mcp.rs:30:50: delete - in handle_line
+crates/safeui-cli/src/mcp.rs:11:5: replace serve -> std::io::Result<()> with Ok(())
+crates/safeui-cli/src/mcp.rs:36:9: delete match arm "initialize" in handle_line
+crates/safeui-rules/src/lib.rs:55:9: replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())
+crates/safeui-rules/src/lib.rs:172:30: replace || with && in lint

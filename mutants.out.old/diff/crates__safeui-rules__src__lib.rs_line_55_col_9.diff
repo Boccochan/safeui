@@ -1,0 +1,26 @@
+--- crates/safeui-rules/src/lib.rs
++++ replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())
+@@ -47,22 +47,17 @@
+ #[derive(Debug, PartialEq, Eq)]
+ pub enum RulesError {
+     Parse(String),
+     UnsupportedVersion(u32),
+ }
+ 
+ impl std::fmt::Display for RulesError {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+-        match self {
+-            RulesError::Parse(m) => write!(f, "invalid rules.yaml: {m}"),
+-            RulesError::UnsupportedVersion(v) => {
+-                write!(f, "unsupported rules.yaml version {v}, expected 1")
+-            }
+-        }
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub fn parse(yaml: &str) -> Result<Rules, RulesError> {
+     let rules: Rules = serde_yaml::from_str(yaml).map_err(|e| RulesError::Parse(e.to_string()))?;
+     if rules.version != 1 {
+         return Err(RulesError::UnsupportedVersion(rules.version));
+     }

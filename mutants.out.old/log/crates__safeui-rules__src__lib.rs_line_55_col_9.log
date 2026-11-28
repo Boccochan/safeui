@@ -1,0 +1,136 @@
+
+*** crates/safeui-rules/src/lib.rs:55:9: replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())
+
+*** mutation diff:
+--- crates/safeui-rules/src/lib.rs
++++ replace <impl std::fmt::Display for RulesError>::fmt -> std::fmt::Result with Ok(Default::default())
+@@ -47,22 +47,17 @@
+ #[derive(Debug, PartialEq, Eq)]
+ pub enum RulesError {
+     Parse(String),
+     UnsupportedVersion(u32),
+ }
+ 
+ impl std::fmt::Display for RulesError {
+     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+-        match self {
+-            RulesError::Parse(m) => write!(f, "invalid rules.yaml: {m}"),
+-            RulesError::UnsupportedVersion(v) => {
+-                write!(f, "unsupported rules.yaml version {v}, expected 1")
+-            }
+-        }
++        Ok(Default::default()) /* ~ changed by cargo-mutants ~ */
+     }
+ }
+ 
+ pub fn parse(yaml: &str) -> Result<Rules, RulesError> {
+     let rules: Rules = serde_yaml::from_str(yaml).map_err(|e| RulesError::Parse(e.to_string()))?;
+     if rules.version != 1 {
+         return Err(RulesError::UnsupportedVersion(rules.version));
+     }
+
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --no-run --verbose --package=safeui-rules@0.0.0
+    Blocking waiting for file lock on package cache
+   Compiling proc-macro2 v1.0.107
+   Compiling quote v1.0.47
+       Fresh unicode-ident v1.0.27
+       Fresh equivalent v1.0.3
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name build_script_build --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\proc-macro2-1.0.107\build.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no --cfg 'feature="proc-macro"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "nightly", "proc-macro", "span-locations"))' -C metadata=337a116ec5ad03d9 -C extra-filename=-7911deaeec09b32e --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\build\proc-macro2-7911deaeec09b32e' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --cap-lints allow`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name build_script_build --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\quote-1.0.47\build.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type bin --emit=dep-info,link -C embed-bitcode=no --cfg 'feature="proc-macro"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "proc-macro"))' -C metadata=a10b5b5fed09795d -C extra-filename=-63d50caa85fb79e9 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\build\quote-63d50caa85fb79e9' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --cap-lints allow`
+   Compiling hashbrown v0.17.2
+       Fresh itoa v1.0.19
+       Fresh unsafe-libyaml v0.2.11
+       Fresh ryu v1.0.23
+       Fresh serde_core v1.0.229
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name hashbrown --edition=2024 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\hashbrown-0.17.2\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --warn=unused_extern_crates --warn=unsafe_op_in_unsafe_fn --warn=unreachable_pub '--warn=clippy::str_to_string' '--warn=clippy::semicolon_if_nothing_returned' '--warn=clippy::ref_as_ptr' '--warn=clippy::redundant_else' '--warn=clippy::ptr_cast_constness' '--warn=clippy::ptr_as_ptr' '--allow=clippy::option_if_let_else' '--warn=clippy::needless_continue' '--allow=clippy::must_use_candidate' '--allow=clippy::module_name_repetitions' '--allow=clippy::missing_safety_doc' '--allow=clippy::missing_errors_doc' --warn=missing_docs '--allow=clippy::manual_map' '--warn=clippy::manual_let_else' '--warn=clippy::manual_assert_eq' '--warn=clippy::manual_assert' --warn=explicit_outlives_requirements --warn=ellipsis_inclusive_range_patterns --warn=elided_lifetimes_in_paths '--warn=clippy::elidable_lifetime_names' '--allow=clippy::doc_markdown' '--warn=clippy::borrow_as_ptr' --warn=bare_trait_objects --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("alloc", "allocator-api2", "core", "default", "default-hasher", "equivalent", "inline-more", "nightly", "raw-entry", "rayon", "rustc-dep-of-std", "rustc-internal-api", "serde"))' -C metadata=81f0c66312664c11 -C extra-filename=-f7e193ddfadee41d --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --cap-lints allow`
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\build\proc-macro2-7911deaeec09b32e\build-script-build`
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\build\quote-63d50caa85fb79e9\build-script-build`
+   Compiling indexmap v2.14.2
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name indexmap --edition=2024 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\indexmap-2.14.2\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --warn=rust_2018_idioms --deny=unsafe_code --deny=unreachable_pub --deny=unnameable_types '--allow=clippy::style' --deny=private_interfaces --deny=private_bounds --cfg 'feature="default"' --cfg 'feature="std"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("arbitrary", "borsh", "default", "quickcheck", "rayon", "serde", "std", "sval", "test_debug"))' -C metadata=ffd73001925e2847 -C extra-filename=-b6e63f664b63ece0 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'equivalent=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libequivalent-23b9a3657a45af70.rmeta' --extern 'hashbrown=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libhashbrown-f7e193ddfadee41d.rmeta' --cap-lints allow`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name proc_macro2 --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\proc-macro2-1.0.107\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --cfg 'feature="proc-macro"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "nightly", "proc-macro", "span-locations"))' -C metadata=2d3b27527983c6bd -C extra-filename=-a2b7c948fcd5d38f --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'unicode_ident=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libunicode_ident-5891a7e16edeb76f.rmeta' --cap-lints allow --cfg wrap_proc_macro --cfg proc_macro_span_location --cfg proc_macro_span_file --check-cfg 'cfg(fuzzing)' --check-cfg 'cfg(no_is_available)' --check-cfg 'cfg(no_literal_byte_character)' --check-cfg 'cfg(no_literal_c_string)' --check-cfg 'cfg(no_source_text)' --check-cfg 'cfg(proc_macro_span)' --check-cfg 'cfg(proc_macro_span_file)' --check-cfg 'cfg(proc_macro_span_location)' --check-cfg 'cfg(procmacro2_backtrace)' --check-cfg 'cfg(procmacro2_build_probe)' --check-cfg 'cfg(procmacro2_nightly_testing)' --check-cfg 'cfg(procmacro2_semver_exempt)' --check-cfg 'cfg(randomize_layout)' --check-cfg 'cfg(span_locations)' --check-cfg 'cfg(super_unstable)' --check-cfg 'cfg(wrap_proc_macro)'`
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name quote --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\quote-1.0.47\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --cfg 'feature="proc-macro"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "proc-macro"))' -C metadata=837a157d8d4ddf06 -C extra-filename=-21df045670a162fd --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'proc_macro2=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libproc_macro2-a2b7c948fcd5d38f.rmeta' --cap-lints allow --check-cfg 'cfg(no_diagnostic_namespace)'`
+   Compiling syn v3.0.10
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name syn --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\syn-3.0.10\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no --cfg 'feature="clone-impls"' --cfg 'feature="derive"' --cfg 'feature="parsing"' --cfg 'feature="printing"' --cfg 'feature="proc-macro"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("clone-impls", "default", "derive", "extra-traits", "fold", "full", "parsing", "printing", "proc-macro", "test", "visit", "visit-mut"))' -C metadata=b0c0b0117dd4035e -C extra-filename=-2dd6487c0a4abb7f --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'proc_macro2=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libproc_macro2-a2b7c948fcd5d38f.rmeta' --extern 'quote=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libquote-21df045670a162fd.rmeta' --extern 'unicode_ident=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libunicode_ident-5891a7e16edeb76f.rmeta' --cap-lints allow`
+   Compiling serde_derive v1.0.229
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name serde_derive --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde_derive-1.0.229\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type proc-macro --emit=dep-info,link -C prefer-dynamic -C embed-bitcode=no --cfg 'feature="default"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("default", "deserialize_in_place"))' -C metadata=6ccf0d141222b5ec -C extra-filename=-55bfd8d6cf12644a --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'proc_macro2=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libproc_macro2-a2b7c948fcd5d38f.rlib' --extern 'quote=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libquote-21df045670a162fd.rlib' --extern 'syn=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libsyn-2dd6487c0a4abb7f.rlib' --extern proc_macro --cap-lints allow`
+   Compiling serde v1.0.229
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name serde --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde-1.0.229\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --cfg 'feature="default"' --cfg 'feature="derive"' --cfg 'feature="serde_derive"' --cfg 'feature="std"' --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values("alloc", "default", "derive", "rc", "serde_derive", "std", "unstable"))' -C metadata=88c697dc361fec2c -C extra-filename=-485a06bf6562be21 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'serde_core=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde_core-6eeffb32ad5085e9.rmeta' --extern 'serde_derive=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\serde_derive-55bfd8d6cf12644a.dll' --cap-lints allow --cfg if_docsrs_then_no_serde_core --check-cfg 'cfg(feature, values("result"))' --check-cfg 'cfg(if_docsrs_then_no_serde_core)' --check-cfg 'cfg(no_core_cstr)' --check-cfg 'cfg(no_core_error)' --check-cfg 'cfg(no_core_net)' --check-cfg 'cfg(no_core_num_saturating)' --check-cfg 'cfg(no_diagnostic_namespace)' --check-cfg 'cfg(no_serde_derive)' --check-cfg 'cfg(no_std_atomic)' --check-cfg 'cfg(no_std_atomic64)' --check-cfg 'cfg(no_target_has_atomic)'`
+   Compiling serde_yaml v0.9.34+deprecated
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name serde_yaml --edition=2021 'C:\Users\bocco\.cargo\registry\src\index.crates.io-1949cf8c6b5b557f\serde_yaml-0.9.34+deprecated\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=66b84ed0b657708d -C extra-filename=-9833fe6bc8993a9c --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'indexmap=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libindexmap-b6e63f664b63ece0.rmeta' --extern 'itoa=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libitoa-3ae0b87ab93008d0.rmeta' --extern 'ryu=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libryu-e66e2e84528ce1f6.rmeta' --extern 'serde=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde-485a06bf6562be21.rmeta' --extern 'unsafe_libyaml=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libunsafe_libyaml-b42ac834995408db.rmeta' --cap-lints allow`
+   Compiling safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\crates\safeui-rules)
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui_rules --edition=2021 'crates\safeui-rules\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --crate-type lib --emit=dep-info,metadata,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=a3d5710b0d6e11fb -C extra-filename=-25682a3b2b9e6460 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'serde=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde-485a06bf6562be21.rmeta' --extern 'serde_yaml=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde_yaml-9833fe6bc8993a9c.rmeta'`
+warning: unused variable: `f`
+  --> crates\safeui-rules\src\lib.rs:54:19
+   |
+54 |     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   |                   ^ help: if this is intentional, prefix it with an underscore: `_f`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+     Running `C:\Users\bocco\.rustup\toolchains\stable-x86_64-pc-windows-msvc\bin\rustc.exe --crate-name safeui_rules --edition=2021 'crates\safeui-rules\src\lib.rs' --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 '--deny=clippy::all' --forbid=unsafe_code --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=5cf31ebb2c6d196c -C extra-filename=-7a93e958ea104654 --out-dir 'C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' -C 'incremental=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\incremental' -L 'dependency=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps' --extern 'serde=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde-485a06bf6562be21.rlib' --extern 'serde_yaml=C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\libserde_yaml-9833fe6bc8993a9c.rlib'`
+warning: `safeui-rules` (lib) generated 1 warning (run `cargo fix --lib -p safeui-rules` to apply 1 suggestion)
+warning: `safeui-rules` (lib test) generated 1 warning (1 duplicate)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 22.55s
+  Executable `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\safeui_rules-7a93e958ea104654.exe`
+
+*** result: Success
+
+*** C:\\Users\\bocco\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\cargo.exe test --verbose --package=safeui-rules@0.0.0
+       Fresh unicode-ident v1.0.27
+       Fresh hashbrown v0.17.2
+       Fresh equivalent v1.0.3
+       Fresh itoa v1.0.19
+       Fresh unsafe-libyaml v0.2.11
+       Fresh proc-macro2 v1.0.107
+       Fresh indexmap v2.14.2
+       Fresh ryu v1.0.23
+       Fresh quote v1.0.47
+       Fresh serde_core v1.0.229
+       Fresh syn v3.0.10
+       Fresh serde_derive v1.0.229
+       Fresh serde v1.0.229
+       Fresh serde_yaml v0.9.34+deprecated
+warning: unused variable: `f`
+  --> crates\safeui-rules\src\lib.rs:54:19
+   |
+54 |     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+   |                   ^ help: if this is intentional, prefix it with an underscore: `_f`
+   |
+   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+warning: `safeui-rules` (lib) generated 1 warning (run `cargo fix --lib -p safeui-rules` to apply 1 suggestion)
+warning: `safeui-rules` (lib test) generated 1 warning (1 duplicate)
+       Fresh safeui-rules v0.0.0 (C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\crates\safeui-rules)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.17s
+     Running `C:\Users\bocco\AppData\Local\Temp\cargo-mutants-chore-mutation-testing-f5fn8I.tmp\target\debug\deps\safeui_rules-7a93e958ea104654.exe`
+
+running 8 tests
+test mutation_followups::errors_display_their_cause ... FAILED
+test lint_tests::lint_reports_contradictions_sorted ... ok
+test lint_tests::json_schema_lists_exactly_the_rules_fields ... ok
+test mutation_followups::a_zero_viewport_side_is_a_problem_on_its_own ... ok
+test tests::parses_valid_rules ... ok
+test viewport_tests::viewport_and_layers_default_and_parse ... ok
+test color_tests::colors_are_optional_and_linted ... ok
+test tests::rejects_unknown_fields_and_bad_version ... ok
+
+failures:
+
+---- mutation_followups::errors_display_their_cause stdout ----
+
+thread 'mutation_followups::errors_display_their_cause' (18244) panicked at crates\safeui-rules\src\lib.rs:247:9:
+assertion `left == right` failed
+  left: ""
+ right: "unsupported rules.yaml version 3, expected 1"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    mutation_followups::errors_display_their_cause
+
+test result: FAILED. 7 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p safeui-rules --lib`
+
+*** result: Failure(101)
