@@ -166,3 +166,5 @@
   summary: "`val` also takes `map: { option: \"text\", ... }` on a choice key (the text of the current option; every option must have an entry, else SUI0124; every entry is checked against the fixed `cols` box) and `div` (value = floor(key * times / div + 0.5) + plus, `div` a non-zero integer, so Celsius to Fahrenheit is times 9, div 5, plus 32). resolveText evaluates both the same way. Combined with `when` equals this covers per-id content and unit switches."
 - id: SUI-SPEC-M-GUARD-ARG
   summary: "A guard (`if`) may test the pressed button's `arg` through the reserved key `$arg`, e.g. `{ key: \"$arg\", is: \"equals\", value: \"Paris\" }`, so an answer button can decide the next state and the score in one transition (a guard otherwise sees the context before the transition's `set`). `$arg` needs no `context` declaration in a guard; views (`when`) cannot use it (SUI0110)."
+- id: SUI-SPEC-RULES-SYNC
+  summary: "`safeui.rules.yaml` (the project rules) and `examples/rules.yaml` (used by examples, the oracle and the review job) must have identical content, so the two copies cannot drift; a test compares them."

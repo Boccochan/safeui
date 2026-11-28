@@ -1,0 +1,1 @@
+A photo gallery of six photos in two rows of three (use images from the rules assets), with a header that has a menu icon, the title "Holiday" and a search icon. Pressing a photo opens a modal that shows "Photo N of 6", a progress bar of the position, and "<" / ">" buttons that are hidden at the first/last photo, plus a "Close" button.

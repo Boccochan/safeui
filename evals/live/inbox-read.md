@@ -1,0 +1,1 @@
+A mail inbox with three messages (sender and subject). Unread messages have a bold sender. Opening a message shows its subject and sender on a detail screen with a "Back" button; going back marks it as read (no bold) and the "N unread" counter goes down. When all are read the counter is replaced by "All caught up".

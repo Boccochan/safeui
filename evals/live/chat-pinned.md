@@ -1,0 +1,1 @@
+A chat screen: a header with the contact name, two or three message bubbles (their messages on the left, mine on the right), and a message input with a "Send" button that is pinned to the bottom edge of the screen. "Send" is only shown when the input is not empty.

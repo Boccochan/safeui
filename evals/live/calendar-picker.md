@@ -1,0 +1,1 @@
+A month calendar for three weeks (days 1 to 21) laid out in 7 equal columns that fit a phone screen, with weekday initials above. Pressing a day selects it: the title shows "Picked: Dec N" and the selected day is highlighted. A "Clear" button appears only when a day is selected.

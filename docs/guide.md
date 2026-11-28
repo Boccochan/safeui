@@ -117,7 +117,88 @@ error[SUI0100]: layer `notice` covers button `pay` in state `toast`
 `renderToHtml(view, theme, context)` turns a view into HTML. It is deterministic and is the only
 place raw CSS is produced. Pass a `theme` that maps each palette name to a real colour.
 
-## 9. Working with an AI agent
+## 9. More components
+
+Besides the views in section 4 there are:
+
+| Builder | Use for | Notable props |
+|---|---|---|
+| `toggle` | on/off switch | `label`, `bind` (context key, `""` = off), `onToggle` |
+| `select` | exclusive choice (segmented) | `options`, `bind`, `onSelect` |
+| `progress` | bar | `value` or `bind` (an int), `max`, `cols` |
+| `image` | picture | `asset` (from rules.yaml `assets`), `alt` (required), `width`, `height` |
+| `icon` | small glyph | `name` (fixed set), `label` (required) |
+
+`button({ size: "compact" })` is a denser button. `stack`/`row` take `fill: true` (as wide as the
+available width; in a `fill` row the `fill` children share the width), a row takes
+`justify: "start|center|end|between"`, and a root stack takes `fillHeight: true` plus `justify` to pin
+children to the bottom. A layer can hang off a node: `layer({ anchor: "more", side: "bottom-start" })`.
+
+## 10. Values: strings, ints and enums
+
+`context` holds the data the screen shows. Three kinds:
+
+```ts
+context: {
+  email: "",                                   // a string (inputs, toggles, selects bind it)
+  qty: int({ value: 1, min: 0, max: 9 }),      // a bounded int
+  plan: choice({ value: "Basic", options: ["Basic", "Plus"] }),   // an enum
+}
+```
+
+Ints and choices change only through the statechart, so the checker can enumerate them:
+
+```ts
+on: {
+  inc: { to: "cart", set: { qty: "+1" } },     // "+n" / "-n" add (clamped), a number assigns
+  pick: { to: "cart", set: { plan: "$arg" } }, // a button's `arg` (one event for many buttons)
+}
+```
+
+An input may bind an int (digits only, clamped). See [examples/guide/counter.ts](../examples/guide/counter.ts).
+
+## 11. Showing values and branching
+
+Text that shows values is an array of strings and `val(...)`, with a fixed `cols` box:
+
+```ts
+text({ content: ["Total $", val({ terms: [{ key: "beans", times: 12 }, { key: "tea", times: 8 }] })], cols: 10 })
+```
+
+`val({ key })`, `val({ key, times, div, plus })`, `val({ terms })` (a sum), `val({ count: [keys] })`
+(how many toggles are on) and `val({ key, map: { option: "text" } })` (a table over a choice). The
+checker renders the text for every value and fails (SUI0109) if the widest does not fit `cols`.
+
+`when` shows a node only under a condition: `empty|nonempty`, `shorterThan`, `atLeast|atMost`,
+`equals|notEquals`, `differs|same`, `above|notAbove` (int vs int), combined with `all`, `any`, `not`.
+Every combination is checked as its own variant (5 to 16 conditions are sampled and reported as
+`needs_review`).
+
+## 12. Events with conditions and timers
+
+A transition may branch; the first matching branch wins and the last has no `if`:
+
+```ts
+answer: [
+  { if: { key: "$arg", is: "equals", value: "Paris" }, to: "right", set: { score: "+1" } },
+  { to: "wrong" },
+]
+```
+
+`after: { ms, to, set }` is a timeout that can update values; `after: { ms, branches: [...] }` can
+branch (a countdown that stops at 0). The library has no timers: your host app fires it.
+A state may declare what is true in it with `with: { stage: 4 }`; the checker then renders only the
+variants that fit and verifies that every transition into the state keeps it (SUI0127).
+
+## 13. Reading diagnostics
+
+`safeui explain CODE` gives a bad and a good example for every code. The ones you will meet most:
+SUI0105 (not statically evaluable: the message lists what is supported), SUI0107 (a button whose
+event is not handled; one diagnostic per event), SUI0109 (text does not fit its `cols`), SUI0118
+(wider than the viewport), SUI0100/SUI0117 (something covers something), SUI0127 (a state invariant
+could break), SUI0116 as `needs_review` (conditions checked by sampling).
+
+## 14. Working with an AI agent
 
 Install the Claude Code plugin in `plugin/` (post-edit hook + repair skill + `/safeui-check`) or run
 `safeui mcp --rules safeui.rules.yaml` to give any MCP client the tools `check`, `explain`,

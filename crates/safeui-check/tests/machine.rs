@@ -1554,3 +1554,23 @@ fn guards_can_test_the_button_arg() {
         "SUI0110"
     ));
 }
+
+#[test]
+fn guard_conditions_narrow_the_source_range_of_an_invariant_check() {
+    // SUI-SPEC-M-STATE-INVARIANTS
+    let rules = safeui_rules::parse(&read("safeui.rules.yaml")).unwrap();
+    let src = read("examples/guide/counter.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    // `secs >= 2` makes `secs - 1` stay inside `with: { secs: [1, 9] }`; `>= 1` does not
+    let loose = src.replace(
+        "key: \"secs\", is: \"atLeast\", n: 2",
+        "key: \"secs\", is: \"atLeast\", n: 1",
+    );
+    assert!(check_source("c.ts", &loose, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0127"));
+}

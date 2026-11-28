@@ -1,0 +1,1 @@
+A tabs screen with three tabs: Overview, Activity, Billing (a segmented control at the top). Each tab shows different content: Overview shows "12 projects, 3 members"; Activity shows two lines of recent events; Billing shows the text "Free plan" and an "Update card" button. Switching tabs must switch the content.

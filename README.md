@@ -53,8 +53,11 @@ instead of being guessed. Run `safeui explain SUI0100` for any code.
 ## The library
 
 UI is plain data: a `machine({...})` statechart whose states hold a view tree built from
-`stack`, `row`, `text`, `button`, `input` and `layer`, styled only with palette/space tokens. There
-is no React, no hooks and no effects. See the [usage guide](docs/guide.md), `examples/screens/` and `safeui components`.
+`stack`, `row`, `text`, `button`, `input`, `toggle`, `select`, `progress`, `image`, `icon` and
+`layer`, styled only with palette/space tokens. Data is typed (`int`, `choice`), changed only by
+transitions (`set`, button `arg`, guarded branches, timeouts), shown with `val(...)` and switched
+with `when`; layout has `fill`, `fillHeight`, `justify` and anchored layers. There is no React, no
+hooks and no effects. See the [usage guide](docs/guide.md), `examples/screens/` and `safeui components`.
 
 ## Commands
 
@@ -88,5 +91,9 @@ The Claude Code plugin in `plugin/` wires the checker into editing (hook, skills
 
 - The layout model is a fixed grid (monospace cells), verified against Chromium, not real font
   measurement. See [ADR 0002](docs/adr/0002-manual-layout-before-taffy.md).
-- Small vocabulary; evidence of usability so far is a handful of AI-written screens
-  ([docs/eval-log.md](docs/eval-log.md)), not a measured success rate.
+- Evidence of usability is 40+ AI-written screens in `examples/screens`, `examples/apps` and
+  `examples/apps2` ([docs/eval-log.md](docs/eval-log.md)), written by the library's own author model;
+  the live success rate over fresh agents (`cargo xtask evals`, paid) is only measured on small task
+  sets.
+- Not covered: scrolling and lists of unknown length, free text values in `val`, real font
+  measurement, per-item data (a card per record).
