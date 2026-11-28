@@ -47,3 +47,6 @@ Result: **10/10 passed** (independent re-check exit 0), total cost **$1.56** (ab
 Check runs per task: 1 (once), 2 (eight times), 3 (once). Diagnostics met: SUI0105 x7, SUI0107 x2, SUI0100 x1.
 The dominant first-draft failure is SUI0105 (7 of 10): agents naturally wrote helper functions (`form(...)`, `resultRow(n)`, `screen(...)`) to build views, which the static evaluator cannot follow, then rewrote everything as duplicated literals. Cause and fix idea: support pure helper functions / string concatenation / `.map` in the evaluator (tracked in the follow-up issue).
 Caveats: one run per task, same model family as the library author, tasks use only vocabulary already on main.
+
+## 2026-11-28 contrast check (issue #4)
+New SUI0111/SUI0112. Run against the round-3 AI-written screens it flags a real, previously invisible problem: `primary` (#1a73e8) text on the `surface` card (#f1f3f4) is 4.05:1, below the 4.5:1 minimum, and an amber "Saving..." note is 4.17:1. Every agent had picked those pairings and the screens looked fine to the eye in the gallery.

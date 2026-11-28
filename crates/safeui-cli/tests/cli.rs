@@ -159,3 +159,18 @@ fn at_least_ten_live_eval_tasks_exist_and_describe_states() {
 fn root_dir() -> &'static str {
     concat!(env!("CARGO_MANIFEST_DIR"), "/../..")
 }
+
+#[test]
+fn project_rules_file_is_the_same_as_the_example_rules() {
+    // SUI-SPEC-RULES-SYNC
+    let read = |p: &str| {
+        std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../..")
+                .join(p),
+        )
+        .unwrap()
+        .replace("\r\n", "\n")
+    };
+    assert_eq!(read("safeui.rules.yaml"), read("examples/rules.yaml"));
+}

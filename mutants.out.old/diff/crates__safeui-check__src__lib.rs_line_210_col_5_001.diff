@@ -1,0 +1,25 @@
+--- crates/safeui-check/src/lib.rs
++++ replace join_steps -> String with "xyzzy".into()
+@@ -202,21 +202,17 @@
+                 help: Some("inline the declaration as literals so it can be checked, or have a human review this machine".into()),
+                 repro_path: vec![],
+             }),
+         }
+     }
+ }
+ 
+ fn join_steps(steps: &[u32]) -> String {
+-    steps
+-        .iter()
+-        .map(u32::to_string)
+-        .collect::<Vec<_>>()
+-        .join(", ")
++    "xyzzy".into() /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ struct Collector<'p> {
+     consts: model::Env<'p, 'p>,
+     machines: Vec<model::Machine>,
+ }
+ 
+ impl<'a> Visit<'a> for Collector<'_> {

@@ -1,0 +1,33 @@
+--- crates/safeui-cli/src/mcp.rs
++++ replace serve -> std::io::Result<()> with Ok(())
+@@ -3,29 +3,17 @@
+ use crate::{check_paths, components, rules_json};
+ use safeui_check::explain::explain;
+ use safeui_diag::to_json;
+ use safeui_rules::Rules;
+ use serde_json::{json, Value};
+ use std::io::{BufRead, Write};
+ 
+ pub fn serve(rules: &Rules) -> std::io::Result<()> {
+-    let stdin = std::io::stdin();
+-    let mut out = std::io::stdout().lock();
+-    for line in stdin.lock().lines() {
+-        let line = line?;
+-        if line.trim().is_empty() {
+-            continue;
+-        }
+-        if let Some(reply) = handle_line(&line, rules) {
+-            writeln!(out, "{reply}")?;
+-            out.flush()?;
+-        }
+-    }
+-    Ok(())
++    Ok(()) /* ~ changed by cargo-mutants ~ */
+ }
+ 
+ /// Returns the reply for one request line; notifications (no id) yield `None`.
+ pub fn handle_line(line: &str, rules: &Rules) -> Option<String> {
+     let req: Value = match serde_json::from_str(line) {
+         Ok(v) => v,
+         Err(e) => return Some(error(Value::Null, -32700, &format!("parse error: {e}"))),
+     };

@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace - with + in place
+@@ -153,17 +153,17 @@
+         collect_layers(c, out);
+     }
+ }
+ 
+ fn place(l: &Node, vw: f64, vh: f64) -> Option<Rect> {
+     let (w, h) = size(l);
+     let (x, y) = match l.place.as_str() {
+         "top-start" => (MARGIN, MARGIN),
+-        "top-end" => (vw - w - MARGIN, MARGIN),
++        "top-end" => (vw + /* ~ changed by cargo-mutants ~ */ w - MARGIN, MARGIN),
+         "bottom-start" => (MARGIN, vh - h - MARGIN),
+         "bottom-end" => (vw - w - MARGIN, vh - h - MARGIN),
+         "center" => ((vw - w) / 2.0, (vh - h) / 2.0),
+         _ => return None,
+     };
+     Some(Rect { x, y, w, h })
+ }
+ 

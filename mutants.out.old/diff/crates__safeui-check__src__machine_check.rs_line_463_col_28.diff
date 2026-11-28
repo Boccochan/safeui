@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace || with && in check_machine
+@@ -455,17 +455,17 @@
+                         l.id
+                     ),
+                     "reduce its width/height or choose another place".into(),
+                     repro.clone(),
+                 );
+             }
+             // SUI0108: explicit size smaller than the content.
+             let (cw, ch) = layer_content(l);
+-            if cw > rect.w || ch > rect.h {
++            if cw > rect.w && /* ~ changed by cargo-mutants ~ */ ch > rect.h {
+                 emit(
+                     "SUI0108",
+                     Severity::Error,
+                     l.offset,
+                     format!(
+                         "layer `{}` content needs {cw}x{ch} but the layer is {}x{} in state `{name}`",
+                         l.id, rect.w, rect.h
+                     ),

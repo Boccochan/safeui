@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ delete ! in render_human
+@@ -281,17 +281,17 @@
+             let _ = writeln!(w, "  expected: {e}");
+         }
+         if let Some(f) = &d.found {
+             let _ = writeln!(w, "  found: {f}");
+         }
+         if let Some(h) = &d.help {
+             let _ = writeln!(w, "  help: {h}");
+         }
+-        if !d.repro_path.is_empty() {
++        if  /* ~ changed by cargo-mutants ~ */d.repro_path.is_empty() {
+             let _ = writeln!(w, "  repro: {}", d.repro_path.join(" -> "));
+         }
+         let _ = writeln!(w);
+     }
+     let _ = writeln!(w, "checked {files} file(s), {} diagnostic(s)", diags.len());
+ }
+ 
+ #[cfg(test)]
