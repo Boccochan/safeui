@@ -128,9 +128,10 @@ export function renderToHtml(
     }
     case "progress": {
       const w = 8 * (v.cols ?? 20);
-      const fill = Math.round((w * Math.min(Math.max(v.value, 0), v.max)) / v.max);
+      const value = v.bind !== undefined ? Number(ctx[v.bind] ?? 0) : (v.value ?? 0);
+      const fill = Math.round((w * Math.min(Math.max(value, 0), v.max)) / v.max);
       const css = `display:block;position:relative;box-sizing:border-box;width:${w}px;height:12px;background:${col("surface")};overflow:hidden;anchor-name:${dashed(v.id)}`;
-      return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${v.value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
+      return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
     }
     case "layer": {
       const pad = Number(v.padding ?? 0);

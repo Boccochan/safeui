@@ -1,10 +1,19 @@
 // Spec: SUI-SPEC-UI-MACHINE. All UI state is a statechart declared as data; no hooks, no effects.
 import type { View } from "./view.ts";
 
+/** Bounded integer context value (SUI-SPEC-M-INT-CONTEXT); changed only by `set` on transitions. */
+export type IntSpec = { readonly kind: "int"; readonly value: number; readonly min: number; readonly max: number };
+export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
+/** A transition that also updates ints: "+n" / "-n" add (clamped to min..max), a number assigns. */
+export type Transition<S extends string> = {
+  readonly to: S;
+  readonly set?: Readonly<Record<string, string | number>>;
+};
+
 export type StateDef<E extends string, S extends string> = {
   readonly view: View;
   /** Event name -> next state. Anything not listed is not a legal transition. */
-  readonly on: Readonly<Partial<Record<E, S>>>;
+  readonly on: Readonly<Partial<Record<E, S | Transition<S>>>>;
   /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
   readonly after?: { readonly ms: number; readonly to: S };
 };
@@ -12,7 +21,7 @@ export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
   /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
-  readonly context?: Readonly<Record<string, string>>;
+  readonly context?: Readonly<Record<string, string | IntSpec>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -26,7 +35,32 @@ export function transition<S extends string, E extends string>(
   state: S,
   event: E,
 ): S {
-  return m.states[state].on[event] ?? state;
+  const t = m.states[state].on[event] as S | Transition<S> | undefined;
+  return t === undefined ? state : targetOf(t);
+}
+
+/** Target state of a transition value. */
+const targetOf = <S extends string>(t: S | Transition<S>): S => (typeof t === "string" ? t : t.to);
+
+/** Pure transition that also applies `set` to the int context, clamped to each int's range. */
+export function applyEvent<S extends string, E extends string>(
+  m: Machine<S, E>,
+  state: S,
+  ctx: Context,
+  event: E,
+): { readonly state: S; readonly ctx: Context } {
+  const t = m.states[state].on[event] as S | Transition<S> | undefined;
+  if (t === undefined) return { state, ctx };
+  if (typeof t === "string" || t.set === undefined) return { state: targetOf(t), ctx };
+  const next: Record<string, string> = { ...ctx };
+  for (const [key, op] of Object.entries(t.set)) {
+    const spec = m.context?.[key];
+    if (typeof spec !== "object") continue;
+    const cur = Number(ctx[key] ?? spec.value);
+    const raw = typeof op === "number" ? op : /^[+-]/.test(op) ? cur + Number(op) : Number(op);
+    next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
+  }
+  return { state: targetOf(t), ctx: next };
 }
 
 /** States reachable from `initial`, sorted. Unreachable declared states are a bug. */
@@ -35,7 +69,10 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   const queue: S[] = [m.initial];
   for (let s = queue.shift(); s !== undefined; s = queue.shift()) {
     const st = m.states[s];
-    const nexts = [...(Object.values(st.on) as S[]), ...(st.after ? [st.after.to] : [])];
+    const nexts = [
+      ...(Object.values(st.on) as (S | Transition<S>)[]).map(targetOf),
+      ...(st.after ? [st.after.to] : []),
+    ];
     for (const next of nexts) {
       if (!seen.has(next)) {
         seen.add(next);
@@ -49,7 +86,12 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
 export type Context = Readonly<Record<string, string>>;
 
 /** Initial context of a machine (empty if none declared). */
-export const initialContext = (m: { readonly context?: Context }): Context => m.context ?? {};
+export const initialContext = (m: {
+  readonly context?: Readonly<Record<string, string | IntSpec>>;
+}): Context =>
+  Object.fromEntries(
+    Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)]),
+  );
 
 /** Pure update: flip a toggle bound to `key` between off ("") and on ("on"). */
 export const applyToggle = (ctx: Context, key: string): Context => ({

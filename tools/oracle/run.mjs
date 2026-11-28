@@ -11,7 +11,7 @@ const theme = { ...ui.defaultTheme, ...(layout.colors ?? {}) };
 // Context for a layout variant: declared values overridden by the variant's witness context.
 function ctxFor(m, st) {
   // `st.context` is a witness context computed by `safeui layout` (SUI-SPEC-M-WHEN-VALUES).
-  return { ...(m.context ?? {}), ...(st.context ?? {}) };
+  return { ...ui.initialContext(m), ...(st.context ?? {}) };
 }
 const TOL = 0.5;
 

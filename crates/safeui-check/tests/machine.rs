@@ -848,3 +848,39 @@ fn progress_has_fixed_geometry_and_is_validated() {
         .iter()
         .any(|d| d.code == "SUI0122"));
 }
+
+#[test]
+fn int_context_set_transitions_and_bound_progress_are_validated() {
+    // SUI-SPEC-M-INT-CONTEXT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/stepper.ts");
+    assert!(check_source("s.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("s.ts", &src, &rules);
+    let bar = l[0].nodes.iter().find(|(i, _)| i == "bar").unwrap().1;
+    assert_eq!((bar.w, bar.h), (200.0, 12.0));
+    let has = |s: &str, code: &str| {
+        check_source("s.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    assert!(has(&src.replace("value: 2", "value: 9"), "SUI0123"));
+    assert!(has(
+        &src.replace("set: { step: \"+1\" }", "set: { nope: \"+1\" }"),
+        "SUI0123"
+    ));
+    assert!(has(
+        &src.replace("set: { step: \"+1\" }", "set: { step: \"*2\" }"),
+        "SUI0123"
+    ));
+    assert!(has(&src.replace("max: 5, cols", "max: 4, cols"), "SUI0122"));
+    assert!(has(
+        &src.replace("bind: \"step\", max", "bind: \"nope\", max"),
+        "SUI0122"
+    ));
+    // the string-target shorthand still works next to the object form
+    let mixed = src.replace(
+        "reset: { to: \"main\", set: { step: 0 } }",
+        "reset: \"main\"",
+    );
+    assert!(check_source("s.ts", &mixed, &rules).is_empty());
+}

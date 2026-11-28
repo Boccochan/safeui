@@ -185,3 +185,27 @@ test("SUI-SPEC-M-PROGRESS: progress fills value/max of a fixed-width track", asy
   assert.match(html, /width:80px;height:12px;background/); // track
   assert.match(html, /width:40px;height:12px/); // half filled
 });
+
+test("SUI-SPEC-M-INT-CONTEXT: applyEvent clamps int updates and progress follows the bound value", async () => {
+  const { int, applyEvent, initialContext, progress } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { step: int({ value: 4, min: 0, max: 5 }), name: "x" },
+    states: {
+      a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { next: { to: "a", set: { step: "+1" } }, back: { to: "a", set: { step: "-9" } }, zero: { to: "a", set: { step: 0 } }, plain: "a" } },
+    },
+  });
+  const c0 = initialContext(m);
+  assert.deepEqual(c0, { step: "4", name: "x" });
+  const c1 = applyEvent(m, "a", c0, "next").ctx;
+  assert.equal(c1.step, "5");
+  assert.equal(applyEvent(m, "a", c1, "next").ctx.step, "5", "clamped at max");
+  assert.equal(applyEvent(m, "a", c1, "back").ctx.step, "0", "clamped at min");
+  assert.equal(applyEvent(m, "a", c1, "zero").ctx.step, "0");
+  assert.equal(applyEvent(m, "a", c0, "plain").ctx, c0);
+  assert.deepEqual(reachable(m), ["a"]);
+  const bar = progress({ id: "b", bind: "step", max: 5, cols: 10 });
+  assert.match(renderToHtml(bar, undefined, { step: "5" }), /aria-valuenow="5"[^>]*>.*width:80px;height:12px;background/);
+  assert.match(renderToHtml(bar, undefined, { step: "0" }), /width:0px;height:12px/);
+});

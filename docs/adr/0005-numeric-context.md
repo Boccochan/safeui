@@ -1,6 +1,9 @@
-# ADR 0005: Numeric context and computed values (PROPOSED, needs a human decision)
+# ADR 0005: Numeric context and computed values
 
-- Status: **proposed** (issue #29). No code changes accompany this ADR.
+- Status: **option A accepted** by the maintainer (issue #29). Step 1 (typed int context, `set` transitions,
+  bound `progress`) is implemented as SUI-SPEC-M-INT-CONTEXT; steps 2 and 3 are still to do.
+- Syntax note: the declaration is `int({ value, min, max })` (one object argument, like every other
+  constructor) rather than the positional `int(1, 0, 9)` sketched below.
 - Problem: issue #11's probe `examples/probe/cart.ts` has a quantity with `+`/`-` and a total. Context is
   string-only and text content is a literal, so the total cannot follow the quantity and a *wrong*
   total passes `safeui check`. The progress bar (`progress`, SUI-SPEC-M-PROGRESS) likewise takes
