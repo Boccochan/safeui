@@ -687,6 +687,27 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 }
             }
         }
+        // `after: { ms, to, set }`: the timeout's updates are kept under the reserved event `$after`
+        if let Some(Value::Obj(_, a)) = sm.get("after") {
+            if let Some(Value::Obj(_, set)) = a.get("set") {
+                let mut ops = BTreeMap::new();
+                for (k, v) in set {
+                    let op = match v {
+                        Value::Num(n) => format!("={n}"),
+                        Value::Str(s) if s.starts_with(['+', '-']) => s.clone(),
+                        Value::Str(s) => format!("={s}"),
+                        _ => {
+                            return unsupported(
+                                *sat,
+                                "`set` values must be a number or a string like \"-1\"",
+                            )
+                        }
+                    };
+                    ops.insert(k.clone(), op);
+                }
+                sets.insert("$after".to_string(), ops);
+            }
+        }
         out.insert(
             name.clone(),
             State {
@@ -698,7 +719,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         number(field(a, "ms", *sat)?, *sat)?,
                         string(field(a, "to", *sat)?, *sat)?,
                     )),
-                    Some(_) => return unsupported(*sat, "`after` must be { ms, to }"),
+                    Some(_) => return unsupported(*sat, "`after` must be { ms, to, set? }"),
                     None => None,
                 },
                 view: node(field(sm, "view", *sat)?)?,

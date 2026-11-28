@@ -1263,3 +1263,28 @@ fn wide_range_int_text_is_checked_at_digit_boundaries() {
         .iter()
         .any(|d| d.code == "SUI0109"));
 }
+
+#[test]
+fn after_can_set_ints_and_is_validated_like_a_transition() {
+    // SUI-SPEC-M-AFTER-SET
+    let rules = rules_with_layers();
+    let src = read("examples/screens/countdown.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("c.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    assert!(has(
+        &src.replace("set: { secs: \"-1\" }", "set: { nope: \"-1\" }"),
+        "SUI0123"
+    ));
+    assert!(has(
+        &src.replace("set: { secs: \"-1\" }", "set: { secs: \"*2\" }"),
+        "SUI0123"
+    ));
+}
