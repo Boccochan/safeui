@@ -47,6 +47,52 @@ pub fn cells(s: &str) -> f64 {
         .sum()
 }
 
+/// Typography variants (SUI-SPEC-M-TYPO): (name, px per display cell, line height).
+/// Cell = ceil(0.6 * font size) for the monospace face; must match packages/ui/src/render.ts.
+pub const VARIANTS: &[(&str, f64, f64)] = &[
+    ("body", 8.0, 20.0),
+    ("heading", 11.0, 28.0),
+    ("caption", 7.0, 16.0),
+];
+
+pub fn variant_metrics(name: &str) -> Option<(f64, f64)> {
+    VARIANTS.iter().find(|v| v.0 == name).map(|v| (v.1, v.2))
+}
+
+/// Greedy word wrap into a box `cols` cells wide. `Err` when a word is wider than the box.
+pub fn wrap_lines(s: &str, cols: f64) -> Result<usize, String> {
+    let (mut lines, mut cur) = (1usize, 0.0f64);
+    let mut any = false;
+    for word in s.split_whitespace() {
+        any = true;
+        let w = cells(word);
+        if w > cols {
+            return Err(format!(
+                "word `{word}` needs {w} columns but the box is {cols}"
+            ));
+        }
+        if cur == 0.0 {
+            cur = w;
+        } else if cur + 1.0 + w <= cols {
+            cur += 1.0 + w;
+        } else {
+            lines += 1;
+            cur = w;
+        }
+    }
+    Ok(if any { lines } else { 1 })
+}
+
+fn text_size(n: &Node) -> (f64, f64) {
+    let (cell, line) = variant_metrics(&n.variant).unwrap_or((8.0, TEXT_H));
+    match (n.wrap, n.cols) {
+        (true, Some(cols)) => {
+            let lines = wrap_lines(&n.label, cols).unwrap_or(1);
+            (cell * cols, line * lines as f64)
+        }
+        _ => (cell * n.cols.unwrap_or_else(|| cells(&n.label)), line),
+    }
+}
 /// Children that take part in flow layout (layers are overlays).
 fn flow_children(n: &Node) -> impl Iterator<Item = &Node> {
     n.children.iter().filter(|c| c.kind != Kind::Layer)
@@ -85,7 +131,7 @@ fn layer_content(n: &Node) -> (f64, f64) {
 
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
-        Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
+        Kind::Text => text_size(n),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Stack | Kind::Row => {
@@ -354,13 +400,59 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    // SUI0114 unknown variant; SUI0115 text that cannot wrap deterministically.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for t in all.into_iter().filter(|t| t.kind == Kind::Text) {
+            if variant_metrics(&t.variant).is_none() {
+                emit(
+                    "SUI0114",
+                    Severity::Error,
+                    t.offset,
+                    format!(
+                        "text `{}` has unknown variant `{}` in state `{name}`",
+                        t.id, t.variant
+                    ),
+                    format!(
+                        "use one of: {}",
+                        VARIANTS.iter().map(|v| v.0).collect::<Vec<_>>().join(", ")
+                    ),
+                    vec![],
+                );
+            }
+            if t.wrap {
+                let problem = match t.cols {
+                    None => Some("`wrap` needs a `cols` width".to_string()),
+                    Some(c) if c > 30.0 => {
+                        Some(format!("wrapping boxes are limited to 30 columns, got {c}"))
+                    }
+                    Some(_) if t.label.chars().any(|c| cells(&c.to_string()) > 1.0) => Some(
+                        "wrapping text with wide (East Asian) characters is not supported"
+                            .to_string(),
+                    ),
+                    Some(c) => wrap_lines(&t.label, c).err(),
+                };
+                if let Some(p) = problem {
+                    emit(
+                        "SUI0115",
+                        Severity::Error,
+                        t.offset,
+                        format!("text `{}` cannot wrap in state `{name}`: {p}", t.id),
+                        "give `cols` (at most 30), keep words within it and avoid wide characters, or remove `wrap`".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     // SUI0109: text with a fixed `cols` box must fit its content.
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for t in all {
             if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
-                if cells(&t.label) > cols {
+                if !t.wrap && cells(&t.label) > cols {
                     emit(
                         "SUI0109",
                         Severity::Error,

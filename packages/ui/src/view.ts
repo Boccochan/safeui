@@ -30,6 +30,10 @@ export type TextView = {
   readonly content: string;
   /** Fixed width in display columns (>= content); lets rows line up in columns. */
   readonly cols?: number;
+  /** Typography variant (default body): fixed font size, line height and cell width. */
+  readonly variant?: "body" | "heading" | "caption";
+  /** Wrap inside the `cols` wide box (max 30 columns, no wide characters). */
+  readonly wrap?: boolean;
   readonly color?: ColorToken;
 };
 export type ButtonView = {

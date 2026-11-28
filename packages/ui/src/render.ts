@@ -32,6 +32,13 @@ export const cells = (s: string): number =>
 
 const FONT = "font:13px 'Courier New',monospace";
 
+// Keep identical to VARIANTS in crates/safeui-check/src/machine_check.rs.
+const VARIANTS = {
+  body: { size: 13, cell: 8, line: 20, weight: 400 },
+  heading: { size: 18, cell: 11, line: 28, weight: 700 },
+  caption: { size: 11, cell: 7, line: 16, weight: 400 },
+} as const;
+
 export function renderToHtml(
   v: View,
   theme: Theme = defaultTheme,
@@ -56,8 +63,13 @@ export function renderToHtml(
       return `<div ${id} style="${css}">${flow}</div>${overlays}`;
     }
     case "text": {
+      const t = VARIANTS[v.variant ?? "body"];
       const color = v.color ? `;color:${col(v.color)}` : "";
-      const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? cells(v.content))}px;height:20px;font:13px/20px 'Courier New',monospace;white-space:nowrap;overflow:hidden${color}`;
+      const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
+      const box = v.wrap
+        ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden`
+        : `width:${t.cell * (v.cols ?? cells(v.content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
+      const css = `display:block;box-sizing:border-box;${box};${font}${color}`;
       return `<span ${id} style="${css}">${esc(v.content)}</span>`;
     }
     case "button": {

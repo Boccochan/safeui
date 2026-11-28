@@ -95,3 +95,14 @@ test("SUI-SPEC-M-BIND: bound inputs show context values; applyInput is pure", as
   assert.equal(ctx.name, "Ada");
   assert.match(renderToHtml(input({ id: "n", bind: "name" }), undefined, next), /value="Bo&lt;b&gt;"/);
 });
+
+test("SUI-SPEC-M-TYPO: variants set fixed cell width, line height and weight; wrap uses a free-height box", () => {
+  const h = renderToHtml(text({ id: "h", content: "Hi", variant: "heading" }));
+  assert.match(h, /width:22px/);
+  assert.match(h, /height:28px/);
+  assert.match(h, /font:700 18px\/28px/);
+  const w = renderToHtml(text({ id: "w", content: "long text here", cols: 10, wrap: true }));
+  assert.match(w, /width:80px/);
+  assert.match(w, /height:auto/);
+  assert.match(w, /white-space:normal/);
+});
