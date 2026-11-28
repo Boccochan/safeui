@@ -425,7 +425,8 @@ fn eval_call(
         ("space" | "radius", Value::Num(n)) => Ok(Value::Num(n * 4.0)),
         ("color", Value::Str(s)) => Ok(Value::Str(s)),
         (
-            "stack" | "row" | "text" | "button" | "input" | "toggle" | "select" | "layer",
+            "stack" | "row" | "text" | "button" | "input" | "toggle" | "select" | "progress"
+            | "layer",
             Value::Obj(oat, mut map),
         ) => {
             map.insert("kind".into(), Value::Str(name.into()));

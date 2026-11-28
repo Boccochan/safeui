@@ -177,3 +177,11 @@ test("SUI-SPEC-M-SELECT: select renders the option equal to the context value as
   assert.match(html, /aria-checked="false"[^>]*data-safeui-option="Free"/);
   assert.match(html, /width:120px/); // Free: 8*4+32=64, Pro: 8*3+32=56
 });
+
+test("SUI-SPEC-M-PROGRESS: progress fills value/max of a fixed-width track", async () => {
+  const { progress } = await import("./index.ts");
+  const html = renderToHtml(progress({ id: "b", value: 5, max: 10, cols: 10 }));
+  assert.match(html, /role="progressbar"/);
+  assert.match(html, /width:80px;height:12px;background/); // track
+  assert.match(html, /width:40px;height:12px/); // half filled
+});

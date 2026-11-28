@@ -27,6 +27,9 @@ const BUTTON_H: f64 = 40.0;
 /// Toggle: a 20px square, an 8px gap, then the label (SUI-SPEC-M-TOGGLE).
 const TOGGLE_BOX: f64 = 20.0;
 const TOGGLE_GAP: f64 = 8.0;
+/// Progress bar: 8px per column (default 20), 12px high (SUI-SPEC-M-PROGRESS).
+const DEFAULT_PROGRESS_COLS: f64 = 20.0;
+const PROGRESS_H: f64 = 12.0;
 const INPUT_H: f64 = 40.0;
 const DEFAULT_INPUT_COLS: f64 = 20.0;
 
@@ -171,6 +174,7 @@ fn size(n: &Node) -> (f64, f64) {
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
+        Kind::Progress => (8.0 * n.cols.unwrap_or(DEFAULT_PROGRESS_COLS), PROGRESS_H),
         Kind::Select => (
             n.options.iter().map(|o| 8.0 * cells(o) + 32.0).sum(),
             BUTTON_H,
@@ -349,6 +353,7 @@ fn kind_name(k: &Kind) -> &'static str {
         Kind::Input => "input",
         Kind::Toggle => "toggle",
         Kind::Select => "select",
+        Kind::Progress => "progress",
         Kind::Text => "text",
         Kind::Stack => "stack",
         Kind::Row => "row",
@@ -641,6 +646,27 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0122: a progress bar needs max > 0 and 0 <= value <= max.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all.into_iter().filter(|n| n.kind == Kind::Progress) {
+            let (v, mx) = (n.value.unwrap_or(0.0), n.max.unwrap_or(0.0));
+            if mx <= 0.0 || v < 0.0 || v > mx {
+                emit(
+                    "SUI0122",
+                    Severity::Error,
+                    n.offset,
+                    format!(
+                        "progress `{}` has value {v} and max {mx} in state `{name}`",
+                        n.id
+                    ),
+                    "use max > 0 and 0 <= value <= max".into(),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0110 (when keys) / SUI0116: conditions must use declared context keys, and few of them.
     for (name, s) in &m.states {
         let mut all = Vec::new();
@@ -708,7 +734,12 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     .filter(|(_, k, r)| {
                         matches!(
                             k,
-                            Kind::Button | Kind::Input | Kind::Toggle | Kind::Select | Kind::Text
+                            Kind::Button
+                                | Kind::Input
+                                | Kind::Toggle
+                                | Kind::Select
+                                | Kind::Progress
+                                | Kind::Text
                         ) && r.x + r.w > vw
                     })
                     .take(5)
@@ -819,7 +850,12 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     for (id, kind, r) in &flow {
                         let leaf = matches!(
                             kind,
-                            Kind::Button | Kind::Input | Kind::Toggle | Kind::Select | Kind::Text
+                            Kind::Button
+                                | Kind::Input
+                                | Kind::Toggle
+                                | Kind::Select
+                                | Kind::Progress
+                                | Kind::Text
                         );
                         if leaf && rect.overlaps(r) && !allowed.contains(id) {
                             emit(
@@ -1172,7 +1208,7 @@ impl ContrastCtx<'_> {
                     self.walk(c, next);
                 }
             }
-            Kind::Input | Kind::Toggle | Kind::Select => {}
+            Kind::Input | Kind::Toggle | Kind::Select | Kind::Progress => {}
         }
     }
 }

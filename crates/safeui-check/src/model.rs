@@ -33,6 +33,7 @@ pub enum Kind {
     Input,
     Toggle,
     Select,
+    Progress,
     Layer,
 }
 
@@ -70,6 +71,9 @@ pub struct Node {
     pub wrap: bool,
     /// Choices of a `select` (SUI-SPEC-M-SELECT).
     pub options: Vec<String>,
+    /// Progress bar value and maximum (SUI-SPEC-M-PROGRESS).
+    pub value: Option<f64>,
+    pub max: Option<f64>,
     /// stack/row stretches to the available width (SUI-SPEC-M-FILL).
     pub fill: bool,
     /// Row main-axis distribution: start (default), center, end or between.
@@ -130,6 +134,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "input" => Kind::Input,
         "toggle" => Kind::Toggle,
         "select" => Kind::Select,
+        "progress" => Kind::Progress,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -154,6 +159,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         variant: "body".into(),
         wrap: false,
         options: vec![],
+        value: None,
+        max: None,
         fill: false,
         justify: "start".into(),
         on_input: None,
@@ -190,6 +197,13 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 if !matches!(n.align.as_str(), "start" | "center" | "end") {
                     return unsupported(at, "`align` must be start, center or end");
                 }
+            }
+        }
+        Kind::Progress => {
+            n.value = Some(number(field(m, "value", at)?, at)?);
+            n.max = Some(number(field(m, "max", at)?, at)?);
+            if let Some(v) = m.get("cols") {
+                n.cols = Some(number(v, at)?);
             }
         }
         Kind::Select => {

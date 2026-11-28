@@ -124,12 +124,23 @@ export type SelectView = {
   /** Event sent when an option is picked; the state's `on` must handle it (use `applyInput` to store the option). */
   readonly onSelect: string;
 };
-export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | LayerView;
+/** Progress bar: a track 8px per column wide (default 20), 12px high, filled value/max from the left. */
+export type ProgressView = {
+  readonly kind: "progress";
+  readonly id: string;
+  readonly when?: When;
+  readonly value: number;
+  /** Must be > 0; value must be within 0..max (SUI0122). */
+  readonly max: number;
+  readonly cols?: number;
+};
+export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const progress = (p: Omit<ProgressView, "kind">): ProgressView => ({ kind: "progress", ...p });
 export const select = (p: Omit<SelectView, "kind">): SelectView => ({ kind: "select", ...p });
 export const toggle = (p: Omit<ToggleView, "kind">): ToggleView => ({ kind: "toggle", ...p });
 export const input = (p: Omit<InputView, "kind">): InputView => ({ kind: "input", ...p });
