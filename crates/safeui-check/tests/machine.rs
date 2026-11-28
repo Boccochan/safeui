@@ -1726,3 +1726,21 @@ fn builtins_are_evaluated_and_val_on_a_string_key_points_to_choice() {
         hit.help
     );
 }
+
+#[test]
+fn arg_guards_narrow_the_senders_in_the_invariant_check() {
+    // SUI-SPEC-M-GUARD-ARG-NARROW
+    let rules = rules_with_layers();
+    let src = read("examples/screens/day-states.ts");
+    assert!(
+        check_source("d.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("d.ts", &src, &rules)
+    );
+    // without the guard on the Tue branch every arg could reach `tue`: the invariant may break
+    let unguarded = src.replacen("{ if: { key: \"$arg\", is: \"equals\", value: \"Tue\" }, to: \"tue\", set: { day: \"$arg\" } },
+      { to: \"wed\", set: { day: \"$arg\" } }", "{ to: \"tue\", set: { day: \"$arg\" } }", 1);
+    assert!(check_source("d.ts", &unguarded, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0127"));
+}

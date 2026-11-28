@@ -178,6 +178,8 @@
   summary: "The static evaluator accepts computed property keys `{ [expr]: value }` when `expr` evaluates statically to a string or a number (a helper parameter, a template literal, a const); any other value is SUI0105 with that explanation. So one helper can build the `set` of any row key."
 - id: SUI-SPEC-M-INVARIANT-HELP
   summary: "The SUI0127 help names the repair: for a relative `set` (\"-n\"/\"+n\") that can leave the target's range it prints the guard that keeps it inside, with the computed bound (`atLeast lo+n` or `atMost hi-n`) and a ready branch to copy; for an assigned number it names the allowed range. `safeui explain SUI0127` shows the countdown with a guarded `after` as the good example."
+- id: SUI-SPEC-M-GUARD-ARG-NARROW
+  summary: "In the invariant check (SUI0127) a branch whose guard tests `$arg` (`equals`, `atLeast`, in a top-level `all`) only receives the senders whose arg passes it; a branch no sender can take is skipped. So `set: { day: \"$arg\" }` into a state with `with: { day: \"Tue\" }` is accepted when the branch is guarded by `$arg equals Tue`."
 - id: SUI-SPEC-M-EVAL-BUILTINS
   summary: "The static evaluator also understands `String(x)`, `Number(x)`, `Boolean(x)` and `Math.floor|ceil|round|trunc|abs|min|max` over statically known values (`Math.round` rounds half up like JavaScript); anything else stays SUI0105 and the message lists what is supported."
 - id: SUI-SPEC-M-VAL-KEY-HELP
