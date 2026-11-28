@@ -100,7 +100,7 @@ export function renderToHtml(
       const fg = v.color ? col(v.color) : "inherit";
       const rad = v.radius !== undefined ? `border-radius:${v.radius}px;` : "";
       const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${rad}${FONT};white-space:nowrap;overflow:hidden`;
-      return `<button ${id} style="${css};anchor-name:${dashed(v.id)}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+      return `<button ${id} style="${css};anchor-name:${dashed(v.id)}" data-safeui-on-press="${esc(v.onPress)}"${v.arg !== undefined ? ` data-safeui-arg="${esc(String(v.arg))}"` : ""}>${esc(v.label)}</button>`;
     }
     case "input": {
       const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;

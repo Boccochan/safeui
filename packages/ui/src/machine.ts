@@ -4,7 +4,7 @@ import type { View } from "./view.ts";
 /** Bounded integer context value (SUI-SPEC-M-INT-CONTEXT); changed only by `set` on transitions. */
 export type IntSpec = { readonly kind: "int"; readonly value: number; readonly min: number; readonly max: number };
 export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
-/** A transition that also updates ints: "+n" / "-n" add (clamped to min..max), a number assigns. */
+/** A transition that also updates ints: "+n" / "-n" add, a number assigns, "$arg" stores the pressed button's `arg` (all clamped to min..max). */
 export type Transition<S extends string> = {
   readonly to: S;
   readonly set?: Readonly<Record<string, string | number>>;
@@ -48,6 +48,7 @@ export function applyEvent<S extends string, E extends string>(
   state: S,
   ctx: Context,
   event: E,
+  arg?: string | number,
 ): { readonly state: S; readonly ctx: Context } {
   const t = m.states[state].on[event] as S | Transition<S> | undefined;
   if (t === undefined) return { state, ctx };
@@ -57,7 +58,14 @@ export function applyEvent<S extends string, E extends string>(
     const spec = m.context?.[key];
     if (typeof spec !== "object") continue;
     const cur = Number(ctx[key] ?? spec.value);
-    const raw = typeof op === "number" ? op : /^[+-]/.test(op) ? cur + Number(op) : Number(op);
+    const raw =
+      typeof op === "number"
+        ? op
+        : op === "$arg"
+          ? Number(arg)
+          : /^[+-]/.test(op)
+            ? cur + Number(op)
+            : Number(op);
     next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
   }
   return { state: targetOf(t), ctx: next };

@@ -477,6 +477,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 Some(ids) => ids.contains(id),
             })
         };
+        // one diagnostic per unhandled event, naming every control that sends it
+        let mut unhandled: BTreeMap<&String, Vec<&Node>> = BTreeMap::new();
         for b in interactive {
             let event = match b.kind {
                 Kind::Button => Some(&b.on_press),
@@ -484,20 +486,37 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             };
             if let Some(event) = event {
                 if !inert(&b.id) && !s.on.contains_key(event) {
-                    emit(
-                        "SUI0107",
-                        Severity::Error,
-                        b.offset,
-                        format!(
-                            "{} `{}` sends `{event}`, which state `{name}` does not handle",
-                            kind_name(&b.kind),
-                            b.id
-                        ),
-                        format!("add `{event}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op), or change the event name"),
-                        vec![],
-                    );
+                    unhandled.entry(event).or_default().push(b);
                 }
             }
+        }
+        for (event, senders) in unhandled {
+            let first = senders[0];
+            let who = if senders.len() == 1 {
+                format!("{} `{}`", kind_name(&first.kind), first.id)
+            } else {
+                let ids: Vec<String> = senders
+                    .iter()
+                    .take(5)
+                    .map(|b| format!("`{}`", b.id))
+                    .collect();
+                let more = if senders.len() > 5 { ", ..." } else { "" };
+                format!(
+                    "{} controls ({}{more}; {} in total)",
+                    senders.len(),
+                    ids.join(", "),
+                    senders.len()
+                )
+            };
+            let verb = if senders.len() == 1 { "sends" } else { "send" };
+            emit(
+                "SUI0107",
+                Severity::Error,
+                first.offset,
+                format!("{who} {verb} `{event}`, which state `{name}` does not handle"),
+                format!("add `{event}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op), or change the event name; buttons that differ only by a value can share one event with an `arg` and `set: {{ key: \"$arg\" }}`"),
+                vec![],
+            );
         }
         let (mut seen, mut dup) = (BTreeSet::new(), BTreeSet::new());
         collect_ids(&s.view, &mut seen, &mut dup);
@@ -665,6 +684,35 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
     for (name, s) in &m.states {
         for (event, ops) in &s.sets {
             for (key, op) in ops {
+                if op == "$arg" {
+                    let mut all = Vec::new();
+                    collect_all(&s.view, &mut all);
+                    let senders: Vec<&&Node> = all
+                        .iter()
+                        .filter(|n| n.kind == Kind::Button && &n.on_press == event)
+                        .collect();
+                    let spec = m.ints.get(key);
+                    let bad = senders.iter().find(|b| {
+                        b.arg
+                            .as_ref()
+                            .and_then(|a| a.parse::<f64>().ok())
+                            .is_none_or(|a| spec.is_none_or(|sp| a < sp.min || a > sp.max))
+                    });
+                    if let Some(b) = bad {
+                        emit(
+                            "SUI0123",
+                            Severity::Error,
+                            b.offset,
+                            format!(
+                                "button `{}` sends `{event}` with arg {:?}, but `set: {{ {key}: \"$arg\" }}` in state `{name}` needs a number within the int's range",
+                                b.id, b.arg
+                            ),
+                            "give every sender of the event a numeric `arg` inside min..max of the int".into(),
+                            vec![],
+                        );
+                    }
+                    continue;
+                }
                 let problem = if !m.ints.contains_key(key) {
                     Some(format!(
                         "`{key}` is not an int in `context` (ints: {})",

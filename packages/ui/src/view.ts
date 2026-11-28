@@ -105,6 +105,8 @@ export type ButtonView = {
   readonly label: string;
   /** Name of the statechart event sent when pressed. The state's `on` must handle it. */
   readonly onPress: string;
+  /** Value passed with the event; a transition can store it with `set: { key: "$arg" }` (SUI-SPEC-M-EVENT-ARG). */
+  readonly arg?: string | number;
   readonly background?: ColorToken;
   readonly color?: ColorToken;
   readonly radius?: RadiusToken;
