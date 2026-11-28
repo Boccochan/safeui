@@ -299,3 +299,20 @@ test("SUI-SPEC-M-WHEN-LOGIC: all/any/not, int comparison and numeric input", asy
   assert.equal(applyIntInput(m, { amount: "7" }, "amount", "abc").amount, "7", "non-digits keep the value");
   assert.equal(applyIntInput(m, { amount: "7" }, "amount", "").amount, "7");
 });
+
+test("SUI-SPEC-M-AFTER-SET: applyAfter counts down and clamps", async () => {
+  const { int, applyAfter, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "t",
+    initial: "run",
+    context: { secs: int({ value: 2, min: 0, max: 10 }) },
+    states: { run: { view: stack({ id: "r", gap: space(0), children: [] }), on: {}, after: { ms: 1000, to: "run", set: { secs: "-1" } } } },
+  });
+  let c = initialContext(m);
+  c = applyAfter(m, "run", c).ctx;
+  assert.equal(c.secs, "1");
+  c = applyAfter(m, "run", c).ctx;
+  c = applyAfter(m, "run", c).ctx;
+  assert.equal(c.secs, "0", "clamped at min");
+  assert.equal(applyAfter(m, "run", c).state, "run");
+});

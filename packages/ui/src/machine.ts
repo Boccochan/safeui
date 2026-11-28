@@ -18,7 +18,7 @@ export type StateDef<E extends string, S extends string> = {
   /** Event name -> next state. Anything not listed is not a legal transition. */
   readonly on: Readonly<Partial<Record<E, S | Transition<S>>>>;
   /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
-  readonly after?: { readonly ms: number; readonly to: S };
+  readonly after?: { readonly ms: number; readonly to: S; readonly set?: Readonly<Record<string, string | number>> };
 };
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
@@ -40,6 +40,21 @@ export function transition<S extends string, E extends string>(
 ): S {
   const t = m.states[state].on[event] as S | Transition<S> | undefined;
   return t === undefined ? state : targetOf(t);
+}
+
+/**
+ * Pure update for a fired timeout (SUI-SPEC-M-AFTER-SET): go to `after.to` and apply `after.set` to
+ * the int context exactly like a transition (clamped to min..max).
+ */
+export function applyAfter<S extends string, E extends string>(
+  m: Machine<S, E>,
+  state: S,
+  ctx: Context,
+): { readonly state: S; readonly ctx: Context } {
+  const a = m.states[state].after;
+  if (a === undefined) return { state, ctx };
+  const tmp = { ...m, states: { ...m.states, [state]: { ...m.states[state], on: { $after: { to: a.to, set: a.set } } } } } as unknown as Machine<S, E | "$after">;
+  return applyEvent(tmp, state, ctx, "$after");
 }
 
 /** Target state of a transition value. */
