@@ -941,6 +941,32 @@ fn numeric_when_expands_into_variants_with_int_witnesses() {
 }
 
 #[test]
+fn equals_conditions_switch_content_by_select_value() {
+    // SUI-SPEC-M-WHEN-EQUALS
+    let rules = rules_with_layers();
+    let src = read("examples/screens/tabs.ts");
+    assert!(check_source("t.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("t.ts", &src, &rules);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    let on = |value: &str| {
+        l.iter()
+            .find(|s| s.context.get("tab").is_some_and(|t| t == value))
+            .unwrap_or_else(|| panic!("no variant for {value}"))
+    };
+    assert!(has(on("Activity"), "a") && !has(on("Activity"), "o") && has(on("Activity"), "free"));
+    assert!(has(on("Billing"), "pay") && !has(on("Billing"), "free"));
+    let undeclared = src.replace(
+        "key: \"tab\", is: \"equals\", value: \"Overview\"",
+        "key: \"nope\", is: \"equals\", value: \"Overview\"",
+    );
+    assert!(check_source("t.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+}
+
+#[test]
 fn natural_javascript_is_evaluated_statically() {
     // SUI-SPEC-M-EVAL-JS
     let rules = rules_with_layers();
