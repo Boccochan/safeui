@@ -1064,3 +1064,41 @@ fn choice_context_is_validated_shown_and_set() {
     // the shown text is checked against every option: "Selected: Wed" is 13 cells, so 12 is too narrow
     assert!(has_code(&src.replace("cols: 13", "cols: 12"), "SUI0109"));
 }
+
+#[test]
+fn val_sums_and_counts_are_checked_for_every_combination() {
+    // SUI-SPEC-M-VAL-SUM
+    let rules = rules_with_layers();
+    let src = read("examples/screens/cart-total.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    let r = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(r("total").w, 11.0 * 10.0, "fixed cols box");
+    let has = |s: &str, code: &str| {
+        check_source("c.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // the widest total is 5*12+5*8 = 100 -> "Total $100" is 10 cells: 9 columns is too narrow
+    assert!(has(
+        &src.replace(
+            "variant: \"heading\", cols: 10",
+            "variant: \"heading\", cols: 9"
+        ),
+        "SUI0109"
+    ));
+    assert!(has(
+        &src.replace("key: \"tea\", times: 8", "key: \"nope\", times: 8"),
+        "SUI0124"
+    ));
+    assert!(has(
+        &src.replace("count: [\"a\", \"b\", \"c\"]", "count: [\"a\", \"beans\"]"),
+        "SUI0124"
+    ));
+    // "3 tasks left" is 12 cells
+    assert!(has(&src.replace("cols: 12 })", "cols: 11 })"), "SUI0109"));
+}

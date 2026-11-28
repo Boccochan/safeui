@@ -261,3 +261,11 @@ test("SUI-SPEC-M-CHOICE: applyEvent sets an option or the arg, ignores non-optio
   assert.equal(applyEvent(m, "a", { day: "Fri" }, "reset").ctx.day, "Mon");
   assert.equal(resolveText(["Day: ", val({ key: "day" })], { day: "Fri" }), "Day: Fri");
 });
+
+test("SUI-SPEC-M-VAL-SUM: resolveText sums int terms and counts keys", async () => {
+  const { val, resolveText } = await import("./index.ts");
+  const ctx = { beans: "2", tea: "3", a: "", b: "on", c: "" };
+  assert.equal(resolveText(["Total $", val({ terms: [{ key: "beans", times: 12 }, { key: "tea", times: 8 }] })], ctx), "Total $48");
+  assert.equal(resolveText([val({ count: ["a", "b", "c"], is: "empty" }), " left"], ctx), "2 left");
+  assert.equal(resolveText([val({ count: ["a", "b", "c"] })], ctx), "1");
+});
