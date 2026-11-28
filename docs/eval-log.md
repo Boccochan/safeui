@@ -127,3 +127,6 @@ Result: 6 of 12 passed `check` as first written once my own syntax slips (missin
 | voice memo | pass, wrong | elapsed seconds cannot tick (same as #67) | #67 |
 
 Take-aways: a screen that checks clean is not always right. Four of the passing screens are wrong in a way the checker cannot see (timer, quiz, score, read state), because transitions cannot count, branch or read data. These are semantic gaps (guards, `after`+`set`, lookups), not layout gaps: layout and occlusion held up on every screen. One run per genre by the library's author; this finds gaps, it is not a success rate.
+
+## 2026-11-28 palette: danger text on surface (issue #70)
+`danger` #d93025 failed WCAG on the `surface` card (4.29:1) in the dashboard probe. The maintainer chose option A: `danger` is now #c5221f in `safeui.rules.yaml`, `examples/rules.yaml` and the default theme (5.21:1 on surface, 5.80:1 on white; white button labels on it rise from 4.77 to 5.80). No palette names were added. After the change no screen in examples/screens, examples/apps or examples/apps2 reports SUI0111.
