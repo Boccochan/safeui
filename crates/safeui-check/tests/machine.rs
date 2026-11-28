@@ -1529,3 +1529,28 @@ fn images_and_icons_are_fixed_boxes_with_allowed_assets_and_alt_text() {
         safeui_rules::lint(&rules)
     );
 }
+
+#[test]
+fn guards_can_test_the_button_arg() {
+    // SUI-SPEC-M-GUARD-ARG
+    let rules = rules_with_layers();
+    let src = read("examples/screens/quiz.ts");
+    assert!(
+        check_source("q.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("q.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("q.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // `$arg` is fine in a guard but not in a view condition
+    assert!(has(
+        &src.replace(
+            "when: { key: \"score\", is: \"atLeast\", n: 2 }",
+            "when: { key: \"$arg\", is: \"nonempty\" }"
+        ),
+        "SUI0110"
+    ));
+}

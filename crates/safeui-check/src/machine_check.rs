@@ -1158,7 +1158,9 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         .map(String::from)
                         .collect::<Vec<_>>()
                 }) {
-                    if !m.context.contains_key(&key) && !m.ints.contains_key(&key) {
+                    // `$arg` is the pressed button's arg (SUI-SPEC-M-GUARD-ARG)
+                    if key != "$arg" && !m.context.contains_key(&key) && !m.ints.contains_key(&key)
+                    {
                         emit(
                             "SUI0110",
                             Severity::Error,
