@@ -1,5 +1,7 @@
 //! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
 
+pub mod explain;
+
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, CallExpression, Expression, IdentifierReference, ObjectProperty, PropertyKey,

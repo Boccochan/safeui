@@ -16,8 +16,8 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] examples/ violating + clean, CLI integration tests (insta snapshots not yet adopted)
 
 ## M1: AI integration
-- [ ] Claude Code plugin (post-edit check hook, repair skill), MCP: check/explain/get_rules/get_component_spec
-- [ ] evals/ first task set
+- [x] Claude Code plugin (post-edit hook via `safeui hook`, repair skill, /safeui-check), MCP: check/explain/get_rules/get_component_spec
+- [x] evals/ first task set (deterministic fixtures; live agent-loop runner still TODO)
 
 ## M2: dynamic UI
 - [ ] statechart T2 checks, Layer, T3 layout (Taffy) occlusion check with repro path

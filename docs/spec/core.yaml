@@ -29,3 +29,15 @@
   summary: UI state is a statechart declared as data; transitions are pure; undeclared events are no-ops; unreachable states are detectable.
 - id: SUI-SPEC-UI-RENDER
   summary: renderToHtml is deterministic, escapes content, emits data-safeui-id on every node, and is the only producer of raw CSS.
+- id: SUI-SPEC-CLI-EXPLAIN
+  summary: "`safeui explain <CODE>` prints title, why, bad and good examples; every emitted code has an explanation."
+- id: SUI-SPEC-CLI-RULES
+  summary: "`safeui rules --rules <file>` prints the parsed rules as JSON; `safeui components` prints the component spec as JSON."
+- id: SUI-SPEC-MCP
+  summary: "`safeui mcp --rules <file>` serves MCP over stdio with tools check, explain, get_rules, get_component_spec; tool results are the same JSON the CLI prints."
+- id: SUI-SPEC-EVALS
+  summary: "Each evals task has a broken fixture that yields its expected codes and a reference fix that passes."
+- id: SUI-SPEC-CLI-HOOK
+  summary: "`safeui hook --rules <file>` reads a Claude Code PostToolUse JSON from stdin; for edited .ts/.tsx files it checks them, printing the human report to stderr and exiting 2 on errors, otherwise exit 0 silently."
+- id: SUI-SPEC-PLUGIN
+  summary: "plugin/ ships a Claude Code plugin: hook running `safeui hook`, MCP server `safeui mcp`, repair skill and /safeui-check command."

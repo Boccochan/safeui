@@ -1,7 +1,12 @@
-//! `safeui check --rules <file> [--format human|json] <paths...>` (SUI-SPEC-CLI-CHECK).
+//! SafeUI CLI. Subcommands: check, explain, rules, components, mcp.
+//! Specs: SUI-SPEC-CLI-CHECK, SUI-SPEC-CLI-EXPLAIN, SUI-SPEC-CLI-RULES, SUI-SPEC-MCP.
 
-use safeui_check::check_source;
+mod components;
+mod mcp;
+
+use safeui_check::{check_source, explain::explain};
 use safeui_diag::{exit_code, sort_diagnostics, to_json, Diagnostic, Severity};
+use safeui_rules::Rules;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
@@ -16,16 +21,13 @@ fn main() -> ExitCode {
 }
 
 struct Options {
-    rules: PathBuf,
+    rules: Option<PathBuf>,
     json: bool,
-    paths: Vec<PathBuf>,
+    paths: Vec<String>,
 }
 
-fn parse_args(args: Vec<String>) -> Result<Options, String> {
+fn parse_flags(args: Vec<String>) -> Result<Options, String> {
     let mut it = args.into_iter();
-    if it.next().as_deref() != Some("check") {
-        return Err("usage: safeui check --rules <file> [--format human|json] <paths...>".into());
-    }
     let (mut rules, mut json, mut paths) = (None, false, Vec::new());
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -35,25 +37,114 @@ fn parse_args(args: Vec<String>) -> Result<Options, String> {
                 Some("human") => json = false,
                 _ => return Err("--format must be `human` or `json`".into()),
             },
-            _ => paths.push(PathBuf::from(a)),
+            _ => paths.push(a),
         }
     }
-    Ok(Options {
-        rules: rules.ok_or("--rules <file> is required")?,
-        json,
-        paths,
-    })
+    Ok(Options { rules, json, paths })
+}
+
+pub fn load_rules(path: &Path) -> Result<Rules, String> {
+    let yaml = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    safeui_rules::parse(&yaml).map_err(|e| e.to_string())
 }
 
 fn run(args: Vec<String>) -> Result<u8, String> {
-    let opts = parse_args(args)?;
-    let yaml = std::fs::read_to_string(&opts.rules)
-        .map_err(|e| format!("cannot read {}: {e}", opts.rules.display()))?;
-    let rules = safeui_rules::parse(&yaml).map_err(|e| e.to_string())?;
+    let usage = "usage: safeui <check|explain|rules|components|mcp> ...";
+    let (cmd, rest) = args.split_first().ok_or(usage)?;
+    let opts = parse_flags(rest.to_vec())?;
+    let rules_path = || opts.rules.clone().ok_or("--rules <file> is required");
+    match cmd.as_str() {
+        "check" => {
+            let rules = load_rules(&rules_path()?)?;
+            let (diags, files) = check_paths(&rules, &opts.paths)?;
+            if opts.json {
+                println!("{}", to_json(&diags));
+            } else {
+                print_human(&diags, files);
+            }
+            Ok(exit_code(&diags) as u8)
+        }
+        "explain" => {
+            let code = opts.paths.first().ok_or("usage: safeui explain <CODE>")?;
+            let e = explain(code).ok_or_else(|| format!("unknown diagnostic code {code}"))?;
+            println!(
+                "{}: {}\n\n{}\n\nbad:  {}\ngood: {}",
+                e.code, e.title, e.why, e.bad, e.good
+            );
+            Ok(0)
+        }
+        "rules" => {
+            println!("{}", rules_json(&load_rules(&rules_path()?)?));
+            Ok(0)
+        }
+        "components" => {
+            println!("{}", components::SPEC);
+            Ok(0)
+        }
+        "hook" => hook(&opts),
+        "mcp" => {
+            let rules = load_rules(&rules_path()?)?;
+            mcp::serve(&rules).map_err(|e| e.to_string())?;
+            Ok(0)
+        }
+        _ => Err(usage.into()),
+    }
+}
 
+/// PostToolUse hook entry point (SUI-SPEC-CLI-HOOK). Exit 2 feeds stderr back to the agent.
+fn hook(opts: &Options) -> Result<u8, String> {
+    let mut input = String::new();
+    std::io::Read::read_to_string(&mut std::io::stdin(), &mut input).map_err(|e| e.to_string())?;
+    let rules_path = opts
+        .rules
+        .clone()
+        .unwrap_or_else(|| PathBuf::from("safeui.rules.yaml"));
+    if !rules_path.exists() {
+        return Ok(0);
+    }
+    Ok(hook_decision(&input, &load_rules(&rules_path)?))
+}
+
+fn hook_decision(input: &str, rules: &Rules) -> u8 {
+    let Ok(v) = serde_json::from_str::<serde_json::Value>(input) else {
+        return 0;
+    };
+    let Some(file) = v["tool_input"]["file_path"].as_str() else {
+        return 0;
+    };
+    if !(file.ends_with(".ts") || file.ends_with(".tsx")) {
+        return 0;
+    }
+    let Ok((diags, files)) = check_paths(rules, &[file.to_string()]) else {
+        return 0;
+    };
+    if exit_code(&diags) == 1 {
+        let mut buf = Vec::new();
+        render_human(&mut buf, &diags, files);
+        eprint!("{}", String::from_utf8_lossy(&buf));
+        2
+    } else {
+        0
+    }
+}
+
+pub fn rules_json(r: &Rules) -> String {
+    serde_json::json!({
+        "version": r.version,
+        "palette": r.palette,
+        "space_steps": r.space_steps,
+        "forbidden_apis": r.forbidden_apis,
+        "forbidden_props": r.forbidden_props,
+    })
+    .to_string()
+}
+
+/// Check files/directories in sorted order; returns diagnostics and the file count.
+pub fn check_paths(rules: &Rules, paths: &[String]) -> Result<(Vec<Diagnostic>, usize), String> {
     let mut files = Vec::new();
-    for p in &opts.paths {
-        collect(p, &mut files);
+    for p in paths {
+        collect(Path::new(p), &mut files);
     }
     files.sort();
     files.dedup();
@@ -64,16 +155,10 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;
         // Forward slashes keep output identical across platforms.
         let name = f.to_string_lossy().replace('\\', "/");
-        diags.extend(check_source(&name, &source, &rules));
+        diags.extend(check_source(&name, &source, rules));
     }
     sort_diagnostics(&mut diags);
-
-    if opts.json {
-        println!("{}", to_json(&diags));
-    } else {
-        print_human(&diags, files.len());
-    }
-    Ok(exit_code(&diags) as u8)
+    Ok((diags, files.len()))
 }
 
 fn collect(path: &Path, out: &mut Vec<PathBuf>) {
@@ -100,30 +185,76 @@ fn collect(path: &Path, out: &mut Vec<PathBuf>) {
 }
 
 fn print_human(diags: &[Diagnostic], files: usize) {
+    render_human(&mut std::io::stdout(), diags, files);
+}
+
+fn render_human(w: &mut impl std::io::Write, diags: &[Diagnostic], files: usize) {
     for d in diags {
         let sev = match d.severity {
             Severity::Error => "error",
             Severity::NeedsReview => "needs_review",
             Severity::Warning => "warning",
         };
-        println!("{sev}[{}]: {}", d.code, d.message);
-        println!(
+        let _ = writeln!(w, "{sev}[{}]: {}", d.code, d.message);
+        let _ = writeln!(
+            w,
             "  --> {}:{}:{}",
             d.location.file, d.location.line, d.location.column
         );
         if let Some(e) = &d.expected {
-            println!("  expected: {e}");
+            let _ = writeln!(w, "  expected: {e}");
         }
         if let Some(f) = &d.found {
-            println!("  found: {f}");
+            let _ = writeln!(w, "  found: {f}");
         }
         if let Some(h) = &d.help {
-            println!("  help: {h}");
+            let _ = writeln!(w, "  help: {h}");
         }
         if !d.repro_path.is_empty() {
-            println!("  repro: {}", d.repro_path.join(" -> "));
+            let _ = writeln!(w, "  repro: {}", d.repro_path.join(" -> "));
         }
-        println!();
+        let _ = writeln!(w);
     }
-    println!("checked {files} file(s), {} diagnostic(s)", diags.len());
+    let _ = writeln!(w, "checked {files} file(s), {} diagnostic(s)", diags.len());
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules() -> Rules {
+        safeui_rules::parse(
+            "version: 1\npalette: [primary]\nspace_steps: [0]\nforbidden_apis: []\nforbidden_props: []\n",
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn hook_ignores_non_ts_and_malformed_input() {
+        // SUI-SPEC-CLI-HOOK
+        assert_eq!(hook_decision("not json", &rules()), 0);
+        assert_eq!(
+            hook_decision(r#"{"tool_input":{"file_path":"a.md"}}"#, &rules()),
+            0
+        );
+    }
+
+    #[test]
+    fn hook_blocks_with_exit_2_on_errors_and_passes_clean_files() {
+        // SUI-SPEC-CLI-HOOK
+        let dir = std::env::temp_dir().join("safeui-hook-test");
+        std::fs::create_dir_all(&dir).unwrap();
+        let bad = dir.join("bad.ts");
+        let ok = dir.join("ok.ts");
+        std::fs::write(&bad, "color('hotpink');").unwrap();
+        std::fs::write(&ok, "color('primary');").unwrap();
+        let msg = |p: &Path| {
+            format!(
+                r#"{{"tool_input":{{"file_path":{:?}}}}}"#,
+                p.to_str().unwrap()
+            )
+        };
+        assert_eq!(hook_decision(&msg(&bad), &rules()), 2);
+        assert_eq!(hook_decision(&msg(&ok), &rules()), 0);
+    }
 }

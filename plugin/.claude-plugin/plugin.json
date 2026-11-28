@@ -1,0 +1,5 @@
+{
+  "name": "safeui",
+  "version": "0.0.0",
+  "description": "Deterministic UI checks for AI-written UI: post-edit check hook, MCP tools, repair skill."
+}

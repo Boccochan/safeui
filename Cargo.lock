@@ -560,6 +560,7 @@ dependencies = [
  "safeui-check",
  "safeui-diag",
  "safeui-rules",
+ "serde_json",
 ]
 
 [[package]]
