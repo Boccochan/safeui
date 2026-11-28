@@ -401,10 +401,10 @@ fn what_helpers_cannot_do_is_reported_not_guessed() {
         ("const f = () => outside;", "f()"),
         // a function used as a value
         ("const f = () => 1;", "f"),
-        // non-boolean condition
+        // an operator outside the supported set
         (
-            "const f = (a) => a ? 1 : 2;",
-            "text({ id: \"t\", content: \"x\", cols: f(\"s\") })",
+            "const f = (a) => a ** 2;",
+            "text({ id: \"t\", content: \"x\", cols: f(3) })",
         ),
     ];
     for (decls, view) in cases {
@@ -964,4 +964,44 @@ fn equals_conditions_switch_content_by_select_value() {
     assert!(check_source("t.ts", &undeclared, &rules)
         .iter()
         .any(|d| d.code == "SUI0110"));
+}
+
+#[test]
+fn natural_javascript_is_evaluated_statically() {
+    // SUI-SPEC-M-EVAL-JS
+    let rules = rules_with_layers();
+    let src = read("examples/screens/calendar-week.ts");
+    assert!(check_source("c.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("c.ts", &src, &rules);
+    assert_eq!(l.len(), 2);
+    let none = l.iter().find(|s| s.state == "none").unwrap();
+    // Array.from builds 5 heads, .map with a closure builds 5 day buttons, filter/join builds the title
+    assert_eq!(
+        none.nodes
+            .iter()
+            .filter(|(i, _)| i.starts_with("h") && i.len() == 2 && i != "heads")
+            .count(),
+        5
+    );
+    assert_eq!(
+        none.nodes
+            .iter()
+            .filter(|(i, _)| i.starts_with("d"))
+            .count(),
+        5
+    );
+    let title = none.nodes.iter().find(|(i, _)| i == "title").unwrap().1;
+    assert_eq!(
+        title.w,
+        11.0 * "Mon / Wed".len() as f64,
+        "filter+join gave `Mon / Wed`"
+    );
+    // an operator outside the supported set still asks for review, naming the supported ones
+    let bad = src.replace("sel === n", "sel ** n");
+    let d = check_source("c.ts", &bad, &rules);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0105" && x.message.contains("supported operators")),
+        "{d:?}"
+    );
 }
