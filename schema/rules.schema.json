@@ -11,6 +11,7 @@
     "forbidden_apis": { "type": "array", "items": { "type": "string" }, "description": "Identifiers that must not appear (effects, timers, DOM globals)." },
     "forbidden_props": { "type": "array", "items": { "type": "string" }, "description": "Object property names that must not appear (raw styling)." },
     "layers": { "type": "array", "items": { "type": "string" }, "description": "Allowed layer names, lowest to highest. Empty = any." },
+    "colors": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" }, "description": "Palette name -> CSS hex colour used by renderers." },
     "viewport": {
       "type": "object",
       "additionalProperties": false,

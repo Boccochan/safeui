@@ -93,6 +93,34 @@ pub const ALL: &[Explanation] = &[
         bad: "width: 500 in a 360px viewport",
         good: "width: 200",
     },
+    Explanation {
+        code: "SUI0107",
+        title: "button event not handled",
+        why: "A button sends its onPress event to the statechart. If the current state does not list that event in `on`, pressing the button silently does nothing.",
+        bad: "button({ id: 'reset', label: 'Reset', onPress: 'reset' }) in a state whose on has no `reset`",
+        good: "add `reset: 'editing'` to the state's `on` (the state itself is a valid no-op target)",
+    },
+    Explanation {
+        code: "SUI0108",
+        title: "layer content larger than its box",
+        why: "A layer's children (plus padding) need more room than the explicit width/height, so content would overlap or be clipped.",
+        bad: "layer({ ..., width: 40, height: 20, children: [text({ content: 'A long message' })] })",
+        good: "omit width/height so the layer sizes itself to its content",
+    },
+    Explanation {
+        code: "SUI0109",
+        title: "text wider than its cols",
+        why: "A text with a fixed `cols` box would be clipped when its content needs more columns (wide characters count 2).",
+        bad: "text({ id: 'n', content: 'Project Gamma', cols: 8 })",
+        good: "text({ id: 'n', content: 'Project Gamma', cols: 14 }) or omit cols",
+    },
+    Explanation {
+        code: "SUI0110",
+        title: "input bound to an undeclared context key",
+        why: "An input's `bind` names a value in the machine's `context`. If the key is not declared there is no initial value and nothing to edit.",
+        bad: "input({ id: 'name', bind: 'nmae' }) with context: { name: '' }",
+        good: "input({ id: 'name', bind: 'name' })",
+    },
 ];
 
 pub fn explain(code: &str) -> Option<&'static Explanation> {
@@ -108,7 +136,7 @@ mod tests {
         // SUI-SPEC-CLI-EXPLAIN
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
-            "SUI0103", "SUI0104", "SUI0105", "SUI0106",
+            "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

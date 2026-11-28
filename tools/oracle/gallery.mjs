@@ -1,0 +1,39 @@
+// Renders every machine state of a layout.json in a real browser into <outDir> + index.html.
+// usage: node gallery.mjs <layout.json> <outDir>
+import { chromium } from "playwright-core";
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import { resolve, join } from "node:path";
+
+const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
+const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
+const theme = { ...ui.defaultTheme, ...(layout.colors ?? {}) };
+const outDir = process.argv[3];
+mkdirSync(outDir, { recursive: true });
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const cache = new Map();
+function machineOf(file, id) {
+  if (!cache.has(file)) {
+    const reg = [];
+    const env = { ...ui, machine: (m) => (reg.push(m), m) };
+    const names = Object.keys(env);
+    new Function(...names, readFileSync(file, "utf8"))(...names.map((n) => env[n]));
+    cache.set(file, reg);
+  }
+  return cache.get(file).find((m) => m.id === id);
+}
+
+const browser = await chromium.launch({ channel: process.env.SAFEUI_BROWSER ?? "msedge" });
+const page = await browser.newPage({ viewport: layout.viewport });
+let html = "";
+for (const st of layout.states) {
+  const m = machineOf(st.file, st.machine);
+  await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state].view, theme, m.context ?? {})}</body>`);
+  const name = `${st.machine}-${st.state}`.replace(/[^\w-]/g, "_");
+  await page.screenshot({ path: join(outDir, `${name}.png`) });
+  html += `<figure><figcaption>${esc(st.machine)} / ${esc(st.state)}<br><small>${esc(st.file)}</small></figcaption><img src="${name}.png"></figure>`;
+}
+await browser.close();
+writeFileSync(join(outDir, "index.html"), `<!doctype html><meta charset="utf-8"><title>safeui gallery</title><style>body{font:14px system-ui;margin:16px;display:flex;flex-wrap:wrap;gap:20px}figure{margin:0}img{border:1px solid #ccc}</style>${html}`);
+console.log(`gallery: ${layout.states.length} state(s) -> ${join(outDir, "index.html")}`);

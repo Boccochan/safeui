@@ -1,7 +1,19 @@
 // Spec: SUI-SPEC-UI-RENDER. The renderer is the only place raw CSS is produced.
-// Text and buttons get fixed boxes (SUI-SPEC-M-LAYOUT metrics) so the checker's predicted
+// Text, buttons and inputs get fixed boxes (SUI-SPEC-M-LAYOUT metrics) so the checker's predicted
 // geometry is a contract the real browser can be compared against (SUI-SPEC-ORACLE).
 import type { View } from "./view.ts";
+
+/** Palette name -> CSS colour. rules.yaml `colors` overrides these defaults. */
+export type Theme = Readonly<Record<string, string>>;
+export const defaultTheme: Theme = {
+  primary: "#1a73e8",
+  surface: "#f5f5f5",
+  danger: "#d93025",
+  success: "#188038",
+  warning: "#b06000",
+  text: "#202124",
+  white: "#ffffff",
+};
 
 const esc = (s: string): string =>
   s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -18,26 +30,63 @@ export const cells = (s: string): number =>
     return n + (wide ? 2 : 1);
   }, 0);
 
-export function renderToHtml(v: View): string {
+const FONT = "font:13px 'Courier New',monospace";
+
+export function renderToHtml(
+  v: View,
+  theme: Theme = defaultTheme,
+  ctx: Readonly<Record<string, string>> = {},
+): string {
+  const col = (token: unknown): string => {
+    const name = String(token);
+    return esc(theme[name] ?? name);
+  };
+  const render = (n: View): string => renderToHtml(n, theme, ctx);
   const id = `data-safeui-id="${esc(v.id)}"`;
   switch (v.kind) {
-    case "stack": {
-      const bg = v.background ? `;background:${esc(String(v.background))}` : "";
-      const css = `display:flex;flex-direction:column;align-items:flex-start;width:max-content;gap:${v.gap}px${bg}`;
-      return `<div ${id} style="${css}">${v.children.filter((c) => c.kind !== "layer").map(renderToHtml).join("")}</div>${v.children.filter((c) => c.kind === "layer").map(renderToHtml).join("")}`;
+    case "stack":
+    case "row": {
+      const dir = v.kind === "row" ? "row" : "column";
+      const bg = v.background ? `;background:${col(v.background)}` : "";
+      const items = { start: "flex-start", center: "center", end: "flex-end" }[v.align ?? "start"];
+      const css = `display:flex;flex-direction:${dir};align-items:${items};box-sizing:border-box;width:max-content;padding:${Number(v.padding ?? 0)}px;gap:${v.gap}px${bg}`;
+      // Layers are overlays: emitted after the flow content, outside the flex box.
+      const flow = v.children.filter((c) => c.kind !== "layer").map(render).join("");
+      const overlays = v.children.filter((c) => c.kind === "layer").map(render).join("");
+      return `<div ${id} style="${css}">${flow}</div>${overlays}`;
     }
     case "text": {
-      const color = v.color ? `;color:${esc(String(v.color))}` : "";
-      const css = `display:block;box-sizing:border-box;width:${8 * cells(v.content)}px;height:20px;font:13px/20px 'Courier New',monospace;white-space:nowrap;overflow:hidden${color}`;
+      const color = v.color ? `;color:${col(v.color)}` : "";
+      const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? cells(v.content))}px;height:20px;font:13px/20px 'Courier New',monospace;white-space:nowrap;overflow:hidden${color}`;
       return `<span ${id} style="${css}">${esc(v.content)}</span>`;
     }
-    case "layer": {
-      const pos = `position:fixed;box-sizing:border-box;width:${v.width}px;height:${v.height}px;${placeCss(v.place)}`;
-      return `<div ${id} data-safeui-layer="${esc(v.layer)}" style="${pos}">${v.children.map(renderToHtml).join("")}</div>`;
-    }
     case "button": {
-      const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;font:13px 'Courier New',monospace;white-space:nowrap;overflow:hidden`;
+      const bg = v.background ? col(v.background) : "#e8e8e8";
+      const fg = v.color ? col(v.color) : "inherit";
+      const css = `display:block;box-sizing:border-box;width:${8 * cells(v.label) + 32}px;height:40px;margin:0;padding:0;border:0;background:${bg};color:${fg};${FONT};white-space:nowrap;overflow:hidden`;
       return `<button ${id} style="${css}" data-safeui-on-press="${esc(v.onPress)}">${esc(v.label)}</button>`;
+    }
+    case "input": {
+      const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;
+      const ph = v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "";
+      const on = v.onInput ? ` data-safeui-on-input="${esc(v.onInput)}"` : "";
+      const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
+      return `<input ${id} style="${css}"${ph}${on}${bound}>`;
+    }
+    case "layer": {
+      const pad = Number(v.padding ?? 0);
+      const gap = Number(v.gap ?? 0);
+      const size =
+        (v.width !== undefined ? `width:${v.width}px;` : "width:max-content;") +
+        (v.height !== undefined ? `height:${v.height}px;` : "");
+      const bg = v.background ? `background:${col(v.background)};` : "";
+      const ring = v.border ? `inset 0 0 0 1px ${col(v.border)},` : "";
+      const css = `position:fixed;display:flex;flex-direction:column;align-items:flex-start;box-sizing:border-box;${size}padding:${pad}px;gap:${gap}px;${bg}box-shadow:${ring}0 2px 8px rgba(0,0,0,.25);${placeCss(v.place)}`;
+      const scrim = v.scrim
+        ? `<div data-safeui-scrim style="position:fixed;left:0;top:0;right:0;bottom:0;background:rgba(0,0,0,.45)"></div>`
+        : "";
+      const inner = v.children.filter((c) => c.kind !== "layer").map(render).join("");
+      return `${scrim}<div ${id} data-safeui-layer="${esc(v.layer)}" style="${css}">${inner}</div>`;
     }
   }
 }

@@ -1,10 +1,26 @@
 // Spec: SUI-SPEC-UI-VIEW. UI is a plain data tree; every node has a declared stable id.
 import type { ColorToken, SpaceToken } from "./tokens.ts";
 
+export type Align = "start" | "center" | "end";
 export type StackView = {
   readonly kind: "stack";
   readonly id: string;
   readonly gap: SpaceToken;
+  /** Space inside the box around the children. */
+  readonly padding?: SpaceToken;
+  /** Horizontal alignment of children (default start). */
+  readonly align?: Align;
+  readonly background?: ColorToken;
+  readonly children: readonly View[];
+};
+/** Horizontal sibling of `stack`: children side by side, top aligned. */
+export type RowView = {
+  readonly kind: "row";
+  readonly id: string;
+  readonly gap: SpaceToken;
+  readonly padding?: SpaceToken;
+  /** Vertical alignment of children (default start). */
+  readonly align?: Align;
   readonly background?: ColorToken;
   readonly children: readonly View[];
 };
@@ -12,20 +28,38 @@ export type TextView = {
   readonly kind: "text";
   readonly id: string;
   readonly content: string;
+  /** Fixed width in display columns (>= content); lets rows line up in columns. */
+  readonly cols?: number;
   readonly color?: ColorToken;
 };
 export type ButtonView = {
   readonly kind: "button";
   readonly id: string;
   readonly label: string;
-  /** Name of the statechart event sent when pressed. */
+  /** Name of the statechart event sent when pressed. The state's `on` must handle it. */
   readonly onPress: string;
+  readonly background?: ColorToken;
+  readonly color?: ColorToken;
 };
-export type View = StackView | TextView | ButtonView | LayerView;
+/** Single-line text field with a fixed box: 8px per column + 16px wide, 40px high. */
+export type InputView = {
+  readonly kind: "input";
+  readonly id: string;
+  readonly placeholder?: string;
+  /** Width in display columns (default 20). */
+  readonly cols?: number;
+  /** Optional event sent when the value changes; if set, the state's `on` must handle it. */
+  readonly onInput?: string;
+  /** Context key whose value this input shows and edits (must be declared in the machine's context). */
+  readonly bind?: string;
+};
+export type View = StackView | RowView | TextView | ButtonView | InputView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
+export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const input = (p: Omit<InputView, "kind">): InputView => ({ kind: "input", ...p });
 
 /** Ids must be unique within a tree so diagnostics and diffs can address nodes. */
 export function duplicateIds(root: View): string[] {
@@ -34,7 +68,7 @@ export function duplicateIds(root: View): string[] {
   const walk = (v: View): void => {
     if (seen.has(v.id)) dup.add(v.id);
     seen.add(v.id);
-    if (v.kind === "stack" || v.kind === "layer") v.children.forEach(walk);
+    if (v.kind === "stack" || v.kind === "row" || v.kind === "layer") v.children.forEach(walk);
   };
   walk(root);
   return [...dup].sort();
@@ -42,16 +76,27 @@ export function duplicateIds(root: View): string[] {
 
 export type LayerName = string;
 export type Place = "top-start" | "top-end" | "bottom-start" | "bottom-end" | "center";
-/** Overlay (toast/dropdown/modal). Lives in a managed layer; never positions itself with raw CSS. */
+/**
+ * Overlay (toast/dropdown/modal). Lives in a managed layer; never positions itself with raw CSS.
+ * Children are laid out as a column inside `padding`. Omit width/height to size the layer to its
+ * content (recommended); explicit sizes smaller than the content are an error (SUI0108).
+ */
 export type LayerView = {
   readonly kind: "layer";
   readonly id: string;
   readonly layer: LayerName;
   readonly place: Place;
-  readonly width: number;
-  readonly height: number;
-  /** Ids of base-view buttons this layer is allowed to cover. */
-  readonly mayCover?: readonly string[];
+  readonly width?: number;
+  readonly height?: number;
+  readonly padding?: SpaceToken;
+  readonly gap?: SpaceToken;
+  readonly background?: ColorToken;
+  /** Outline colour (drawn without changing the box size). */
+  readonly border?: ColorToken;
+  /** Dim the whole viewport behind the layer (modal). A scrim layer covers everything on purpose. */
+  readonly scrim?: boolean;
+  /** Ids of base-view nodes this layer may cover on purpose, or "all". */
+  readonly mayCover?: readonly string[] | "all";
   readonly children: readonly View[];
 };
 export const layer = (p: Omit<LayerView, "kind">): LayerView => ({ kind: "layer", ...p });

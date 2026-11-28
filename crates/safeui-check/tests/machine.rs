@@ -25,7 +25,7 @@ fn read(rel: &str) -> String {
 fn bad_example_reports_occlusion_with_repro_path_and_orphan_state() {
     // SUI-SPEC-M-OCCLUSION, SUI-SPEC-M-STATE
     let d = run(&read("examples/dynamic-bad/checkout.ts"));
-    assert_eq!(codes(&d), vec!["SUI0100", "SUI0101"]);
+    assert_eq!(codes(&d), vec!["SUI0100", "SUI0100", "SUI0101"]);
     let occ = d.iter().find(|x| x.code == "SUI0100").unwrap();
     assert!(occ
         .message
@@ -43,8 +43,10 @@ fn ok_example_is_clean() {
 #[test]
 fn may_cover_allows_intentional_overlap() {
     // SUI-SPEC-M-OCCLUSION
-    let src = read("examples/dynamic-bad/checkout.ts")
-        .replace("children: []", "mayCover: [\"pay\"], children: []");
+    let src = read("examples/dynamic-bad/checkout.ts").replace(
+        "children: []",
+        "mayCover: [\"pay\", \"title\"], children: []",
+    );
     assert_eq!(codes(&run(&src)), vec!["SUI0101"]);
 }
 
@@ -92,8 +94,9 @@ fn const_references_are_resolved_and_still_checked() {
     // SUI-SPEC-M-CONST
     let src = read("examples/dynamic-const/checkout.ts");
     let d = run(&src);
-    assert_eq!(codes(&d), vec!["SUI0100"], "{d:?}");
+    assert_eq!(codes(&d), vec!["SUI0100", "SUI0100"], "{d:?}");
     assert!(d[0].message.contains("`notice` covers button `pay`"));
+    assert!(d[1].message.contains("`notice` covers text `title`"));
     // Moving the layer fixes it, proving the const was really evaluated.
     assert!(run(&src.replace("top-start", "bottom-end")).is_empty());
 }
@@ -119,4 +122,205 @@ fn wide_characters_take_two_cells() {
     use safeui_check::machine_check::cells;
     assert_eq!(cells("Order"), 5.0);
     assert_eq!(cells("注文"), 4.0);
+}
+
+#[test]
+fn buttons_must_send_handled_events() {
+    // SUI-SPEC-M-EVENTS
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("dismiss: \"idle\", pay: \"toast\"", "dismiss: \"idle\"");
+    let d = run(&src);
+    assert_eq!(codes(&d), vec!["SUI0107"], "{d:?}");
+    assert!(d[0].message.contains("button `pay` sends `pay`"));
+}
+
+const AFTER_SRC: &str = r#"machine({ id: "m", initial: "a", states: {
+  a: { view: text({ id: "t", content: "x" }), on: { go: "b" } },
+  b: { view: text({ id: "t", content: "y" }), on: {}, after: { ms: 3000, to: "a" } },
+  c: { view: text({ id: "t", content: "z" }), on: {}, after: { ms: 10, to: "b" } },
+} });"#;
+
+#[test]
+fn after_timeouts_count_for_reachability_and_validate_targets() {
+    // SUI-SPEC-M-AFTER
+    let d = run(AFTER_SRC);
+    assert_eq!(codes(&d), vec!["SUI0101"], "only c is unreachable: {d:?}");
+    let bad = run(&AFTER_SRC.replace("to: \"a\"", "to: \"nowhere\""));
+    assert!(codes(&bad).contains(&"SUI0102"), "{bad:?}");
+    // b is reachable only via `go`; a timeout back from b to a is a legal edge.
+    let only_after = run(r#"machine({ id: "m", initial: "a", states: {
+          a: { view: text({ id: "t", content: "x" }), on: {}, after: { ms: 5, to: "b" } },
+          b: { view: text({ id: "t", content: "y" }), on: {} } } });"#);
+    assert!(only_after.is_empty(), "{only_after:?}");
+}
+
+#[test]
+fn spreading_a_known_const_array_is_supported() {
+    // SUI-SPEC-M-CONST
+    let src = r#"const rows = [text({ id: "r1", content: "a" }), text({ id: "r2", content: "b" })];
+    machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...rows] }), on: {} } } });"#;
+    assert!(run(src).is_empty());
+    let bad = r#"machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...unknown] }), on: {} } } });"#;
+    assert_eq!(codes(&run(bad)), vec!["SUI0105"]);
+}
+
+#[test]
+fn buttons_covered_on_purpose_need_no_handler() {
+    // SUI-SPEC-M-EVENTS
+    let src = read("examples/dynamic-ok/checkout.ts")
+        .replace("dismiss: \"idle\", pay: \"toast\"", "dismiss: \"idle\"")
+        .replace(
+            "place: \"bottom-end\"",
+            "place: \"top-start\", mayCover: [\"pay\", \"title\"]",
+        );
+    assert!(run(&src).is_empty(), "{:?}", run(&src));
+}
+
+fn screen(name: &str) -> String {
+    read(&format!("examples/screens/{name}.ts"))
+}
+
+fn rules_with_layers() -> safeui_rules::Rules {
+    safeui_rules::parse(&read("examples/rules.yaml")).unwrap()
+}
+
+#[test]
+fn real_screens_are_clean() {
+    // SUI-SPEC-M-LAYER-BOX
+    for s in ["login", "confirm", "profile"] {
+        let d = check_source(&format!("{s}.ts"), &screen(s), &rules_with_layers());
+        assert!(d.is_empty(), "{s}: {d:?}");
+    }
+}
+
+#[test]
+fn text_and_inputs_can_be_covered_too() {
+    // SUI-SPEC-M-LAYER-BOX
+    let src = screen("login").replace("place: \"bottom-end\"", "place: \"top-start\"");
+    let d = check_source("login.ts", &src, &rules_with_layers());
+    let msgs: Vec<_> = d.iter().map(|x| x.message.clone()).collect();
+    assert!(
+        msgs.iter().any(|m| m.contains("covers text `title`")),
+        "{msgs:?}"
+    );
+    assert!(
+        msgs.iter().any(|m| m.contains("covers input `email`")),
+        "{msgs:?}"
+    );
+}
+
+#[test]
+fn scrim_and_may_cover_all_cover_everything_on_purpose() {
+    // SUI-SPEC-M-LAYER-BOX
+    let confirm = screen("confirm");
+    assert!(check_source("c.ts", &confirm, &rules_with_layers()).is_empty());
+    let no_scrim = confirm
+        .replace("scrim: true,", "")
+        .replace("place: \"center\"", "place: \"top-start\"");
+    let d = check_source("c.ts", &no_scrim, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0100" && x.message.contains("delete-1")),
+        "{d:?}"
+    );
+    let with_all = no_scrim.replace(
+        "padding: space(4),",
+        "padding: space(4), mayCover: \"all\",",
+    );
+    assert!(check_source("c.ts", &with_all, &rules_with_layers()).is_empty());
+}
+
+#[test]
+fn explicit_layer_size_smaller_than_content_is_an_error() {
+    // SUI-SPEC-M-LAYER-BOX
+    let src = screen("login").replace(
+        "place: \"bottom-end\",",
+        "place: \"bottom-end\", width: 40, height: 20,",
+    );
+    let d = check_source("login.ts", &src, &rules_with_layers());
+    assert!(d.iter().any(|x| x.code == "SUI0108"), "{d:?}");
+}
+
+#[test]
+fn input_events_must_be_handled_and_inputs_have_fixed_boxes() {
+    // SUI-SPEC-M-ROW-INPUT
+    let src = screen("profile").replace(", edit: \"editing\"", "");
+    let d = check_source("p.ts", &src, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0107" && x.message.contains("input `name`")),
+        "{d:?}"
+    );
+    let l = safeui_check::machine_layouts("p.ts", &screen("profile"), &rules_with_layers());
+    let editing = l.iter().find(|s| s.state == "editing").unwrap();
+    let name = editing.nodes.iter().find(|(id, _)| id == "name").unwrap().1;
+    assert_eq!((name.w, name.h), (8.0 * 28.0 + 16.0, 40.0));
+}
+
+#[test]
+fn rows_lay_children_out_horizontally() {
+    // SUI-SPEC-M-ROW-INPUT
+    let l = safeui_check::machine_layouts("c.ts", &screen("confirm"), &rules_with_layers());
+    let list = l.iter().find(|s| s.state == "list").unwrap();
+    let get = |id: &str| list.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (name, del) = (get("name-1"), get("delete-1"));
+    assert_eq!(name.y, del.y + 10.0);
+    assert_eq!(del.x, name.x + name.w + 16.0);
+    let row = get("row-1");
+    assert_eq!(row.w, name.w + 16.0 + del.w);
+}
+
+#[test]
+fn align_centers_row_children_and_cols_fixes_text_width() {
+    // SUI-SPEC-M-ALIGN
+    let l = safeui_check::machine_layouts("c.ts", &screen("confirm"), &rules_with_layers());
+    let list = l.iter().find(|s| s.state == "list").unwrap();
+    let get = |id: &str| list.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (name, del, row) = (get("name-1"), get("delete-1"), get("row-1"));
+    assert_eq!(name.w, 8.0 * 14.0);
+    assert_eq!(row.h, 40.0);
+    assert_eq!(name.y, row.y + 10.0, "20px text centred in a 40px row");
+    assert_eq!(del.y, row.y);
+    // Buttons now line up in a column because the names share one width.
+    assert_eq!(get("delete-1").x, get("delete-2").x);
+    assert_eq!(get("delete-2").x, get("delete-3").x);
+}
+
+#[test]
+fn text_wider_than_cols_is_an_error() {
+    // SUI-SPEC-M-ALIGN
+    let src = screen("confirm").replace("cols: 14", "cols: 4");
+    let d = check_source("c.ts", &src, &rules_with_layers());
+    assert!(d.iter().any(|x| x.code == "SUI0109"), "{d:?}");
+}
+
+#[test]
+fn stack_padding_grows_the_box_and_offsets_children() {
+    // SUI-SPEC-M-PADDING
+    let l = safeui_check::machine_layouts("l.ts", &screen("login"), &rules_with_layers());
+    let idle = l.iter().find(|s| s.state == "idle").unwrap();
+    let get = |id: &str| idle.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    let (root, title) = (get("root"), get("title"));
+    assert_eq!((title.x, title.y), (16.0, 16.0));
+    let last = get("submit");
+    assert_eq!(root.h, last.y + last.h + 16.0 - root.y);
+    assert_eq!(root.w, get("email").w + 32.0);
+}
+
+#[test]
+fn bound_inputs_must_name_declared_context_keys() {
+    // SUI-SPEC-M-BIND
+    let ok = screen("profile");
+    assert!(check_source("p.ts", &ok, &rules_with_layers()).is_empty());
+    let bad = ok.replace("bind: \"bio\"", "bind: \"biography\"");
+    let d = check_source("p.ts", &bad, &rules_with_layers());
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0110" && x.message.contains("`biography`")),
+        "{d:?}"
+    );
+    // Bound inputs with a value do not change layout: width stays 8*cols+16.
+    let l = safeui_check::machine_layouts("p.ts", &ok, &rules_with_layers());
+    let name = l[0].nodes.iter().find(|(i, _)| i == "name").unwrap().1;
+    assert_eq!(name.w, 8.0 * 28.0 + 16.0);
 }

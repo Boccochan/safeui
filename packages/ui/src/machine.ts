@@ -5,10 +5,14 @@ export type StateDef<E extends string, S extends string> = {
   readonly view: View;
   /** Event name -> next state. Anything not listed is not a legal transition. */
   readonly on: Readonly<Partial<Record<E, S>>>;
+  /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
+  readonly after?: { readonly ms: number; readonly to: S };
 };
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
+  /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
+  readonly context?: Readonly<Record<string, string>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -30,7 +34,9 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   const seen = new Set<S>([m.initial]);
   const queue: S[] = [m.initial];
   for (let s = queue.shift(); s !== undefined; s = queue.shift()) {
-    for (const next of Object.values(m.states[s].on) as S[]) {
+    const st = m.states[s];
+    const nexts = [...(Object.values(st.on) as S[]), ...(st.after ? [st.after.to] : [])];
+    for (const next of nexts) {
       if (!seen.has(next)) {
         seen.add(next);
         queue.push(next);
@@ -39,3 +45,14 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   }
   return [...seen].sort();
 }
+
+export type Context = Readonly<Record<string, string>>;
+
+/** Initial context of a machine (empty if none declared). */
+export const initialContext = (m: { readonly context?: Context }): Context => m.context ?? {};
+
+/** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
+export const applyInput = (ctx: Context, key: string, value: string): Context => ({
+  ...ctx,
+  [key]: value,
+});

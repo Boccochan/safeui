@@ -55,3 +55,43 @@ test("SUI-SPEC-M-LAYOUT: wide characters occupy two cells", async () => {
   assert.equal(cells("Order"), 5);
   assert.equal(cells("注文"), 4);
 });
+
+test("SUI-SPEC-M-AFTER: timeouts count as transitions for reachability", () => {
+  const t = machine<"a" | "b", "go">({
+    id: "t",
+    initial: "a",
+    states: {
+      a: { view: tree, on: {}, after: { ms: 100, to: "b" } },
+      b: { view: tree, on: {} },
+    },
+  });
+  assert.deepEqual(reachable(t), ["a", "b"]);
+});
+
+test("SUI-SPEC-UI-RENDER: row, input and layer boxes render with fixed geometry and theme colours", async () => {
+  const { row, input, layer, defaultTheme } = await import("./index.ts");
+  const r = row({ id: "r", gap: space(2), children: [text({ id: "a", content: "ab" }), input({ id: "i", cols: 10, placeholder: "p", onInput: "edit" })] });
+  const html = renderToHtml(r);
+  assert.match(html, /flex-direction:row/);
+  assert.match(html, /width:96px/); // 8*10 + 16
+  assert.match(html, /data-safeui-on-input="edit"/);
+  const l = layer({ id: "l", layer: "modal", place: "center", padding: space(4), gap: space(2), background: color("primary"), scrim: true, children: [] });
+  const lh = renderToHtml(l, { ...defaultTheme, primary: "#123456" });
+  assert.match(lh, /data-safeui-scrim/);
+  assert.match(lh, /background:#123456/);
+  assert.match(lh, /padding:16px/);
+  assert.match(lh, /width:max-content/);
+  assert.deepEqual(duplicateIds(r), []);
+});
+
+test("SUI-SPEC-M-BIND: bound inputs show context values; applyInput is pure", async () => {
+  const { input, initialContext, applyInput } = await import("./index.ts");
+  const m = machine<"a", "x">({ id: "m", initial: "a", context: { name: "Ada" }, states: { a: { view: tree, on: {} } } });
+  const ctx = initialContext(m);
+  const html = renderToHtml(input({ id: "n", bind: "name" }), undefined, ctx);
+  assert.match(html, /data-safeui-bind="name"/);
+  assert.match(html, /value="Ada"/);
+  const next = applyInput(ctx, "name", "Bo<b>");
+  assert.equal(ctx.name, "Ada");
+  assert.match(renderToHtml(input({ id: "n", bind: "name" }), undefined, next), /value="Bo&lt;b&gt;"/);
+});

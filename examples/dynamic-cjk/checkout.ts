@@ -20,7 +20,7 @@ const checkout = machine({
           layer({ id: "notice", layer: "toast", place: "bottom-end", width: 200, height: 60, children: [] }),
         ],
       }),
-      on: { dismiss: "idle" },
+      on: { dismiss: "idle", pay: "toast" },
     },
   },
 });

@@ -4,3 +4,5 @@ node_modules
 .pending-snap
 .review-work/
 .review-out/
+.eval-work/
+.gallery/
