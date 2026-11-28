@@ -156,3 +156,6 @@ Result: **20/20 passed** (independent re-check exit 0), total cost **$3.68** (ab
 
 Caveats: one run per task, so this is a lower-variance estimate of usability, not a rate with a confidence interval; the agents are the same model family as the library author; the tasks say what to build but not how. All 20 screens rendered (gallery in `.eval-runs/`, not committed). The previous set (10 tasks) was 10/10 at $1.55.
 Honest read: the library is easy to write for on the first or second try once the vocabulary is listed; what slows agents is semantic gaps (strings cannot be set, labels are static), not layout. Issue #8's "several runs per task" criterion is left to `--runs N`.
+
+## 2026-11-29 palette: primary text on surface (issue #86)
+`primary` #1a73e8 failed WCAG on the `surface` card (4.05:1) and two live-eval agents hit it first. The maintainer chose option A: `primary` is now #1967d2 (4.82:1 on surface, 5.37:1 on white; white button labels on it rise from 4.51 to 5.37). Changed in `safeui.rules.yaml`, `examples/rules.yaml` and the default theme; the SUI0111 help now lists `primary` among the passing colours on a surface. The amber `warning` text on surface (#b06000, 4.17:1) is still below 4.5:1 and not yet in use in a passing pair; that is a separate palette question.

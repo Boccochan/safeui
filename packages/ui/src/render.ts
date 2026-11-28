@@ -6,7 +6,7 @@ import { resolveText, whenHolds, type View } from "./view.ts";
 /** Palette name -> CSS colour. rules.yaml `colors` overrides these defaults. */
 export type Theme = Readonly<Record<string, string>>;
 export const defaultTheme: Theme = {
-  primary: "#1a73e8",
+  primary: "#1967d2",
   surface: "#f5f5f5",
   danger: "#c5221f",
   success: "#188038",

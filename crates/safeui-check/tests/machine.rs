@@ -546,7 +546,7 @@ fn low_contrast_text_is_an_error_with_candidates() {
     );
     let help = d[0].help.as_deref().unwrap();
     assert!(
-        help.contains("text (") && help.contains("success ("),
+        help.contains("text (") && help.contains("primary ("),
         "{help}"
     );
     // The same text on the default page background (white) is the same colour on itself: also fails.
