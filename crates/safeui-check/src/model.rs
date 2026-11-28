@@ -519,6 +519,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     let len = number(field(w, "n", at)?, at)?;
                     (format!("{key}<{len}"), true)
                 }
+                "equals" => (format!("{key}=={}", string(field(w, "value", at)?, at)?), true),
+                "notEquals" => (format!("{key}=={}", string(field(w, "value", at)?, at)?), false),
                 "atLeast" => {
                     let n = number(field(w, "n", at)?, at)?;
                     (format!("{key}>={n}"), true)
@@ -534,7 +536,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 _ => {
                     return unsupported(
                         at,
-                        "`when.is` must be empty, nonempty, shorterThan/atLeast/atMost (with n), differs or same (with from)",
+                        "`when.is` must be empty, nonempty, shorterThan/atLeast/atMost (with n), equals/notEquals (with value), differs or same (with from)",
                     )
                 }
             });
@@ -684,16 +686,25 @@ pub enum Atom {
     Differs(String, String),
     /// An int is at least n.
     AtLeast(String, f64),
+    /// The value is exactly this string (SUI-SPEC-M-WHEN-EQUALS).
+    Equals(String, String),
 }
 
 impl Atom {
     pub fn parse(name: &str) -> Atom {
-        if let Some((k, o)) = name.split_once("!=") {
+        // keys never contain operator characters, so the first one ends the key
+        let Some(at) = name.find(['!', '<', '>', '=']) else {
+            return Atom::NonEmpty(name.into());
+        };
+        let (k, rest) = name.split_at(at);
+        if let Some(o) = rest.strip_prefix("!=") {
             Atom::Differs(k.into(), o.into())
-        } else if let Some((k, n)) = name.split_once(">=") {
+        } else if let Some(n) = rest.strip_prefix(">=") {
             Atom::AtLeast(k.into(), n.parse().unwrap_or(0.0))
-        } else if let Some((k, n)) = name.split_once('<') {
+        } else if let Some(n) = rest.strip_prefix('<') {
             Atom::Shorter(k.into(), n.parse().unwrap_or(0))
+        } else if let Some(v) = rest.strip_prefix("==") {
+            Atom::Equals(k.into(), v.into())
         } else {
             Atom::NonEmpty(name.into())
         }
@@ -702,7 +713,9 @@ impl Atom {
     /// Context keys the condition reads.
     pub fn keys(&self) -> Vec<&str> {
         match self {
-            Atom::NonEmpty(k) | Atom::Shorter(k, _) | Atom::AtLeast(k, _) => vec![k],
+            Atom::NonEmpty(k) | Atom::Shorter(k, _) | Atom::AtLeast(k, _) | Atom::Equals(k, _) => {
+                vec![k]
+            }
             Atom::Differs(k, o) => vec![k, o],
         }
     }
@@ -714,6 +727,7 @@ impl Atom {
             Atom::Shorter(k, n) => get(k).chars().count() < *n,
             Atom::Differs(k, o) => get(k) != get(o),
             Atom::AtLeast(k, n) => get(k).parse::<f64>().is_ok_and(|v| v >= *n),
+            Atom::Equals(k, v) => get(k) == v,
         }
     }
 

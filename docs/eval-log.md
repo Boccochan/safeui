@@ -85,3 +85,24 @@ Take-aways: the diagnostics that exist are accurate; the weak spot is silent pas
 
 ## 2026-11-28 probe follow-up (issue #29): the cart probe is now expressible
 Probe 20 (`examples/probe/cart.ts`) could not link the total to the quantity and a wrong total passed. With ADR 0005 option A (bounded `int` context, `set` transitions, `val` text, numeric `when`) the same screen is `examples/screens/cart.ts`: the checker renders `Total: $...` for every quantity 0..9 (10 variants of text, 2 `when` variants), fails SUI0109 if the fixed box is too narrow for the widest value (e.g. raising max to 99), and the browser oracle matches all rectangles. Remaining limits: one int per `val` (no sums of several keys), no decimals/currency, at most 256 value combinations per text.
+
+## 2026-11-28 realistic apps (issue #45): 12 genres, written naturally, then checked
+Method: for each genre the AI wrote one multi-state screen in `examples/apps/` with the whole current vocabulary (fill/justify, anchor, toggle, select, progress, int context, val, numeric when), ran `safeui check`, `safeui layout`, the browser oracle (585 rectangles, 3 mismatches, all in the calendar) and looked at the gallery. `examples/apps` is not part of `cargo verify`.
+Result: 8 of 12 pass `check` as written after fixing my own syntax slips (missing `}`), 4 hit real library limits first. All 12 render; the oracle agrees everywhere except the calendar overflow.
+
+| app | result | what was really missing | issue |
+|---|---|---|---|
+| auth (login, 2FA, attempts, lock) | pass | nothing: `shorterThan`, int `set`, `val`, `atLeast` worked together | none |
+| profile-settings (toggles, select, modal, toast) | pass | nothing | none |
+| thermostat (int +/-, select, toggle) | pass | nothing | none |
+| fitness (progress bound to int, `val` text) | pass | bars are horizontal only (the mini chart is three progress rows) | none yet |
+| player (progress, volume int, track list) | pass after rewrite | `===`, `&&`, `!`, `undefined` gave SUI0105 | #46 |
+| checkout (qty +/- with val, modal, toast) | pass, total missing | no grand total over two ints | #47 |
+| todo (toggles, filter select, add) | pass, wrong count passes | "N left" is a literal; the filter does nothing | #47, #53 |
+| transfer (amount, confirm modal, toast) | pass with a substitute | cannot compare input text with the balance | #49 |
+| admin-table (anchored row menu, pager) | pass after adding 3 events | one event per row, one state per menu | #48 |
+| chat (bubbles, composer) | pass, layout ok | composer cannot be pinned to the bottom | #51 |
+| tictactoe (3x3 board) | SUI0105 / SUI0116 | spreads, 9 `when` conditions, no string `set`, no win logic | #46, #49, #50 |
+| booking (7-column calendar) | SUI0118 + SUI0107 x59 | buttons are >= 40px wide so 7 columns overflow 360px; one event per day | #52, #48 |
+
+Take-aways: the dynamic-state core (modals, toasts, anchored menus, int context, conditional views) held up on realistic screens; what blocks authors is the static evaluator rejecting ordinary JS (#46), derived values (#47), parameterised events (#48) and string-valued state (#49). Layout vocabulary gaps (#51, #52) are smaller. One run per genre by the library's own author: this finds gaps, it is not a success rate.
