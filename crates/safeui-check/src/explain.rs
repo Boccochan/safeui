@@ -209,8 +209,8 @@ pub const ALL: &[Explanation] = &[
         code: "SUI0127",
         title: "state invariant not kept",
         why: "A state may declare `with: { stage: 4 }` (or [min, max], or options of a choice): what is true about the context whenever the machine is in that state. The checker only renders the variants that fit it, so every transition into the state must provably keep it.",
-        bad: "arrived: { with: { stage: 4 }, ... } entered by `advance` that does not set stage",
-        good: "advance: { to: 'arrived', set: { stage: 4 } }",
+        bad: "run: { with: { secs: [1, 9] }, after: { ms: 1000, to: 'run', set: { secs: '-1' } } }  // secs can reach 0",
+        good: "after: { ms: 1000, branches: [{ if: { key: 'secs', is: 'atLeast', n: 2 }, to: 'run', set: { secs: '-1' } }, { to: 'done' }] }  // a countdown that stops; or assign: advance: { to: 'arrived', set: { stage: 4 } }",
     },
     Explanation {
         code: "SUI0128",

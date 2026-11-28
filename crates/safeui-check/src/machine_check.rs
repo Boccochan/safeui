@@ -474,6 +474,32 @@ fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
     }
 }
 
+/// How to repair a transition that may leave the invariant of its target (SUI0127): for a relative
+/// `set` the guard that keeps the value inside, otherwise the `set` to add.
+fn invariant_help(key: &str, inv: &crate::model::Inv, op: Option<&str>, to: &str) -> String {
+    use crate::model::{parse_op, Inv, SetOp};
+    let fallback = format!(
+        "add a `set` for `{key}` on this transition that lands inside the invariant of `{to}`, or widen `with` of `{to}`"
+    );
+    let (Inv::Range(lo, hi), Some(op)) = (inv, op) else {
+        return fallback;
+    };
+    match parse_op(op) {
+        Some(SetOp::Add(d)) if d < 0.0 => format!(
+            "`{op}` can step below {lo}: guard the transition so it only runs while `{key}` is at least {}              (a branch `{{ if: {{ key: \"{key}\", is: \"atLeast\", n: {} }}, to: \"...\", set: {{ {key}: \"{op}\" }} }}`              followed by a branch for the other case, such as moving to another state), or widen `with` of `{to}`",
+            lo - d,
+            lo - d
+        ),
+        Some(SetOp::Add(d)) if d > 0.0 => format!(
+            "`{op}` can step above {hi}: guard the transition so it only runs while `{key}` is at most {}              (a branch `{{ if: {{ key: \"{key}\", is: \"atMost\", n: {} }}, to: \"...\", set: {{ {key}: \"{op}\" }} }}`              followed by a branch for the other case), or widen `with` of `{to}`",
+            hi - d,
+            hi - d
+        ),
+        Some(SetOp::Assign(_)) => format!("assign a number between {lo} and {hi} to `{key}`, or widen `with` of `{to}`"),
+        _ => fallback,
+    }
+}
+
 /// Ids a layer covers on purpose; `None` means "everything" (mayCover "all" or a scrim).
 fn covers(l: &Node) -> Option<&[String]> {
     if l.cover_all || l.scrim {
@@ -1141,7 +1167,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                             Severity::Error,
                             s.offset,
                             format!("`{event}` in state `{name}` goes to `{to}`, which guarantees `{k}` is {inv:?}, but {v}"),
-                            format!("add a `set` for `{k}` on this transition that lands inside the invariant of `{to}`, or widen `with` of `{to}`"),
+                            invariant_help(k, inv, set.get(k).map(String::as_str), &to),
                             vec![],
                         );
                     }
