@@ -30,3 +30,19 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)
 - [ ] review viewer, structural diff, SARIF
 - [x] `safeui diff` structural layout diff (moves\/resizes\/adds\/removes); keyed by machine/state/id with derived-change reduction; still TODO: framed PNG export, side-by-side screenshot viewer
+
+## Programme: a verifiable application language (ADR 0006, started 2026-11-29)
+Direction: TypeScript only (no new language); authoring TS is executed in a deterministic sandbox to
+produce the IR; run-time logic is pure TS verified by executing it over declared finite domains;
+effects are data; client runtime is Svelte-style compiled (no SSR, no hydration, no virtual DOM).
+See [ADR 0006](adr/0006-verifiable-application-language.md) and the
+[capability matrix](capability-matrix.md). Estimate: 140-220 PRs, 3-5 months (2-3 with parallel agents).
+- [ ] M1 IR + deterministic staging (replaces the static evaluator, SUI0105 category disappears)
+- [ ] M2 typed bounded store; pure-TS reducers/guards verified by execution over declared domains
+- [ ] M3 effects as data: commands, subscriptions, resources (4 states), protocol checks
+- [ ] M4 bounded lists, scroll containers, text policies
+- [ ] M5 routing (typed params, URL bijection) and the compiled client runtime
+- [ ] M6 real text metrics, multi-viewport, themes, animation, i18n, accessibility rules
+- [ ] M7 islands (contracts) and the trust report
+- [ ] M8 equivalence harness, mutation testing, performance budgets
+- [ ] M9 reference apps written by fresh AI agents; live eval at application level
