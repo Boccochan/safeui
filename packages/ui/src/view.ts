@@ -110,12 +110,27 @@ export type ToggleView = {
   /** Event sent when toggled; the state's `on` must handle it (use `applyToggle` to flip the value). */
   readonly onToggle: string;
 };
-export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | LayerView;
+/**
+ * Exclusive choice (segmented control) bound to a context key; the selected option is the one equal to
+ * the value (SUI-SPEC-M-SELECT). Options sit side by side, each 8px per cell + 32px wide, 40px high.
+ */
+export type SelectView = {
+  readonly kind: "select";
+  readonly id: string;
+  readonly when?: When;
+  readonly options: readonly string[];
+  /** Context key holding the selected option; must be declared in the machine's context. */
+  readonly bind: string;
+  /** Event sent when an option is picked; the state's `on` must handle it (use `applyInput` to store the option). */
+  readonly onSelect: string;
+};
+export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const select = (p: Omit<SelectView, "kind">): SelectView => ({ kind: "select", ...p });
 export const toggle = (p: Omit<ToggleView, "kind">): ToggleView => ({ kind: "toggle", ...p });
 export const input = (p: Omit<InputView, "kind">): InputView => ({ kind: "input", ...p });
 

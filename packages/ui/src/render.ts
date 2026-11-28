@@ -114,6 +114,18 @@ export function renderToHtml(
       const box = `display:block;flex:none;box-sizing:border-box;width:20px;height:20px;border:2px solid ${col("text")};background:${on ? col("primary") : "#fff"}`;
       return `<button ${id} role="switch" aria-checked="${on}" style="${css};anchor-name:${dashed(v.id)}" data-safeui-bind="${esc(v.bind)}" data-safeui-on-toggle="${esc(v.onToggle)}"><span style="${box}"></span><span>${esc(v.label)}</span></button>`;
     }
+    case "select": {
+      const sel = ctx[v.bind] ?? "";
+      const total = v.options.reduce((n, o) => n + 8 * cells(o) + 32, 0);
+      const opts = v.options
+        .map((o) => {
+          const on = o === sel;
+          const css = `display:block;box-sizing:border-box;width:${8 * cells(o) + 32}px;height:40px;margin:0;padding:0;border:0;background:${on ? col("primary") : "#e8e8e8"};color:${on ? col("white") : "inherit"};${FONT};white-space:nowrap;overflow:hidden`;
+          return `<button role="radio" aria-checked="${on}" style="${css}" data-safeui-option="${esc(o)}">${esc(o)}</button>`;
+        })
+        .join("");
+      return `<div ${id} role="radiogroup" style="display:flex;box-sizing:border-box;width:${total}px;height:40px;anchor-name:${dashed(v.id)}" data-safeui-bind="${esc(v.bind)}" data-safeui-on-select="${esc(v.onSelect)}">${opts}</div>`;
+    }
     case "layer": {
       const pad = Number(v.padding ?? 0);
       const gap = Number(v.gap ?? 0);

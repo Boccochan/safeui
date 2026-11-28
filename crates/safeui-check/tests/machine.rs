@@ -797,3 +797,34 @@ fn toggle_has_fixed_geometry_and_is_checked_like_input_and_button() {
         .iter()
         .any(|d| d.code == "SUI0107"));
 }
+
+#[test]
+fn select_has_fixed_geometry_and_is_validated() {
+    // SUI-SPEC-M-SELECT
+    let rules = rules_with_layers();
+    let src = read("examples/screens/plan-select.ts");
+    let l = safeui_check::machine_layouts("s.ts", &src, &rules);
+    let plan = l[0].nodes.iter().find(|(i, _)| i == "plan").unwrap().1;
+    // Free(4)+Pro(3)+Team(4) cells = 11 * 8 + 3 * 32
+    assert_eq!((plan.w, plan.h), (11.0 * 8.0 + 96.0, 40.0));
+    assert!(check_source("s.ts", &src, &rules).is_empty());
+    let bad_initial = src.replace("plan: \"Free\"", "plan: \"Gold\"");
+    assert!(check_source("s.ts", &bad_initial, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0121"));
+    let dup = src.replace("[\"Free\", \"Pro\", \"Team\"]", "[\"Free\", \"Free\"]");
+    assert!(check_source("s.ts", &dup, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0121"));
+    let dead = src.replace(
+        "on: { pick: \"main\", go: \"main\" }",
+        "on: { go: \"main\" }",
+    );
+    assert!(check_source("s.ts", &dead, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0107"));
+    let undeclared = src.replace("bind: \"plan\"", "bind: \"nope\"");
+    assert!(check_source("s.ts", &undeclared, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0110"));
+}

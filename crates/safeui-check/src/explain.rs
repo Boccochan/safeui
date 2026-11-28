@@ -164,6 +164,13 @@ pub const ALL: &[Explanation] = &[
         good: "use different places, show one at a time, or list the covered layer's id in the upper layer's mayCover",
     },
     Explanation {
+        code: "SUI0121",
+        title: "invalid select",
+        why: "A select is a group of exclusive choices stored in a context key. It needs at least one option, no duplicates, and an initial value that is one of the options, otherwise nothing is selected at first.",
+        bad: "select({ id: 'plan', options: ['Free', 'Pro'], bind: 'plan', ... }) with context { plan: 'Team' }",
+        good: "context: { plan: 'Free' }",
+    },
+    Explanation {
         code: "SUI0115",
         title: "text cannot wrap deterministically",
         why: "Wrapped text needs a `cols` box of at most 30 columns, and no word wider than the box (text with wide characters wraps between any two characters), otherwise the line count (and layout) is not predictable.",
@@ -207,10 +214,10 @@ mod tests {
         for c in [
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
-            "SUI0116", "SUI0120", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0120", "SUI0121", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

@@ -168,3 +168,12 @@ test("SUI-SPEC-M-TOGGLE: toggle renders a switch reflecting context and applyTog
   assert.deepEqual(applyToggle({ email: "" }, "email"), { email: "on" });
   assert.deepEqual(applyToggle({ email: "on" }, "email"), { email: "" });
 });
+
+test("SUI-SPEC-M-SELECT: select renders the option equal to the context value as selected", async () => {
+  const { select } = await import("./index.ts");
+  const s = select({ id: "p", options: ["Free", "Pro"], bind: "plan", onSelect: "pick" });
+  const html = renderToHtml(s, undefined, { plan: "Pro" });
+  assert.match(html, /aria-checked="true"[^>]*data-safeui-option="Pro"/);
+  assert.match(html, /aria-checked="false"[^>]*data-safeui-option="Free"/);
+  assert.match(html, /width:120px/); // Free: 8*4+32=64, Pro: 8*3+32=56
+});
