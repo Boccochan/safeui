@@ -126,6 +126,12 @@ export function renderToHtml(
         .join("");
       return `<div ${id} role="radiogroup" style="display:flex;box-sizing:border-box;width:${total}px;height:40px;anchor-name:${dashed(v.id)}" data-safeui-bind="${esc(v.bind)}" data-safeui-on-select="${esc(v.onSelect)}">${opts}</div>`;
     }
+    case "progress": {
+      const w = 8 * (v.cols ?? 20);
+      const fill = Math.round((w * Math.min(Math.max(v.value, 0), v.max)) / v.max);
+      const css = `display:block;position:relative;box-sizing:border-box;width:${w}px;height:12px;background:${col("surface")};overflow:hidden;anchor-name:${dashed(v.id)}`;
+      return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${v.value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
+    }
     case "layer": {
       const pad = Number(v.padding ?? 0);
       const gap = Number(v.gap ?? 0);

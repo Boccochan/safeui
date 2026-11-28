@@ -828,3 +828,23 @@ fn select_has_fixed_geometry_and_is_validated() {
         .iter()
         .any(|d| d.code == "SUI0110"));
 }
+
+#[test]
+fn progress_has_fixed_geometry_and_is_validated() {
+    // SUI-SPEC-M-PROGRESS
+    let rules = rules_with_layers();
+    let src = read("examples/screens/upload-progress.ts");
+    let l = safeui_check::machine_layouts("p.ts", &src, &rules);
+    assert_eq!(l.len(), 3);
+    let bar = l[0].nodes.iter().find(|(i, _)| i == "bar").unwrap().1;
+    assert_eq!((bar.w, bar.h), (240.0, 12.0));
+    assert!(check_source("p.ts", &src, &rules).is_empty());
+    let over = src.replace("bar(10)", "bar(11)");
+    assert!(check_source("p.ts", &over, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0122"));
+    let zero = src.replace("max: 10", "max: 0");
+    assert!(check_source("p.ts", &zero, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0122"));
+}
