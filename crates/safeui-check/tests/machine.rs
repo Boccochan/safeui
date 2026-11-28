@@ -325,6 +325,43 @@ fn bound_inputs_must_name_declared_context_keys() {
     assert_eq!(name.w, 8.0 * 28.0 + 16.0);
 }
 
+#[test]
+fn variants_have_fixed_metrics_and_unknown_ones_are_errors() {
+    // SUI-SPEC-M-TYPO
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("a.ts", &screen("article"), &rules);
+    let get = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!((get("headline").w, get("headline").h), (11.0 * 13.0, 28.0));
+    assert_eq!((get("byline").w, get("byline").h), (7.0 * 21.0, 16.0));
+    let bad = screen("article").replace("variant: \"caption\"", "variant: \"huge\"");
+    let d = check_source("a.ts", &bad, &rules);
+    assert!(d.iter().any(|x| x.code == "SUI0114"), "{d:?}");
+}
+
+#[test]
+fn wrapping_is_greedy_and_validated() {
+    // SUI-SPEC-M-WRAP
+    use safeui_check::machine_check::wrap_lines;
+    assert_eq!(wrap_lines("aa bb cc", 5.0), Ok(2));
+    assert_eq!(wrap_lines("aa bb cc", 8.0), Ok(1));
+    assert_eq!(wrap_lines("", 8.0), Ok(1));
+    assert!(wrap_lines("abcdefghij", 5.0).is_err());
+    let rules = rules_with_layers();
+    let l = safeui_check::machine_layouts("a.ts", &screen("article"), &rules);
+    let summary = l[0].nodes.iter().find(|(i, _)| i == "summary").unwrap().1;
+    assert_eq!((summary.w, summary.h), (8.0 * 28.0, 4.0 * 20.0));
+    let no_cols = screen("article").replace("cols: 28,", "");
+    assert!(check_source("a.ts", &no_cols, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0115"));
+    let wide = screen("article")
+        .replace("Release notes", "x")
+        .replace("This release adds", "注文確認 adds");
+    assert!(check_source("a.ts", &wide, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0115"));
+}
+
 fn tiny(view: &str) -> String {
     format!(
         "machine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: {view}, on: {{}} }} }} }});"

@@ -209,6 +209,10 @@ pub struct Node {
     pub align: String,
     /// Input width in display cells.
     pub cols: Option<f64>,
+    /// Typography variant of a text: body, heading or caption (SUI-SPEC-M-TYPO).
+    pub variant: String,
+    /// Text wraps inside a `cols` wide box.
+    pub wrap: bool,
     /// Event an input sends when edited.
     pub on_input: Option<String>,
     /// Context key an input is bound to.
@@ -280,6 +284,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         padding: 0.0,
         align: "start".into(),
         cols: None,
+        variant: "body".into(),
+        wrap: false,
         on_input: None,
         bind: None,
         color: None,
@@ -319,6 +325,12 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.label = string(field(m, "content", at)?, at)?;
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
+            }
+            if let Some(v) = m.get("variant") {
+                n.variant = string(v, at)?;
+            }
+            if let Some(Value::Bool(b)) = m.get("wrap") {
+                n.wrap = *b;
             }
         }
         Kind::Button => {
