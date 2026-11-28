@@ -54,7 +54,7 @@ instead of being guessed. Run `safeui explain SUI0100` for any code.
 
 UI is plain data: a `machine({...})` statechart whose states hold a view tree built from
 `stack`, `row`, `text`, `button`, `input` and `layer`, styled only with palette/space tokens. There
-is no React, no hooks and no effects. See `examples/screens/` and `safeui components`.
+is no React, no hooks and no effects. See the [usage guide](docs/guide.md), `examples/screens/` and `safeui components`.
 
 ## Commands
 

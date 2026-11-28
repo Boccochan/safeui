@@ -106,5 +106,7 @@
   summary: "stack, row and layer accept `border` (colour token, drawn as an inset 1px ring so the box size is unchanged); stack, row, layer and button accept `radius` (radius token). Neither affects layout."
 - id: SUI-SPEC-RULES-SYNC
   summary: "safeui.rules.yaml (used by the plugin/hook/CI) and examples/rules.yaml (used by tests) are byte-identical, so changing one without the other fails the test suite."
+- id: SUI-SPEC-DOC-GUIDE
+  summary: "docs/guide.md is the usage guide for the UI library and links examples/guide/newsletter.ts, a complete screen that passes `safeui check` with the repo rules, so the guide's example cannot go stale."
 - id: SUI-SPEC-NPM-PKG
   summary: "packages/ui is shaped for npm distribution: MIT licence, `exports`/`main`/`types` point at the built `dist/` (tsc -p tsconfig.build.json emits .js + .d.ts, tests excluded), `files` limits the tarball to dist + LICENSE, and `prepack` builds. It stays `private: true` until the owner decides to publish; its LICENSE is identical to the root LICENSE."
