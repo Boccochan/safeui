@@ -364,3 +364,20 @@ test("SUI-SPEC-M-IMAGE: image renders an img from the theme asset, a neutral box
   const i = renderToHtml(icon({ id: "i", name: "search", label: "Search" }));
   assert.match(i, /<svg [^>]*aria-label="Search"[^>]*width="24" height="24"/);
 });
+
+test("SUI-SPEC-M-GUARD-ARG: a guard sees the pressed button's arg", async () => {
+  const { int, applyEvent } = await import("./index.ts");
+  const m = machine({
+    id: "q",
+    initial: "ask",
+    context: { score: int({ value: 0, min: 0, max: 3 }) },
+    states: {
+      ask: { view: stack({ id: "r", gap: space(0), children: [] }), on: { answer: [{ if: { key: "$arg", is: "equals", value: "Paris" }, to: "right", set: { score: "+1" } }, { to: "wrong" }] } },
+      right: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} },
+      wrong: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} },
+    },
+  });
+  assert.equal(applyEvent(m, "ask", { score: "0" }, "answer", "Paris").state, "right");
+  assert.equal(applyEvent(m, "ask", { score: "0" }, "answer", "Paris").ctx.score, "1");
+  assert.equal(applyEvent(m, "ask", { score: "0" }, "answer", "Rome").state, "wrong");
+});

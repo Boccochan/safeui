@@ -98,7 +98,8 @@ export function applyEvent<S extends string, E extends string>(
 ): { readonly state: S; readonly ctx: Context } {
   const raw0 = m.states[state].on[event] as TransitionValue<S> | undefined;
   if (raw0 === undefined) return { state, ctx };
-  const t = resolve(raw0, ctx);
+  // a guard may test the pressed button's arg through the reserved key `$arg` (SUI-SPEC-M-GUARD-ARG)
+  const t = resolve(raw0, arg === undefined ? ctx : { ...ctx, $arg: String(arg) });
   if (t.set === undefined) return { state: t.to, ctx };
   const next: Record<string, string> = { ...ctx };
   for (const [key, op] of Object.entries(t.set)) {
