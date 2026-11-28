@@ -68,6 +68,16 @@ is no React, no hooks and no effects. See `examples/screens/` and `safeui compon
 | `cargo verify` | the full development gate (fmt, clippy, tests, TS, spec traceability) |
 | `cargo xtask oracle` / `review` / `evals` | browser oracle; before/after screenshot review; live AI evals (paid) |
 
+## Distribution
+
+- **Licence**: MIT (see [LICENSE](LICENSE)).
+- **Not published yet.** The repo is private; `@safeui/ui` is marked `"private": true` so it cannot
+  be published by accident. Names `safeui` / `@safeui/ui` were free on crates.io and npm when
+  checked (2026-11-28); the npm scope `@safeui` must still be created before publishing.
+- **npm package** (`packages/ui`): `npm --prefix packages/ui run build` emits `dist/` (JS + `.d.ts`);
+  `npm --prefix packages/ui pack` builds the tarball (`prepack` runs the build). To publish later,
+  remove `"private": true` and run `npm publish --access public` from `packages/ui`.
+
 ## Working on it with an AI agent
 
 Read [CLAUDE.md](CLAUDE.md). Behaviour lives in [docs/spec/core.yaml](docs/spec/core.yaml); every
