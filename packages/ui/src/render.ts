@@ -8,7 +8,7 @@ export type Theme = Readonly<Record<string, string>>;
 export const defaultTheme: Theme = {
   primary: "#1a73e8",
   surface: "#f5f5f5",
-  danger: "#d93025",
+  danger: "#c5221f",
   success: "#188038",
   warning: "#b06000",
   text: "#202124",
