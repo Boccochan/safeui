@@ -278,3 +278,20 @@ fn the_two_rules_files_are_identical() {
     let b = std::fs::read_to_string(root.join("examples/rules.yaml")).unwrap();
     assert_eq!(a.replace("\r\n", "\n"), b.replace("\r\n", "\n"));
 }
+
+#[test]
+fn renderer_scripts_strip_typescript_annotations() {
+    // SUI-SPEC-ORACLE-TS
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    for f in ["gallery.mjs", "review.mjs", "run.mjs"] {
+        let src = std::fs::read_to_string(root.join("tools/oracle").join(f)).unwrap();
+        assert!(
+            src.contains("stripTypeScriptTypes"),
+            "{f} must strip type annotations"
+        );
+        assert!(
+            !src.contains("readFileSync(file, \"utf8\"))(...names"),
+            "{f} still evaluates raw source"
+        );
+    }
+}

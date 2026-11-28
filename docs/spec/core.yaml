@@ -168,3 +168,5 @@
   summary: "A guard (`if`) may test the pressed button's `arg` through the reserved key `$arg`, e.g. `{ key: \"$arg\", is: \"equals\", value: \"Paris\" }`, so an answer button can decide the next state and the score in one transition (a guard otherwise sees the context before the transition's `set`). `$arg` needs no `context` declaration in a guard; views (`when`) cannot use it (SUI0110)."
 - id: SUI-SPEC-RULES-SYNC
   summary: "`safeui.rules.yaml` (the project rules) and `examples/rules.yaml` (used by examples, the oracle and the review job) must have identical content, so the two copies cannot drift; a test compares them."
+- id: SUI-SPEC-ORACLE-TS
+  summary: "The oracle, gallery and review scripts strip TypeScript type annotations (node:module stripTypeScriptTypes) before evaluating a screen, so a screen the checker accepts with type annotations can also be rendered and compared."

@@ -1,11 +1,14 @@
 // Side-by-side review page (SUI-SPEC-REVIEW).
 // usage: node review.mjs <before-layout.json> <after-layout.json> <diff.json> <check.json> <outDir>
+import { stripTypeScriptTypes } from "node:module";
 import { chromium } from "playwright-core";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve, join } from "node:path";
 
 const [beforeP, afterP, diffP, checkP, outDir] = process.argv.slice(2);
+// Screens may use TypeScript type annotations; `safeui check` accepts them, so the renderers must too.
+const stripTypes = (src) => stripTypeScriptTypes(src, { mode: "strip" });
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const read = (p) => JSON.parse(readFileSync(p, "utf8"));
 const theme = {
@@ -25,7 +28,7 @@ function machineOf(file, id) {
     const registry = [];
     const env = { ...ui, machine: (m) => (registry.push(m), m) };
     const names = Object.keys(env);
-    new Function(...names, readFileSync(file, "utf8"))(...names.map((n) => env[n]));
+    new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
     sources.set(file, registry);
   }
   return sources.get(file).find((m) => m.id === id);

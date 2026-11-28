@@ -1,10 +1,13 @@
 // Real-browser oracle (SUI-SPEC-ORACLE): renders each predicted state and compares rectangles.
 // usage: node --experimental-strip-types run.mjs <layout.json>
+import { stripTypeScriptTypes } from "node:module";
 import { chromium } from "playwright-core";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
+// Screens may use TypeScript type annotations; `safeui check` accepts them, so the renderers must too.
+const stripTypes = (src) => stripTypeScriptTypes(src, { mode: "strip" });
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
 const theme = {
@@ -23,7 +26,7 @@ function loadMachines(file) {
   const registry = [];
   const env = { ...ui, machine: (m) => (registry.push(m), m) };
   const names = Object.keys(env);
-  new Function(...names, readFileSync(file, "utf8"))(...names.map((n) => env[n]));
+  new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
   return registry;
 }
 
