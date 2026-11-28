@@ -299,3 +299,48 @@ test("SUI-SPEC-M-WHEN-LOGIC: all/any/not, int comparison and numeric input", asy
   assert.equal(applyIntInput(m, { amount: "7" }, "amount", "abc").amount, "7", "non-digits keep the value");
   assert.equal(applyIntInput(m, { amount: "7" }, "amount", "").amount, "7");
 });
+
+test("SUI-SPEC-M-AFTER-SET: applyAfter counts down and clamps", async () => {
+  const { int, applyAfter, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "t",
+    initial: "run",
+    context: { secs: int({ value: 2, min: 0, max: 10 }) },
+    states: { run: { view: stack({ id: "r", gap: space(0), children: [] }), on: {}, after: { ms: 1000, to: "run", set: { secs: "-1" } } } },
+  });
+  let c = initialContext(m);
+  c = applyAfter(m, "run", c).ctx;
+  assert.equal(c.secs, "1");
+  c = applyAfter(m, "run", c).ctx;
+  c = applyAfter(m, "run", c).ctx;
+  assert.equal(c.secs, "0", "clamped at min");
+  assert.equal(applyAfter(m, "run", c).state, "run");
+});
+
+test("SUI-SPEC-M-GUARDS: the first holding branch decides the state and the update", async () => {
+  const { int, choice, applyEvent, applyAfter, transition, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "q",
+    initial: "ask",
+    context: { score: int({ value: 0, min: 0, max: 3 }), secs: int({ value: 1, min: 0, max: 3 }), picked: choice({ value: "none", options: ["none", "Paris", "Rome"] }) },
+    states: {
+      ask: {
+        view: stack({ id: "r", gap: space(0), children: [] }),
+        on: { answer: [{ if: { key: "picked", is: "equals", value: "Paris" }, to: "right", set: { score: "+1" } }, { to: "wrong" }] },
+        after: { ms: 1000, branches: [{ if: { key: "secs", is: "atLeast", n: 1 }, to: "ask", set: { secs: "-1" } }, { to: "wrong" }] },
+      },
+      right: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} },
+      wrong: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} },
+    },
+  });
+  const c0 = initialContext(m);
+  assert.equal(applyEvent(m, "ask", { ...c0, picked: "Paris" }, "answer").state, "right");
+  assert.equal(applyEvent(m, "ask", { ...c0, picked: "Paris" }, "answer").ctx.score, "1");
+  assert.equal(applyEvent(m, "ask", { ...c0, picked: "Rome" }, "answer").state, "wrong");
+  assert.equal(applyEvent(m, "ask", { ...c0, picked: "Rome" }, "answer").ctx.score, "0");
+  const t1 = applyAfter(m, "ask", c0);
+  assert.deepEqual([t1.state, t1.ctx.secs], ["ask", "0"]);
+  assert.equal(applyAfter(m, "ask", t1.ctx).state, "wrong", "stops at zero");
+  assert.equal(transition(m, "ask", "answer"), "wrong", "no context: default branch");
+  assert.deepEqual(reachable(m), ["ask", "right", "wrong"]);
+});

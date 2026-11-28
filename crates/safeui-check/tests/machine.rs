@@ -1263,3 +1263,75 @@ fn wide_range_int_text_is_checked_at_digit_boundaries() {
         .iter()
         .any(|d| d.code == "SUI0109"));
 }
+
+#[test]
+fn after_can_set_ints_and_is_validated_like_a_transition() {
+    // SUI-SPEC-M-AFTER-SET
+    let rules = rules_with_layers();
+    let src = read("examples/screens/countdown.ts");
+    assert!(
+        check_source("c.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("c.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("c.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    assert!(has(
+        &src.replace("set: { secs: \"-1\" }", "set: { nope: \"-1\" }"),
+        "SUI0123"
+    ));
+    assert!(has(
+        &src.replace("set: { secs: \"-1\" }", "set: { secs: \"*2\" }"),
+        "SUI0123"
+    ));
+}
+
+#[test]
+fn guarded_transitions_are_validated_and_count_for_reachability() {
+    // SUI-SPEC-M-GUARDS
+    let rules = rules_with_layers();
+    let src = read("examples/screens/quiz-guarded.ts");
+    assert!(
+        check_source("q.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("q.ts", &src, &rules)
+    );
+    let has = |s: &str, code: &str| {
+        check_source("q.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // no unconditional last branch
+    assert!(has(
+        &src.replace(
+            "          { to: \"wrong\" },\n        ],\n      },\n      after",
+            "        ],\n      },\n      after"
+        ),
+        "SUI0126"
+    ));
+    // a branch target that is not a state, a set on a non-int, an undeclared guard key
+    assert!(has(
+        &src.replace("to: \"right\", set", "to: \"nowhere\", set"),
+        "SUI0102"
+    ));
+    assert!(has(
+        &src.replace("set: { score: \"+1\" }", "set: { nope: \"+1\" }"),
+        "SUI0123"
+    ));
+    assert!(has(
+        &src.replace(
+            "key: \"picked\", is: \"equals\"",
+            "key: \"nope\", is: \"equals\""
+        ),
+        "SUI0110"
+    ));
+    // `right` is only reachable through the guarded branch: removing the state's other way in keeps it reachable,
+    // but pointing the branch elsewhere makes it unreachable
+    assert!(has(
+        &src.replace("to: \"right\", set", "to: \"wrong\", set"),
+        "SUI0101"
+    ));
+}

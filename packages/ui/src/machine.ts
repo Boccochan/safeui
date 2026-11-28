@@ -1,5 +1,5 @@
 // Spec: SUI-SPEC-UI-MACHINE. All UI state is a statechart declared as data; no hooks, no effects.
-import type { View } from "./view.ts";
+import { whenHolds, type View, type When } from "./view.ts";
 
 /** Bounded integer context value (SUI-SPEC-M-INT-CONTEXT); changed only by `set` on transitions. */
 export type IntSpec = { readonly kind: "int"; readonly value: number; readonly min: number; readonly max: number };
@@ -13,12 +13,21 @@ export type Transition<S extends string> = {
   readonly set?: Readonly<Record<string, string | number>>;
 };
 
+/** One branch of a guarded transition: the first whose `if` holds wins; the last has no `if` (SUI-SPEC-M-GUARDS). */
+export type Branch<S extends string> = {
+  readonly if?: When;
+  readonly to: S;
+  readonly set?: Readonly<Record<string, string | number>>;
+};
+
 export type StateDef<E extends string, S extends string> = {
   readonly view: View;
   /** Event name -> next state. Anything not listed is not a legal transition. */
-  readonly on: Readonly<Partial<Record<E, S | Transition<S>>>>;
+  readonly on: Readonly<Partial<Record<E, S | Transition<S> | readonly Branch<S>[]>>>;
   /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
-  readonly after?: { readonly ms: number; readonly to: S };
+  readonly after?:
+    | { readonly ms: number; readonly to: S; readonly set?: Readonly<Record<string, string | number>> }
+    | { readonly ms: number; readonly branches: readonly Branch<S>[] };
 };
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
@@ -38,12 +47,44 @@ export function transition<S extends string, E extends string>(
   state: S,
   event: E,
 ): S {
-  const t = m.states[state].on[event] as S | Transition<S> | undefined;
-  return t === undefined ? state : targetOf(t);
+  const t = m.states[state].on[event] as TransitionValue<S> | undefined;
+  // without a context a guarded transition falls back to its last (default) branch
+  return t === undefined ? state : (targetsOf(t).at(-1) as S);
 }
 
-/** Target state of a transition value. */
-const targetOf = <S extends string>(t: S | Transition<S>): S => (typeof t === "string" ? t : t.to);
+/**
+ * Pure update for a fired timeout (SUI-SPEC-M-AFTER-SET): go to `after.to` and apply `after.set` to
+ * the int context exactly like a transition (clamped to min..max).
+ */
+export function applyAfter<S extends string, E extends string>(
+  m: Machine<S, E>,
+  state: S,
+  ctx: Context,
+): { readonly state: S; readonly ctx: Context } {
+  const a = m.states[state].after;
+  if (a === undefined) return { state, ctx };
+  const value: TransitionValue<S> =
+    "branches" in a ? a.branches : a.set === undefined ? { to: a.to } : { to: a.to, set: a.set };
+  const tmp = { ...m, states: { ...m.states, [state]: { ...m.states[state], on: { $after: value } } } } as unknown as Machine<S, E | "$after">;
+  return applyEvent(tmp, state, ctx, "$after");
+}
+
+type TransitionValue<S extends string> = S | Transition<S> | readonly Branch<S>[];
+
+/** The transition a value resolves to under a context: guarded branches pick the first whose `if` holds. */
+function resolve<S extends string>(t: TransitionValue<S>, ctx: Readonly<Record<string, string>>): Transition<S> {
+  if (typeof t === "string") return { to: t };
+  if (Array.isArray(t)) {
+    const branches = t as readonly Branch<S>[];
+    const hit = (branches.find((b) => b.if === undefined || whenHolds(b.if, ctx)) ?? branches[branches.length - 1]) as Branch<S>;
+    return hit.set === undefined ? { to: hit.to } : { to: hit.to, set: hit.set };
+  }
+  return t as Transition<S>;
+}
+
+/** Every state a transition value can lead to. */
+const targetsOf = <S extends string>(t: TransitionValue<S>): S[] =>
+  typeof t === "string" ? [t] : Array.isArray(t) ? (t as readonly Branch<S>[]).map((b) => b.to) : [(t as Transition<S>).to];
 
 /** Pure transition that also applies `set` to the int context, clamped to each int's range. */
 export function applyEvent<S extends string, E extends string>(
@@ -53,9 +94,10 @@ export function applyEvent<S extends string, E extends string>(
   event: E,
   arg?: string | number,
 ): { readonly state: S; readonly ctx: Context } {
-  const t = m.states[state].on[event] as S | Transition<S> | undefined;
-  if (t === undefined) return { state, ctx };
-  if (typeof t === "string" || t.set === undefined) return { state: targetOf(t), ctx };
+  const raw0 = m.states[state].on[event] as TransitionValue<S> | undefined;
+  if (raw0 === undefined) return { state, ctx };
+  const t = resolve(raw0, ctx);
+  if (t.set === undefined) return { state: t.to, ctx };
   const next: Record<string, string> = { ...ctx };
   for (const [key, op] of Object.entries(t.set)) {
     const spec = m.context?.[key];
@@ -78,7 +120,7 @@ export function applyEvent<S extends string, E extends string>(
             : Number(op);
     next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
   }
-  return { state: targetOf(t), ctx: next };
+  return { state: t.to, ctx: next };
 }
 
 /** States reachable from `initial`, sorted. Unreachable declared states are a bug. */
@@ -88,8 +130,8 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
   for (let s = queue.shift(); s !== undefined; s = queue.shift()) {
     const st = m.states[s];
     const nexts = [
-      ...(Object.values(st.on) as (S | Transition<S>)[]).map(targetOf),
-      ...(st.after ? [st.after.to] : []),
+      ...(Object.values(st.on) as TransitionValue<S>[]).flatMap(targetsOf),
+      ...(st.after ? ("branches" in st.after ? st.after.branches.map((b) => b.to) : [st.after.to]) : []),
     ];
     for (const next of nexts) {
       if (!seen.has(next)) {

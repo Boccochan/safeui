@@ -886,7 +886,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 if let Some(c) = &b.cond {
                     c.atoms(&mut atoms);
                 }
-                for key in atoms.iter().flat_map(|a| crate::model::Atom::parse(a).keys().into_iter().map(String::from).collect::<Vec<_>>()) {
+                for key in atoms.iter().flat_map(|a| {
+                    crate::model::Atom::parse(a)
+                        .keys()
+                        .into_iter()
+                        .map(String::from)
+                        .collect::<Vec<_>>()
+                }) {
                     if !m.context.contains_key(&key) && !m.ints.contains_key(&key) {
                         emit(
                             "SUI0110",

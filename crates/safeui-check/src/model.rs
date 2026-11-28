@@ -210,9 +210,7 @@ fn parse_set_ops(
             Value::Num(n) => format!("={n}"),
             Value::Str(s) if s.starts_with(['+', '-']) || s == "$arg" => s.clone(),
             Value::Str(s) => format!("={s}"),
-            _ => {
-                return unsupported(at, "`set` values must be a number or a string like \"+1\"")
-            }
+            _ => return unsupported(at, "`set` values must be a number or a string like \"+1\""),
         };
         ops.insert(k.clone(), op);
     }
@@ -749,23 +747,44 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 }
             }
         }
+        // `after: { ms, to, set }`: the timeout's updates are kept under the reserved event `$after`
+        if let Some(Value::Obj(_, a)) = sm.get("after") {
+            if let Some(Value::Obj(_, set)) = a.get("set") {
+                let mut ops = BTreeMap::new();
+                for (k, v) in set {
+                    let op = match v {
+                        Value::Num(n) => format!("={n}"),
+                        Value::Str(s) if s.starts_with(['+', '-']) => s.clone(),
+                        Value::Str(s) => format!("={s}"),
+                        _ => {
+                            return unsupported(
+                                *sat,
+                                "`set` values must be a number or a string like \"-1\"",
+                            )
+                        }
+                    };
+                    ops.insert(k.clone(), op);
+                }
+                sets.insert("$after".to_string(), ops);
+            }
+        }
         let after_val = match sm.get("after") {
-                    Some(Value::Obj(_, a)) if a.contains_key("branches") => {
-                        let Some(Value::Arr(items)) = a.get("branches") else {
-                            return unsupported(*sat, "`branches` must be an array");
-                        };
-                        let branches = parse_branches(items, *sat)?;
-                        let last = branches.last().expect("non-empty").clone();
-                        sets.insert("$after".to_string(), last.set.clone());
-                        guards.insert("$after".to_string(), branches);
-                        Some((number(field(a, "ms", *sat)?, *sat)?, last.to))
-                    }
-                    Some(Value::Obj(_, a)) => Some((
-                        number(field(a, "ms", *sat)?, *sat)?,
-                        string(field(a, "to", *sat)?, *sat)?,
-                    )),
-                    Some(_) => return unsupported(*sat, "`after` must be { ms, to }"),
-                    None => None,
+            Some(Value::Obj(_, a)) if a.contains_key("branches") => {
+                let Some(Value::Arr(items)) = a.get("branches") else {
+                    return unsupported(*sat, "`branches` must be an array");
+                };
+                let branches = parse_branches(items, *sat)?;
+                let last = branches.last().expect("non-empty").clone();
+                sets.insert("$after".to_string(), last.set.clone());
+                guards.insert("$after".to_string(), branches);
+                Some((number(field(a, "ms", *sat)?, *sat)?, last.to))
+            }
+            Some(Value::Obj(_, a)) => Some((
+                number(field(a, "ms", *sat)?, *sat)?,
+                string(field(a, "to", *sat)?, *sat)?,
+            )),
+            Some(_) => return unsupported(*sat, "`after` must be { ms, to, set? }"),
+            None => None,
         };
         out.insert(
             name.clone(),
