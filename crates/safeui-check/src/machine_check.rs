@@ -191,8 +191,15 @@ fn layer_content(n: &Node) -> (f64, f64) {
 fn size(n: &Node) -> (f64, f64) {
     match n.kind {
         Kind::Text => text_size(n),
-        Kind::Button if n.compact => (8.0 * cells(&n.label) + 16.0, COMPACT_H),
-        Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
+        // a button with `cols` has a fixed text box (needed when its label follows a value)
+        Kind::Button if n.compact => (
+            8.0 * n.cols.unwrap_or_else(|| cells(&n.label)) + 16.0,
+            COMPACT_H,
+        ),
+        Kind::Button => (
+            8.0 * n.cols.unwrap_or_else(|| cells(&n.label)) + 32.0,
+            BUTTON_H,
+        ),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
         Kind::Image => (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0)),
@@ -691,7 +698,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for t in all {
-            if let (Kind::Text, Some(cols)) = (&t.kind, t.cols) {
+            if let (Kind::Text | Kind::Button, Some(cols)) = (&t.kind, t.cols) {
                 if !t.wrap && cells(&t.label) > cols {
                     emit(
                         "SUI0109",

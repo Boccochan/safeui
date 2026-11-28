@@ -172,3 +172,5 @@
   summary: "The oracle, gallery and review scripts strip TypeScript type annotations (node:module stripTypeScriptTypes) before evaluating a screen, so a screen the checker accepts with type annotations can also be rendered and compared."
 - id: SUI-SPEC-M-SET-STRING
   summary: "`set` also works on plain string context keys (inputs, toggles, flags): a text literal (\"\" clears an input, \"on\" turns a toggle on) or \"$arg\" (every button that sends the event must have an `arg`); \"+n\"/\"-n\" on a string is SUI0123. This matches the runtime `applyEvent`, which already assigned string keys. The checker used to reject it, so an input could not be cleared after Send."
+- id: SUI-SPEC-M-BUTTON-LABEL
+  summary: "A button's `label` may be an array of strings and `val(...)` parts like a text's content, with a required fixed `cols` (the button is 8px per column + 32px wide, + 16px when compact; 40/32px high). The checker renders the label for every value like a text (SUI0124 when `cols` is missing, SUI0109 when the widest label does not fit), so a row's On/Off button needs no pair of `when` buttons. `resolveText` evaluates the same label at render time."

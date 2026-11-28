@@ -393,3 +393,12 @@ test("SUI-SPEC-M-SET-STRING: applyEvent clears a string key and stores the arg",
   assert.equal(applyEvent(m, "a", { draft: "hello", power: "on" }, "send").ctx.draft, "");
   assert.equal(applyEvent(m, "a", { draft: "", power: "on" }, "mute", "off").ctx.power, "off");
 });
+
+test("SUI-SPEC-M-BUTTON-LABEL: a button label resolves against the context in a fixed box", async () => {
+  const { button, val } = await import("./index.ts");
+  const b = button({ id: "b", label: [val({ key: "dark", map: { off: "Off", on: "On" } })], cols: 3, onPress: "t" });
+  const on = renderToHtml(b, undefined, { dark: "on" });
+  assert.match(on, />On<\/button>/);
+  assert.match(on, /width:56px;height:40px/);
+  assert.match(renderToHtml(b, undefined, { dark: "off" }), />Off<\/button>/);
+});

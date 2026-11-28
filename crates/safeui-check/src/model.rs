@@ -80,7 +80,7 @@ fn widen_texts(
     ints: &BTreeMap<String, IntSpec>,
     choices: &BTreeMap<String, ChoiceSpec>,
 ) {
-    if n.kind == Kind::Text && !n.parts.is_empty() {
+    if matches!(n.kind, Kind::Text | Kind::Button) && !n.parts.is_empty() {
         let mut keys: Vec<String> = Vec::new();
         let mut problem = None;
         for p in &n.parts {
@@ -822,7 +822,24 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             }
         }
         Kind::Button => {
-            n.label = string(field(m, "label", at)?, at)?;
+            match field(m, "label", at)? {
+                Value::Arr(items) => {
+                    // a label made of `val` parts: parse it exactly like a text's content
+                    let synth = Value::Obj(
+                        at,
+                        BTreeMap::from([
+                            ("kind".to_string(), Value::Str("text".into())),
+                            ("id".to_string(), Value::Str("_".into())),
+                            ("content".to_string(), Value::Arr(items.clone())),
+                        ]),
+                    );
+                    n.parts = node(&synth)?.parts;
+                }
+                other => n.label = string(other, at)?,
+            }
+            if let Some(v) = m.get("cols") {
+                n.cols = Some(number(v, at)?);
+            }
             n.on_press = string(field(m, "onPress", at)?, at)?;
             n.compact = match m.get("size") {
                 Some(Value::Str(sz)) if sz == "compact" => true,
