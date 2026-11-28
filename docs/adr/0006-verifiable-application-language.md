@@ -152,6 +152,27 @@ completeness of effects and resources, invariants, bounded cost, contrast and ac
 output escaping (no XSS by construction), i18n completeness, URL bijection, schema contract tests,
 Rust-vs-JS semantic equivalence, and the trust report.
 
+### 3.9 What cannot be computed: warn, then change approach or review (maintainer's rule)
+Policy: **compute everything that can be computed; whatever cannot be fully guaranteed is never
+passed silently. It is reported as a Warning (needs_review, exit code 2) that names the unverified
+property and offers exactly two ways out:**
+1. **Change the approach** to a computable alternative (the diagnostic names it: use a declared
+   bound, a token instead of an arbitrary value, a contract-tested island instead of free content...).
+2. **Request a visual/semantic confirmation** by the user or by an AI reviewer. The checker generates
+   the review artifact (screenshots of exactly the affected states with the region framed, the IR
+   excerpt, and a checklist of what to confirm). The confirmation is recorded in a committed
+   **review ledger** keyed by the content hash of the thing reviewed (IR + store fixture + viewport +
+   theme + locale + fonts). CI stays deterministic: it only checks that every Warning has a ledger entry
+   whose hash still matches. If the screen changes, the hash changes and the Warning returns. An entry
+   records who confirmed (human or AI model/version), when, and the checklist result.
+Warning families (each with a stable code, `safeui explain`, and its two ways out): sampled instead of
+exhaustive (SUI0116 today), value domain too large to enumerate, island content and photo content,
+engine coverage (verified in Chromium only), pixel comparison within tolerance, subjective proxies
+(alignment, hierarchy, minimum tap size), animation sampled between frames, locale/viewport matrix
+truncated by its cap. Assurance level is part of every verdict: *proven*, *sampled*, *trusted*,
+*reviewed-by-human*, *reviewed-by-AI*. Reviewed items are listed in the trust report next to islands, and
+the project tracks their count; an AI review is weaker than a human one and is reported as such.
+
 ## 4. Non-goals (stated so nobody asks AI to "just allow it")
 Server-side rendering, static generation, hydration, server components, virtual DOM. Arbitrary JS at run time, `eval`, raw CSS/HTML escape hatches, unbounded recursion, floating point in
 logic, wall-clock or randomness in logic (they enter as ports with fixture values), runtime plugin
