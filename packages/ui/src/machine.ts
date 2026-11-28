@@ -24,6 +24,8 @@ export type StateDef<E extends string, S extends string> = {
   readonly view: View;
   /** Event name -> next state. Anything not listed is not a legal transition. */
   readonly on: Readonly<Partial<Record<E, S | Transition<S> | readonly Branch<S>[]>>>;
+  /** What is true about the context while in this state: a number, [min, max] for ints, option names for choices (SUI-SPEC-M-STATE-INVARIANTS). */
+  readonly with?: Readonly<Record<string, number | readonly [number, number] | string | readonly string[]>>;
   /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
   readonly after?:
     | { readonly ms: number; readonly to: S; readonly set?: Readonly<Record<string, string | number>> }

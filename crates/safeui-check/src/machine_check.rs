@@ -507,8 +507,21 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         }
         // SUI-SPEC-M-EVENTS: every button (and input with onInput) must send an event this state
         // handles, unless a layer covers it on purpose (then it is inert).
-        let mut interactive = Vec::new();
-        collect_interactive(&s.view, &mut interactive);
+        // only controls that exist in some realisable variant (conditions + state invariants) count
+        let variant_nodes: Vec<Node> =
+            view_variants(&s.view, &m.context, &m.ints, &m.choices, &s.invariants)
+                .iter()
+                .flat_map(|v| {
+                    let mut o = Vec::new();
+                    collect_interactive(&v.2, &mut o);
+                    o.into_iter().cloned().collect::<Vec<Node>>()
+                })
+                .collect();
+        let mut seen_ids = BTreeSet::new();
+        let interactive: Vec<&Node> = variant_nodes
+            .iter()
+            .filter(|n| seen_ids.insert(n.id.clone()))
+            .collect();
         let mut layers = Vec::new();
         collect_layers(&s.view, &mut layers);
         let inert = |id: &String| {
@@ -868,6 +881,182 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0127: state invariants (SUI-SPEC-M-STATE-INVARIANTS) are well formed and every way into a
+    // state keeps them (interval reasoning over the int/choice values reachable from the source).
+    {
+        use crate::model::{parse_op, Inv, SetOp};
+        let full = |k: &str| -> Option<(f64, f64)> { m.ints.get(k).map(|i| (i.min, i.max)) };
+        // the values `key` can have in `state`: its invariant, else the whole declaration
+        let int_range = |state: &str, k: &str| -> Option<(f64, f64)> {
+            match m.states.get(state).and_then(|s| s.invariants.get(k)) {
+                Some(Inv::Range(lo, hi)) => Some((*lo, *hi)),
+                _ => full(k),
+            }
+        };
+        let choice_set = |state: &str, k: &str| -> Option<Vec<String>> {
+            match m.states.get(state).and_then(|s| s.invariants.get(k)) {
+                Some(Inv::OneOf(o)) => Some(o.clone()),
+                _ => m.choices.get(k).map(|c| c.options.clone()),
+            }
+        };
+        for (name, s) in &m.states {
+            for (k, i) in &s.invariants {
+                let ok = match (i, m.ints.get(k), m.choices.get(k)) {
+                    (Inv::Range(lo, hi), Some(spec), _) => {
+                        lo <= hi && *lo >= spec.min && *hi <= spec.max
+                    }
+                    (Inv::OneOf(o), _, Some(c)) => {
+                        !o.is_empty() && o.iter().all(|x| c.options.contains(x))
+                    }
+                    _ => false,
+                };
+                if !ok {
+                    emit(
+                        "SUI0127",
+                        Severity::Error,
+                        s.offset,
+                        format!("`with` of state `{name}` says `{k}` is {i:?}, which is not a valid range of an int or set of options of a choice declared in `context`"),
+                        "use a number or [min, max] inside an int's range, or option names of a choice".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+        // the initial state's invariants must hold for the initial context
+        if let Some(init) = m.states.get(&m.initial) {
+            for (k, i) in &init.invariants {
+                let bad = match i {
+                    Inv::Range(lo, hi) => m
+                        .ints
+                        .get(k)
+                        .is_some_and(|sp| sp.initial < *lo || sp.initial > *hi),
+                    Inv::OneOf(o) => m.choices.get(k).is_some_and(|c| !o.contains(&c.initial)),
+                };
+                if bad {
+                    emit(
+                        "SUI0127",
+                        Severity::Error,
+                        init.offset,
+                        format!("the initial state `{}` says `{k}` is {i:?}, but its initial value in `context` is outside that", m.initial),
+                        "change the initial value or the `with` of the initial state".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+        // every transition into a state with invariants must keep them
+        for (name, s) in &m.states {
+            let mut edges: Vec<(String, String, BTreeMap<String, String>)> = Vec::new();
+            for (event, to) in &s.on {
+                if let Some(bs) = s.guards.get(event) {
+                    for b in bs {
+                        edges.push((event.clone(), b.to.clone(), b.set.clone()));
+                    }
+                } else {
+                    edges.push((
+                        event.clone(),
+                        to.clone(),
+                        s.sets.get(event).cloned().unwrap_or_default(),
+                    ));
+                }
+            }
+            if let Some((_, to)) = &s.after {
+                if let Some(bs) = s.guards.get("$after") {
+                    for b in bs {
+                        edges.push(("$after".into(), b.to.clone(), b.set.clone()));
+                    }
+                } else {
+                    edges.push((
+                        "$after".into(),
+                        to.clone(),
+                        s.sets.get("$after").cloned().unwrap_or_default(),
+                    ));
+                }
+            }
+            let mut all = Vec::new();
+            collect_all(&s.view, &mut all);
+            for (event, to, set) in edges {
+                let Some(target) = m.states.get(&to) else {
+                    continue;
+                };
+                for (k, inv) in &target.invariants {
+                    let senders: Vec<&String> = all
+                        .iter()
+                        .filter(|n| n.kind == Kind::Button && n.on_press == event)
+                        .filter_map(|n| n.arg.as_ref())
+                        .collect();
+                    let violation: Option<String> = match inv {
+                        Inv::Range(lo, hi) => full(k).and_then(|(smin, smax)| {
+                            let (a, b) = int_range(name, k)?;
+                            let res = match set.get(k).and_then(|o| parse_op(o)) {
+                                None => (a, b),
+                                Some(SetOp::Assign(n)) => {
+                                    (n.clamp(smin, smax), n.clamp(smin, smax))
+                                }
+                                Some(SetOp::Add(d)) => {
+                                    ((a + d).clamp(smin, smax), (b + d).clamp(smin, smax))
+                                }
+                                Some(SetOp::FromArg) => {
+                                    let nums: Vec<f64> =
+                                        senders.iter().filter_map(|x| x.parse().ok()).collect();
+                                    if nums.is_empty() {
+                                        (smin, smax)
+                                    } else {
+                                        (
+                                            nums.iter()
+                                                .cloned()
+                                                .fold(f64::INFINITY, f64::min)
+                                                .clamp(smin, smax),
+                                            nums.iter()
+                                                .cloned()
+                                                .fold(f64::NEG_INFINITY, f64::max)
+                                                .clamp(smin, smax),
+                                        )
+                                    }
+                                }
+                            };
+                            (res.0 < *lo || res.1 > *hi)
+                                .then(|| format!("{k} can become {}..{}", res.0, res.1))
+                        }),
+                        Inv::OneOf(allowed) => choice_set(name, k).and_then(|src| {
+                            let res: Vec<String> = match set.get(k).map(String::as_str) {
+                                None => src,
+                                Some("$arg") => {
+                                    if senders.is_empty() {
+                                        src
+                                    } else {
+                                        senders.iter().map(|x| (*x).clone()).collect()
+                                    }
+                                }
+                                Some(op) => vec![op.trim_start_matches('=').to_string()],
+                            };
+                            let bad: Vec<&String> =
+                                res.iter().filter(|v| !allowed.contains(v)).collect();
+                            (!bad.is_empty()).then(|| {
+                                format!(
+                                    "{k} can become {}",
+                                    bad.iter()
+                                        .map(|b| b.as_str())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )
+                            })
+                        }),
+                    };
+                    if let Some(v) = violation {
+                        emit(
+                            "SUI0127",
+                            Severity::Error,
+                            s.offset,
+                            format!("`{event}` in state `{name}` goes to `{to}`, which guarantees `{k}` is {inv:?}, but {v}"),
+                            format!("add a `set` for `{k}` on this transition that lands inside the invariant of `{to}`, or widen `with` of `{to}`"),
+                            vec![],
+                        );
+                    }
+                }
+            }
+        }
+    }
     // SUI0126: a guarded transition ends with an unconditional branch; its conditions use declared keys.
     for (name, s) in &m.states {
         for (event, branches) in &s.guards {
@@ -1052,7 +1241,9 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let Some(repro) = reach.get(base_name) else {
             continue;
         };
-        for (_, suffix, vview, _) in view_variants(&s.view, &m.context, &m.ints, &m.choices) {
+        for (_, suffix, vview, _) in
+            view_variants(&s.view, &m.context, &m.ints, &m.choices, &s.invariants)
+        {
             let name = &format!("{base_name}{suffix}");
             let mut flow = Vec::new();
             layout_flow(&vview, 0.0, 0.0, (vw, vh), &mut flow);
@@ -1239,7 +1430,7 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
     m.states
         .iter()
         .flat_map(|(name, s)| {
-            view_variants(&s.view, &m.context, &m.ints, &m.choices)
+            view_variants(&s.view, &m.context, &m.ints, &m.choices, &s.invariants)
                 .into_iter()
                 .map(move |(assignment, suffix, view, context)| {
                     let mut flow = Vec::new();
@@ -1318,7 +1509,15 @@ fn witness(
     initial: &BTreeMap<String, String>,
     ints: &BTreeMap<String, crate::model::IntSpec>,
     choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
 ) -> Option<BTreeMap<String, String>> {
+    use crate::model::Inv;
+    // does the state's invariant allow this value of this key?
+    let allowed = |k: &str, v: &str| match inv.get(k) {
+        Some(Inv::Range(lo, hi)) => v.parse::<f64>().is_ok_and(|x| x >= *lo && x <= *hi),
+        Some(Inv::OneOf(opts)) => opts.iter().any(|o| o == v),
+        None => true,
+    };
     use crate::model::Atom;
     let atoms: Vec<(Atom, bool)> = assign.iter().map(|(a, v)| (Atom::parse(a), *v)).collect();
     let mut keys: BTreeSet<String> = BTreeSet::new();
@@ -1368,7 +1567,11 @@ fn witness(
                 }
                 let mut seen = BTreeSet::new();
                 vals.retain(|v| seen.insert(*v));
-                return vals.iter().map(|v| v.to_string()).collect();
+                return vals
+                    .iter()
+                    .map(|v| v.to_string())
+                    .filter(|v| allowed(k, v))
+                    .collect();
             }
             if let Some(ch) = choices.get(k) {
                 // enums: only their options are possible values, the initial one first
@@ -1376,7 +1579,7 @@ fn witness(
                 v.extend(ch.options.iter().cloned());
                 let mut seen = BTreeSet::new();
                 v.retain(|x| seen.insert(x.clone()));
-                return v;
+                return v.into_iter().filter(|x| allowed(k, x)).collect();
             }
             let mut c = vec![String::new()];
             if let Some(v) = initial.get(k).filter(|v| !v.is_empty()) {
@@ -1400,6 +1603,10 @@ fn witness(
             c
         })
         .collect();
+    if cands.iter().any(Vec::is_empty) {
+        // the state invariant leaves a key no value at all: this combination cannot occur
+        return None;
+    }
     let mut idx = vec![0usize; keys.len()];
     for _ in 0..200_000 {
         let ctx: BTreeMap<String, String> = keys
@@ -1436,6 +1643,7 @@ pub fn view_variants(
     initial: &BTreeMap<String, String>,
     ints: &BTreeMap<String, crate::model::IntSpec>,
     choices: &BTreeMap<String, crate::model::ChoiceSpec>,
+    inv: &BTreeMap<String, crate::model::Inv>,
 ) -> Vec<Variant> {
     let mut keys = BTreeSet::new();
     collect_when_keys(view, &mut keys);
@@ -1466,13 +1674,20 @@ pub fn view_variants(
     };
     let mut out = Vec::new();
     for assign in assignments {
-        let Some(ctx) = (if keys.is_empty() {
+        let Some(mut ctx) = (if keys.is_empty() {
             Some(BTreeMap::new())
         } else {
-            witness(&assign, initial, ints, choices)
+            witness(&assign, initial, ints, choices, inv)
         }) else {
             continue;
         };
+        // the state guarantees these values even when no condition reads them
+        for (k, i) in inv {
+            ctx.entry(k.clone()).or_insert_with(|| match i {
+                crate::model::Inv::Range(lo, _) => format!("{}", *lo as i64),
+                crate::model::Inv::OneOf(o) => o.first().cloned().unwrap_or_default(),
+            });
+        }
         let label = if keys.is_empty() {
             String::new()
         } else {
