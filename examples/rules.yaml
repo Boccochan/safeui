@@ -5,7 +5,7 @@ colors:
   surface: "#f1f3f4"
   danger: "#c5221f"
   success: "#188038"
-  warning: "#b06000"
+  warning: "#a35a00"
   text: "#202124"
   white: "#ffffff"
 space_steps: [0, 1, 2, 3, 4, 6, 8]
