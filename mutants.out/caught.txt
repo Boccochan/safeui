@@ -1,7 +1,0 @@
-crates/safeui-check/src/machine_check.rs:20:35: replace < with <= in Rect::overlaps
-crates/safeui-check/src/machine_check.rs:20:63: replace < with <= in Rect::overlaps
-crates/safeui-check/src/machine_check.rs:20:44: replace + with * in Rect::overlaps
-crates/safeui-cli/src/main.rs:108:51: replace == with != in run
-crates/safeui-cli/src/main.rs:119:25: delete ! in run
-crates/safeui-cli/src/diff.rs:46:10: replace - with + in delta
-crates/safeui-cli/src/diff.rs:63:52: replace || with && in diff
