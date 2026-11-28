@@ -226,3 +226,10 @@ test("SUI-SPEC-M-INT-WHEN: whenHolds compares ints numerically", async () => {
   assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "0" }), true);
   assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "1" }), false);
 });
+
+test("SUI-SPEC-M-WHEN-EQUALS: whenHolds compares the value exactly", async () => {
+  const { whenHolds } = await import("./index.ts");
+  assert.equal(whenHolds({ key: "tab", is: "equals", value: "Open" }, { tab: "Open" }), true);
+  assert.equal(whenHolds({ key: "tab", is: "equals", value: "Open" }, { tab: "open" }), false);
+  assert.equal(whenHolds({ key: "tab", is: "notEquals", value: "Open" }, { tab: "Done" }), true);
+});
