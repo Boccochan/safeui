@@ -1688,3 +1688,21 @@ fn computed_property_keys_are_evaluated_when_static() {
         "{d:?}"
     );
 }
+
+#[test]
+fn arg_guards_narrow_the_senders_in_the_invariant_check() {
+    // SUI-SPEC-M-GUARD-ARG-NARROW
+    let rules = rules_with_layers();
+    let src = read("examples/screens/day-states.ts");
+    assert!(
+        check_source("d.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("d.ts", &src, &rules)
+    );
+    // without the guard on the Tue branch every arg could reach `tue`: the invariant may break
+    let unguarded = src.replacen("{ if: { key: \"$arg\", is: \"equals\", value: \"Tue\" }, to: \"tue\", set: { day: \"$arg\" } },
+      { to: \"wed\", set: { day: \"$arg\" } }", "{ to: \"tue\", set: { day: \"$arg\" } }", 1);
+    assert!(check_source("d.ts", &unguarded, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0127"));
+}

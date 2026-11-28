@@ -454,6 +454,42 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
     out
 }
 
+/// The condition under which branch `i` is taken: its own `if` and the negation of every earlier one.
+fn branch_cond(bs: &[crate::model::Branch], i: usize) -> Option<crate::model::WhenExpr> {
+    use crate::model::WhenExpr;
+    let mut conds: Vec<WhenExpr> = Vec::new();
+    if let Some(c) = &bs[i].cond {
+        conds.push(c.clone());
+    }
+    for e in &bs[..i] {
+        if let Some(c) = &e.cond {
+            conds.push(WhenExpr::Not(Box::new(c.clone())));
+        }
+    }
+    (!conds.is_empty()).then_some(WhenExpr::All(conds))
+}
+
+/// Keep only the sender args a guard on `$arg` lets through (top-level `all` of `equals` / `atLeast`).
+fn narrow_args(c: &crate::model::WhenExpr, args: &mut Vec<String>) {
+    use crate::model::{Atom, WhenExpr};
+    match c {
+        WhenExpr::Atom(a, want) => match Atom::parse(a) {
+            Atom::Equals(k, v) if k == "$arg" => args.retain(|x| (x == &v) == *want),
+            Atom::AtLeast(k, n) if k == "$arg" => {
+                args.retain(|x| x.parse::<f64>().is_ok_and(|x| (x >= n) == *want));
+            }
+            _ => {}
+        },
+        WhenExpr::All(v) => v.iter().for_each(|e| narrow_args(e, args)),
+        WhenExpr::Not(inner) => {
+            if let WhenExpr::Atom(a, want) = &**inner {
+                narrow_args(&WhenExpr::Atom(a.clone(), !want), args);
+            }
+        }
+        _ => {}
+    }
+}
+
 /// Narrow the interval of int `key` by the top-level `key >= n` (or its negation) conditions of a guard.
 fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
     use crate::model::{Atom, WhenExpr};
@@ -470,6 +506,11 @@ fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
             }
         }
         WhenExpr::All(v) => v.iter().for_each(|e| narrow(e, key, lo, hi)),
+        WhenExpr::Not(inner) => {
+            if let WhenExpr::Atom(a, want) = &**inner {
+                narrow(&WhenExpr::Atom(a.clone(), !want), key, lo, hi);
+            }
+        }
         _ => {}
     }
 }
@@ -1061,8 +1102,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             let mut edges: Vec<Edge> = Vec::new();
             for (event, to) in &s.on {
                 if let Some(bs) = s.guards.get(event) {
-                    for b in bs {
-                        edges.push((event.clone(), b.to.clone(), b.set.clone(), b.cond.clone()));
+                    for (i, b) in bs.iter().enumerate() {
+                        edges.push((
+                            event.clone(),
+                            b.to.clone(),
+                            b.set.clone(),
+                            branch_cond(bs, i),
+                        ));
                     }
                 } else {
                     edges.push((
@@ -1075,8 +1121,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
             if let Some((_, to)) = &s.after {
                 if let Some(bs) = s.guards.get("$after") {
-                    for b in bs {
-                        edges.push(("$after".into(), b.to.clone(), b.set.clone(), b.cond.clone()));
+                    for (i, b) in bs.iter().enumerate() {
+                        edges.push((
+                            "$after".into(),
+                            b.to.clone(),
+                            b.set.clone(),
+                            branch_cond(bs, i),
+                        ));
                     }
                 } else {
                     edges.push((
@@ -1094,11 +1145,19 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     continue;
                 };
                 for (k, inv) in &target.invariants {
-                    let senders: Vec<&String> = all
+                    let mut senders: Vec<String> = all
                         .iter()
                         .filter(|n| n.kind == Kind::Button && n.on_press == event)
-                        .filter_map(|n| n.arg.as_ref())
+                        .filter_map(|n| n.arg.clone())
                         .collect();
+                    // a guard on `$arg` decides which senders can take this branch
+                    let had_senders = !senders.is_empty();
+                    if let Some(c) = &cond {
+                        narrow_args(c, &mut senders);
+                    }
+                    if had_senders && senders.is_empty() {
+                        continue; // no button can take this branch: nothing to violate
+                    }
                     let violation: Option<String> = match inv {
                         Inv::Range(lo, hi) => full(k).and_then(|(smin, smax)| {
                             let (mut a, mut b) = int_range(name, k)?;
