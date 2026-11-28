@@ -56,4 +56,4 @@
 - id: SUI-SPEC-M-CONST
   summary: "Identifiers inside machine() resolve to top-level `const`/`export const` declarations whose initializers are statically evaluable (transitively, depth-limited, cycles rejected). `let`, function results and imports remain SUI0105 (needs_review)."
 - id: SUI-SPEC-DIFF
-  summary: "`safeui diff <before-layout.json> <after-layout.json>` compares two `safeui layout` outputs and prints JSON changes sorted by (file,machine,state,id): added, removed, moved (x/y changed, size same), resized (w/h changed), moved_resized; exit 0 when identical, 1 otherwise."
+  summary: "`safeui diff <before.json> <after.json> [--all]` compares two `safeui layout` outputs keyed by (machine,state,node id), ignoring file paths. Changes: added, removed, moved, resized, moved_resized, sorted deterministically. A node that only moved by the same delta as its (unresized) parent is derived and hidden unless --all. Exit 0 when identical, else 1."

@@ -89,14 +89,16 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             Ok(0)
         }
         "diff" => {
-            let [a, b] = opts.paths.as_slice() else {
-                return Err("usage: safeui diff <before.json> <after.json>".into());
+            let all = opts.paths.iter().any(|p| p == "--all");
+            let files: Vec<_> = opts.paths.iter().filter(|p| *p != "--all").collect();
+            let [a, b] = files.as_slice() else {
+                return Err("usage: safeui diff <before.json> <after.json> [--all]".into());
             };
-            let read = |p: &String| -> Result<serde_json::Value, String> {
+            let read = |p: &&String| -> Result<serde_json::Value, String> {
                 let t = std::fs::read_to_string(p).map_err(|e| format!("cannot read {p}: {e}"))?;
                 serde_json::from_str(&t).map_err(|e| format!("{p} is not valid JSON: {e}"))
             };
-            let changes = diff::diff(&read(a)?, &read(b)?)?;
+            let changes = diff::diff(&read(a)?, &read(b)?, all)?;
             println!("{}", serde_json::json!({ "changes": changes }));
             Ok(u8::from(!changes.is_empty()))
         }
@@ -165,7 +167,7 @@ fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
                 .nodes
                 .iter()
                 .map(
-                    |(id, r)| serde_json::json!({"id": id, "x": r.x, "y": r.y, "w": r.w, "h": r.h}),
+                    |(id, r)| serde_json::json!({"id": id, "parent": sl.parents.get(id), "x": r.x, "y": r.y, "w": r.w, "h": r.h}),
                 )
                 .collect();
             out.push(serde_json::json!({

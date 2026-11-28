@@ -28,4 +28,4 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] machine(): resolve `const` references (SUI-SPEC-M-CONST)
 - [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)
 - [ ] review viewer, structural diff, SARIF
-- [x] `safeui diff` structural layout diff (moves\/resizes\/adds\/removes); still TODO: root-cause reduction, framed PNG export, side-by-side screenshot viewer
+- [x] `safeui diff` structural layout diff (moves\/resizes\/adds\/removes); keyed by machine/state/id with derived-change reduction; still TODO: framed PNG export, side-by-side screenshot viewer

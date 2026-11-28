@@ -255,6 +255,15 @@ pub struct StateLayout {
     pub machine: String,
     pub state: String,
     pub nodes: Vec<(String, Rect)>,
+    /// child id -> parent id (the containing stack or layer).
+    pub parents: BTreeMap<String, String>,
+}
+
+fn collect_parents(n: &Node, out: &mut BTreeMap<String, String>) {
+    for c in &n.children {
+        out.insert(c.id.clone(), n.id.clone());
+        collect_parents(c, out);
+    }
 }
 
 /// Flow nodes plus placed layers, per state, in sorted state order.
@@ -277,10 +286,13 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
                     nodes.push((l.id.clone(), r));
                 }
             }
+            let mut parents = BTreeMap::new();
+            collect_parents(&s.view, &mut parents);
             StateLayout {
                 machine: m.id.clone(),
                 state: name.clone(),
                 nodes,
+                parents,
             }
         })
         .collect()
