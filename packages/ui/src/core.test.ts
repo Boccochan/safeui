@@ -49,3 +49,9 @@ test("SUI-SPEC-UI-RENDER: layers render with a layer name and fixed placement", 
   assert.match(html, /bottom:16px;right:16px/);
   assert.deepEqual(duplicateIds(l), []);
 });
+
+test("SUI-SPEC-M-LAYOUT: wide characters occupy two cells", async () => {
+  const { cells } = await import("./render.ts");
+  assert.equal(cells("Order"), 5);
+  assert.equal(cells("注文"), 4);
+});

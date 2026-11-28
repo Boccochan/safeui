@@ -23,8 +23,28 @@ impl Rect {
 
 const MARGIN: f64 = 16.0;
 
+/// Display cells: East Asian wide characters and emoji take 2, everything else 1.
+/// Must stay identical to `cells` in packages/ui/src/render.ts (SUI-SPEC-M-LAYOUT).
+pub fn cells(s: &str) -> f64 {
+    s.chars()
+        .map(|c| match c as u32 {
+            0x1100..=0x115F
+            | 0x2E80..=0xA4CF
+            | 0xAC00..=0xD7A3
+            | 0xF900..=0xFAFF
+            | 0xFE30..=0xFE6F
+            | 0xFF00..=0xFF60
+            | 0xFFE0..=0xFFE6
+            | 0x1F300..=0x1F64F
+            | 0x1F900..=0x1F9FF
+            | 0x20000..=0x3FFFD => 2.0,
+            _ => 1.0,
+        })
+        .sum()
+}
+
 fn size(n: &Node) -> (f64, f64) {
-    let chars = n.label.chars().count() as f64;
+    let chars = cells(&n.label);
     match n.kind {
         Kind::Text => (8.0 * chars, 20.0),
         Kind::Button => (8.0 * chars + 32.0, 40.0),

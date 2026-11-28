@@ -7,8 +7,8 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] workspace, diagnostics crate, `cargo verify`
 - [x] spec traceability check, anti-cheating checks (ignored/skipped tests, snapshot auto-accept)
 - [x] CLAUDE.md / AGENTS.md, CI workflow
-- [ ] determinism test over thread counts for the CLI (needs M0 CLI)
-- [ ] cargo-deny config, mutation testing job
+- [x] determinism test over thread counts (CLI checks files in parallel)
+- [x] deny.toml (not yet run: cargo-deny not installed locally), mutation job workflow
 
 ## M0: static checker + library core
 - [x] packages/ui: token types, view tree, Button/Stack/Text, statechart types, minimal renderer
@@ -24,7 +24,7 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [x] real-browser oracle comparison (`cargo xtask oracle`, Edge via playwright-core; not in verify because it needs a browser)
 
 ## Next
-- [ ] CI job that runs `cargo xtask oracle` with a pinned browser
+- [x] CI: oracle job (chromium), SARIF upload job, weekly mutation job (workflows written, not yet run on GitHub)
 - [x] machine(): resolve `const` references (SUI-SPEC-M-CONST)
 - [ ] measure real text widths (oracle currently only checks enforced fixed boxes, not font metrics)
 - [ ] review viewer, structural diff, SARIF

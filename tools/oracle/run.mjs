@@ -29,6 +29,8 @@ for (const st of layout.states) {
   for (const n of st.nodes) {
     const box = await page.locator(`[data-safeui-id="${n.id}"]`).first().boundingBox();
     checked++;
+    const clipped = await page.locator(`[data-safeui-id="${n.id}"]`).first().evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);
+    if (clipped) failures.push(`${st.machine}/${st.state}/${n.id}: content wider than its fixed box (text is clipped; pick a shorter label or widen the metric)`);
     const got = box ?? { x: NaN, y: NaN, width: NaN, height: NaN };
     const diffs = [["x", n.x, got.x], ["y", n.y, got.y], ["w", n.w, got.width], ["h", n.h, got.height]]
       .filter(([, want, have]) => !(Math.abs(want - have) <= TOL));

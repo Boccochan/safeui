@@ -12,6 +12,7 @@ fn main() -> ExitCode {
     match cmd.as_str() {
         "verify" => verify(),
         "oracle" => oracle(),
+        "review" => review(&std::env::args().skip(2).collect::<Vec<_>>()),
         _ => {
             eprintln!("usage: cargo xtask verify   (alias: cargo verify)");
             ExitCode::from(2)
@@ -229,6 +230,7 @@ fn oracle() -> ExitCode {
             "examples/rules.yaml",
             "examples/dynamic-ok",
             "examples/dynamic-bad",
+            "examples/dynamic-cjk",
         ])
         .current_dir(&root)
         .output();
@@ -262,6 +264,95 @@ fn oracle() -> ExitCode {
     } else {
         eprintln!("oracle failed: {failures:?}");
         ExitCode::from(1)
+    }
+}
+
+/// Run `safeui <args>` and return stdout. Exit codes 0..=2 are normal results (pass/fail/review).
+fn safeui_stdout(root: &Path, args: &[&str]) -> Result<Vec<u8>, String> {
+    let mut full = vec!["run", "--quiet", "-p", "safeui-cli", "--"];
+    full.extend_from_slice(args);
+    let out = Command::new("cargo")
+        .args(&full)
+        .current_dir(root)
+        .output()
+        .map_err(|e| e.to_string())?;
+    match out.status.code() {
+        Some(0..=2) => Ok(out.stdout),
+        _ => Err(String::from_utf8_lossy(&out.stderr).into_owned()),
+    }
+}
+
+/// `cargo xtask review <before-path> <after-path> --out <dir> [--rules <file>]` (SUI-SPEC-REVIEW).
+fn review(args: &[String]) -> ExitCode {
+    let root = root();
+    let mut it = args.iter();
+    let (mut paths, mut out_dir, mut rules) = (Vec::new(), None, "safeui.rules.yaml".to_string());
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "--out" => out_dir = it.next().cloned(),
+            "--rules" => rules = it.next().cloned().unwrap_or(rules),
+            _ => paths.push(a.clone()),
+        }
+    }
+    let (Some(out_dir), [before, after]) = (out_dir, paths.as_slice()) else {
+        eprintln!(
+            "usage: cargo xtask review <before-path> <after-path> --out <dir> [--rules <file>]"
+        );
+        return ExitCode::from(2);
+    };
+    let tmp = std::env::temp_dir().join("safeui-review");
+    let _ = fs::create_dir_all(&tmp);
+    let write = |name: &str, bytes: Vec<u8>| -> Result<String, String> {
+        let p = tmp.join(name);
+        fs::write(&p, bytes).map_err(|e| e.to_string())?;
+        Ok(p.to_string_lossy().into_owned())
+    };
+    let result = (|| -> Result<(), String> {
+        let b = write(
+            "before.json",
+            safeui_stdout(&root, &["layout", "--rules", &rules, before])?,
+        )?;
+        let a = write(
+            "after.json",
+            safeui_stdout(&root, &["layout", "--rules", &rules, after])?,
+        )?;
+        let d = write(
+            "diff.json",
+            safeui_stdout(&root, &["diff", &b, &a, "--all"])?,
+        )?;
+        let c = write(
+            "check.json",
+            safeui_stdout(
+                &root,
+                &["check", "--rules", &rules, "--format", "json", after],
+            )?,
+        )?;
+        let status = Command::new("node")
+            .args([
+                "--experimental-strip-types",
+                "--no-warnings",
+                "tools/oracle/review.mjs",
+                &b,
+                &a,
+                &d,
+                &c,
+                &out_dir,
+            ])
+            .current_dir(&root)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if status.success() {
+            Ok(())
+        } else {
+            Err(format!("review.mjs failed ({status})"))
+        }
+    })();
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("review failed: {e}");
+            ExitCode::from(1)
+        }
     }
 }
 

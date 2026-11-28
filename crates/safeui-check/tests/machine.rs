@@ -112,3 +112,11 @@ fn unresolvable_references_stay_needs_review() {
         assert_eq!(d[0].severity, Severity::NeedsReview);
     }
 }
+
+#[test]
+fn wide_characters_take_two_cells() {
+    // SUI-SPEC-M-LAYOUT
+    use safeui_check::machine_check::cells;
+    assert_eq!(cells("Order"), 5.0);
+    assert_eq!(cells("注文"), 4.0);
+}

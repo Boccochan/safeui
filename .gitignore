@@ -2,3 +2,5 @@
 node_modules
 *.snap.new
 .pending-snap
+.review-work/
+.review-out/

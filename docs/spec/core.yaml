@@ -48,7 +48,7 @@
 - id: SUI-SPEC-M-STATE
   summary: "SUI0101 state unreachable from initial; SUI0102 initial or transition target is not a declared state; SUI0103 duplicate node id inside one state's view; SUI0104 layer name not in rules.layers."
 - id: SUI-SPEC-M-LAYOUT
-  summary: "Deterministic layout with fixed metrics: text w=8*chars,h=20; button w=8*chars+32,h=40; stack is a column (w=max child, h=sum+gaps); a layer is placed in the viewport by `place` (top-start|top-end|bottom-start|bottom-end|center) with 16px margin and its declared width/height."
+  summary: "Deterministic layout with fixed metrics: text w=8*cells,h=20; button w=8*cells+32,h=40 (cells: wide East Asian chars and emoji count 2, others 1; kept identical in Rust and TS); stack is a column (w=max child, h=sum+gaps); a layer is placed in the viewport by `place` (top-start|top-end|bottom-start|bottom-end|center) with 16px margin and its declared width/height."
 - id: SUI-SPEC-M-OCCLUSION
   summary: "SUI0100 (error): in some reachable state a layer's rect intersects a button in the base view and the layer does not list that id in mayCover. The diagnostic carries a shortest repro_path of events from the initial state. SUI0106 (error): a layer rect is not fully inside the viewport."
 - id: SUI-SPEC-ORACLE
@@ -61,3 +61,5 @@
   summary: "`safeui check --format sarif` emits SARIF 2.1.0; error -> level error, needs_review/warning -> level warning (needsReview property true for needs_review); repro path kept in properties."
 - id: SUI-SPEC-RULES-LINT
   summary: "`safeui rules-check --rules <file>` parses rules.yaml and prints contradictions as JSON (empty palette/steps, duplicates, library constructors listed as forbidden, zero viewport); exit 1 if any. schema/rules.schema.json documents the fields for AI authors."
+- id: SUI-SPEC-REVIEW
+  summary: "`cargo xtask review <before-path> <after-path> --out <dir>` renders every changed machine state of both revisions in a real browser and writes <dir>/index.html: before/after screenshots side by side, changed nodes framed (added green, removed red, moved blue, resized orange, derived dashed), the structural change list and any needs_review diagnostics. Frames come from the structural diff, never from pixel comparison."
