@@ -226,3 +226,16 @@ test("SUI-SPEC-M-INT-WHEN: whenHolds compares ints numerically", async () => {
   assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "0" }), true);
   assert.equal(whenHolds({ key: "q", is: "atMost", n: 0 }, { q: "1" }), false);
 });
+
+test("SUI-SPEC-M-EVENT-ARG: applyEvent stores the pressed button's arg and the arg is rendered", async () => {
+  const { int, applyEvent, button } = await import("./index.ts");
+  const m = machine({
+    id: "k",
+    initial: "a",
+    context: { last: int({ value: 0, min: 0, max: 9 }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { press: { to: "a", set: { last: "$arg" } } } } },
+  });
+  assert.equal(applyEvent(m, "a", { last: "0" }, "press", 7).ctx.last, "7");
+  assert.equal(applyEvent(m, "a", { last: "0" }, "press", 42).ctx.last, "9", "clamped");
+  assert.match(renderToHtml(button({ id: "k3", label: "3", onPress: "press", arg: 3 })), /data-safeui-arg="3"/);
+});

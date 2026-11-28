@@ -127,10 +127,15 @@ impl IntSpec {
 pub enum SetOp {
     Add(f64),
     Assign(f64),
+    /// The `arg` of the button that fired the event (SUI-SPEC-M-EVENT-ARG).
+    FromArg,
 }
 
 /// Parse a normalised op: `+n`/`-n` (delta) or `=n` (assign).
 pub fn parse_op(op: &str) -> Option<SetOp> {
+    if op == "$arg" {
+        return Some(SetOp::FromArg);
+    }
     let n: f64 = op.get(1..)?.parse().ok()?;
     match op.chars().next()? {
         '+' => Some(SetOp::Add(n)),
@@ -245,6 +250,8 @@ pub struct Node {
     pub background: Option<String>,
     /// Statechart event a button sends.
     pub on_press: String,
+    /// Value a button passes with its event (`set: { key: "$arg" }` reads it).
+    pub arg: Option<String>,
 }
 
 fn field<'v>(m: &'v BTreeMap<String, Value>, k: &str, at: u32) -> Result<&'v Value, Unsupported> {
@@ -326,6 +333,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         color: None,
         background: None,
         on_press: String::new(),
+        arg: None,
     };
     if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
         if let Some(Value::Arr(items)) = m.get("children") {
@@ -430,6 +438,12 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         Kind::Button => {
             n.label = string(field(m, "label", at)?, at)?;
             n.on_press = string(field(m, "onPress", at)?, at)?;
+            n.arg = match m.get("arg") {
+                Some(Value::Num(a)) => Some(format!("{a}")),
+                Some(Value::Str(a)) => Some(a.clone()),
+                Some(_) => return unsupported(at, "`arg` must be a string or a number"),
+                None => None,
+            };
         }
         Kind::Layer => {
             n.layer = string(field(m, "layer", at)?, at)?;
@@ -535,16 +549,19 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         if let Some(Value::Obj(_, set)) = t.get("set") {
                             let mut ops = BTreeMap::new();
                             for (k, v) in set {
-                                let op =
-                                    match v {
-                                        Value::Num(n) => format!("={n}"),
-                                        Value::Str(s) if s.starts_with(['+', '-']) => s.clone(),
-                                        Value::Str(s) => format!("={s}"),
-                                        _ => return unsupported(
+                                let op = match v {
+                                    Value::Num(n) => format!("={n}"),
+                                    Value::Str(s) if s.starts_with(['+', '-']) || s == "$arg" => {
+                                        s.clone()
+                                    }
+                                    Value::Str(s) => format!("={s}"),
+                                    _ => {
+                                        return unsupported(
                                             *sat,
                                             "`set` values must be a number or a string like \"+1\"",
-                                        ),
-                                    };
+                                        )
+                                    }
+                                };
                                 ops.insert(k.clone(), op);
                             }
                             sets.insert(e.clone(), ops);

@@ -248,7 +248,7 @@ fn input_events_must_be_handled_and_inputs_have_fixed_boxes() {
     let d = check_source("p.ts", &src, &rules_with_layers());
     assert!(
         d.iter()
-            .any(|x| x.code == "SUI0107" && x.message.contains("input `name`")),
+            .any(|x| x.code == "SUI0107" && x.message.contains("`name`")),
         "{d:?}"
     );
     let l = safeui_check::machine_layouts("p.ts", &screen("profile"), &rules_with_layers());
@@ -938,4 +938,29 @@ fn numeric_when_expands_into_variants_with_int_witnesses() {
     assert!(check_source("c.ts", &undeclared, &rules)
         .iter()
         .any(|d| d.code == "SUI0110"));
+}
+
+#[test]
+fn button_arg_shares_one_event_and_unhandled_events_are_grouped() {
+    // SUI-SPEC-M-EVENT-ARG
+    let rules = rules_with_layers();
+    let src = read("examples/screens/keypad.ts");
+    assert!(check_source("k.ts", &src, &rules).is_empty());
+    let has = |s: &str, code: &str| {
+        check_source("k.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // an arg outside the int's range, and a missing arg
+    assert!(has(&src.replace("max: 9", "max: 8"), "SUI0123"));
+    assert!(has(&src.replace(", arg: d }", " }"), "SUI0123"));
+    // ten buttons, one unhandled event: a single grouped SUI0107
+    let dead = src.replace(
+        "on: { press: { to: \"main\", set: { last: \"$arg\" } } }",
+        "on: {}",
+    );
+    let d = check_source("k.ts", &dead, &rules);
+    let hits: Vec<_> = d.iter().filter(|x| x.code == "SUI0107").collect();
+    assert_eq!(hits.len(), 1, "{d:?}");
+    assert!(hits[0].message.contains("10 controls") && hits[0].message.contains("`k1`"));
 }
