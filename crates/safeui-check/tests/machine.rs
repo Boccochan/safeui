@@ -1335,3 +1335,54 @@ fn guarded_transitions_are_validated_and_count_for_reachability() {
         "SUI0101"
     ));
 }
+
+#[test]
+fn state_invariants_restrict_variants_and_are_enforced_on_transitions() {
+    // SUI-SPEC-M-STATE-INVARIANTS
+    let rules = rules_with_layers();
+    let src = read("examples/screens/delivery-tracking.ts");
+    assert!(
+        check_source("d.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("d.ts", &src, &rules)
+    );
+    let l = safeui_check::machine_layouts("d.ts", &src, &rules);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    let arrived = l.iter().find(|s| s.state.starts_with("arrived")).unwrap();
+    assert!(
+        !has(arrived, "cancel"),
+        "stage is 4 in `arrived`: no cancel button"
+    );
+    assert_eq!(arrived.context["stage"], "4");
+    let cooking = l.iter().find(|s| s.state.starts_with("cooking")).unwrap();
+    assert!(has(cooking, "cancel"));
+    let has_code = |s: &str, code: &str| {
+        check_source("d.ts", s, &rules)
+            .iter()
+            .any(|d| d.code == code)
+    };
+    // a transition that does not set the stage breaks the target's invariant
+    assert!(has_code(
+        &src.replace("{ to: \"arrived\", set: { stage: 4 } }", "\"arrived\""),
+        "SUI0127"
+    ));
+    // add: +1 from the wrong source range also breaks it
+    assert!(has_code(
+        &src.replace(
+            "{ to: \"cooking\", set: { stage: 2 } }",
+            "{ to: \"cooking\", set: { stage: \"+2\" } }"
+        ),
+        "SUI0127"
+    ));
+    // an invariant outside the int's range, and an initial state that contradicts the initial value
+    assert!(has_code(
+        &src.replace("with: { stage: 4 }", "with: { stage: 9 }"),
+        "SUI0127"
+    ));
+    assert!(has_code(
+        &src.replace("value: 1, min: 1", "value: 2, min: 1"),
+        "SUI0127"
+    ));
+}
