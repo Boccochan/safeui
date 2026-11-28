@@ -41,3 +41,9 @@ declared contract, internals trusted · **no** = deliberately never (non-goal).
 
 Reference apps that close the matrix (ADR 0006, M9): client-side blog with routes; SPA with nested routes
 and guards; todo/forms app; filterable paginated table with infinite scroll; realtime chat.
+
+## Visual correctness is a premise, not a row
+See ADR 0006 section 1b: layers 1-3 exist today (tokens only, static geometry proof, rectangle oracle);
+computed-style oracle, pixel snapshots of the states matrix, the interactive-state matrix (hover, focus,
+active, disabled) and cross-engine oracles are the **visual gates**, required by every milestone that
+adds something visible.

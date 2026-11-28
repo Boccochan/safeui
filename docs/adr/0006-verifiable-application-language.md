@@ -11,6 +11,32 @@ and Svelte do. Human ergonomics do not matter (AI writes the code). The one non-
 **everything must be mechanically and deterministically verifiable in CI.** Same input, same verdict,
 no browser needed for the verdict (a browser is used only as an oracle that checks the checker).
 
+## 1b. Premise: visual correctness is verified, not hoped for
+This project exists to make **style drift and visual breakage mechanically detectable** (off-palette
+colours, a layer covering or disabling another control, text clipped or overflowing, unreadable
+contrast). Every capability added by this programme is admissible only if its visual consequences are
+covered by a gate. The visual guarantees are layered, from strongest to weakest, and each report says
+which layer produced the verdict:
+1. **By construction (cannot drift):** no raw CSS/HTML, colours/spacing/radius/typography only from
+   tokens, so style drift is unrepresentable (today).
+2. **Static geometry proof:** predicted rectangles for every reachable state x variant; fit, overlap,
+   occlusion, overflow, clipping, viewport, contrast (today, on a fixed monospace grid).
+3. **Rectangle oracle:** the predicted rectangles equal Chromium's, every checked variant (today).
+4. **Computed-style oracle (new):** every node's computed style (colour, background, font, border,
+   radius, opacity, display, z-order, pointer-events) equals the prediction, so a breakage that keeps the
+   rectangles but changes the look is caught.
+5. **Pixel snapshots (new):** deterministic rendering (pinned Chromium + pinned fonts) of the states
+   matrix (default/hover/focus/active/disabled/error/empty/loading x viewport x theme x locale);
+   snapshot changes need maintainer approval (already a rule in CLAUDE.md).
+6. **Interactive-state matrix (new):** hover/focus/active/disabled/focus-visible are first-class states
+   of every control, rendered and checked like any other variant.
+7. **Cross-engine (later):** WebKit and Firefox as additional oracles for the rectangle and
+   computed-style layers.
+Honest status today: layers 1-3 exist; real fonts, responsive sizes, themes, scrolling, animation and
+the interactive-state matrix are not covered, and the oracle compares rectangles only in one engine.
+These gaps are tracked as the **visual gates** work item and are milestone exit criteria (below), not
+optional extras.
+
 ## 2. What the prototype taught us (evidence, not opinion)
 - The dominant failure of AI authors was SUI0105 ("the checker cannot evaluate this JavaScript"): the
   static evaluator re-implements a JS subset and AI code keeps leaving it (7 of 10 tasks in run 1;
@@ -104,6 +130,8 @@ trusts the contract; the island's internals are covered by separate contract tes
 number the project tracks and tries to keep small.
 
 ### 3.8 Gates (what CI enforces)
+The visual layers of 1b are gates like any other: a milestone is not done until the features it adds
+are covered by the applicable visual layers.
 Determinism (double staging + double compile, identical hashes), layout fit/occlusion/overflow across **all declared
 viewports and themes**, state/route reachability and totality, dead/unhandled events, protocol
 completeness of effects and resources, invariants, bounded cost, contrast and accessibility rules,
