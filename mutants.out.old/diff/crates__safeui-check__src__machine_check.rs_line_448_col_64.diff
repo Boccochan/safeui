@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace > with == in check_machine
+@@ -440,17 +440,17 @@
+                     Severity::NeedsReview,
+                     l.offset,
+                     format!("unknown place `{}` for layer `{}`", l.place, l.id),
+                     "use one of: top-start, top-end, bottom-start, bottom-end, center".into(),
+                     repro.clone(),
+                 );
+                 continue;
+             };
+-            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w > vw || rect.y + rect.h > vh {
++            if rect.x < 0.0 || rect.y < 0.0 || rect.x + rect.w == /* ~ changed by cargo-mutants ~ */ vw || rect.y + rect.h > vh {
+                 emit(
+                     "SUI0106",
+                     Severity::Error,
+                     l.offset,
+                     format!(
+                         "layer `{}` does not fit in the {vw}x{vh} viewport in state `{name}`",
+                         l.id
+                     ),

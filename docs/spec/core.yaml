@@ -83,3 +83,5 @@
   summary: "SUI0113 (error): radius(n) with a literal step not in rules.radius_steps (default 0-4; one step = 4px). help lists allowed steps."
 - id: SUI-SPEC-UI-BORDER
   summary: "stack, row and layer accept `border` (colour token, drawn as an inset 1px ring so the box size is unchanged); stack, row, layer and button accept `radius` (radius token). Neither affects layout."
+- id: SUI-SPEC-RULES-SYNC
+  summary: "safeui.rules.yaml (used by the plugin/hook/CI) and examples/rules.yaml (used by tests) are byte-identical, so changing one without the other fails the test suite."

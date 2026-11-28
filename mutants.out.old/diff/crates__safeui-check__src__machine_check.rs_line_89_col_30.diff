@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace * with + in size
+@@ -81,17 +81,17 @@
+ fn layer_content(n: &Node) -> (f64, f64) {
+     let (w, h) = flow_size(n, false);
+     (w + 2.0 * n.padding, h + 2.0 * n.padding)
+ }
+ 
+ fn size(n: &Node) -> (f64, f64) {
+     match n.kind {
+         Kind::Text => (8.0 * n.cols.unwrap_or_else(|| cells(&n.label)), TEXT_H),
+-        Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
++        Kind::Button => (8.0 + /* ~ changed by cargo-mutants ~ */ cells(&n.label) + 32.0, BUTTON_H),
+         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
+         Kind::Stack | Kind::Row => {
+             let (w, h) = flow_size(n, n.kind == Kind::Row);
+             (w + 2.0 * n.padding, h + 2.0 * n.padding)
+         }
+         Kind::Layer => {
+             let (cw, ch) = layer_content(n);
+             (n.width.unwrap_or(cw), n.height.unwrap_or(ch))

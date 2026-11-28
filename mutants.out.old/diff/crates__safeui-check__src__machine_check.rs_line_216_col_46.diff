@@ -1,0 +1,21 @@
+--- crates/safeui-check/src/machine_check.rs
++++ replace && with || in paths
+@@ -208,17 +208,17 @@
+     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
+     if !m.states.contains_key(&m.initial) {
+         return out;
+     }
+     out.insert(m.initial.clone(), vec![format!("initial: {}", m.initial)]);
+     let mut queue = VecDeque::from([m.initial.clone()]);
+     while let Some(s) = queue.pop_front() {
+         for (event, target) in &m.states[&s].on {
+-            if m.states.contains_key(target) && !out.contains_key(target) {
++            if m.states.contains_key(target) || /* ~ changed by cargo-mutants ~ */ !out.contains_key(target) {
+                 let mut p = out[&s].clone();
+                 p.push(format!("{event} -> {target}"));
+                 out.insert(target.clone(), p);
+                 queue.push_back(target.clone());
+             }
+         }
+         if let Some((ms, target)) = &m.states[&s].after {
+             if m.states.contains_key(target) && !out.contains_key(target) {

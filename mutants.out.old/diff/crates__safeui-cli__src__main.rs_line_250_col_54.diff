@@ -1,0 +1,21 @@
+--- crates/safeui-cli/src/main.rs
++++ replace || with && in collect
+@@ -242,17 +242,17 @@
+         let Ok(entries) = std::fs::read_dir(path) else {
+             return;
+         };
+         let mut children: Vec<_> = entries.flatten().map(|e| e.path()).collect();
+         children.sort();
+         for c in children {
+             let skip = c
+                 .file_name()
+-                .is_some_and(|n| n == "node_modules" || n == "target");
++                .is_some_and(|n| n == "node_modules" && /* ~ changed by cargo-mutants ~ */ n == "target");
+             if !skip {
+                 collect(&c, out);
+             }
+         }
+     } else if matches!(
+         path.extension().and_then(|e| e.to_str()),
+         Some("ts" | "tsx")
+     ) {
