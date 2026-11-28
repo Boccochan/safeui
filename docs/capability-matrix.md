@@ -42,6 +42,13 @@ declared contract, internals trusted · **no** = deliberately never (non-goal).
 Reference apps that close the matrix (ADR 0006, M9): client-side blog with routes; SPA with nested routes
 and guards; todo/forms app; filterable paginated table with infinite scroll; realtime chat.
 
+## External factors are injected, modelled and explored (ADR 0006 section 3.10)
+API mocking (MSW-style), clock, storage, URL, session/roles, feature flags, device/environment,
+permissions, files, third-party scripts and data shape are all **ports with contracts**; the checker
+explores the scenario matrix generated from the contracts (including response ordering and failures),
+the same doubles serve unit tests, dev and e2e (MSW adapter, record/replay), and conformance of the
+real service is checked by contract tests outside the deterministic gate.
+
 ## Visual correctness is a premise, not a row
 See ADR 0006 section 1b: layers 1-3 exist today (tokens only, static geometry proof, rectangle oracle);
 computed-style oracle, pixel snapshots of the states matrix, the interactive-state matrix (hover, focus,
