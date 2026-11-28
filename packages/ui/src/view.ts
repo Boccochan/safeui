@@ -1,5 +1,5 @@
 // Spec: SUI-SPEC-UI-VIEW. UI is a plain data tree; every node has a declared stable id.
-import type { ColorToken, SpaceToken } from "./tokens.ts";
+import type { ColorToken, RadiusToken, SpaceToken } from "./tokens.ts";
 
 export type Align = "start" | "center" | "end";
 export type StackView = {
@@ -11,6 +11,9 @@ export type StackView = {
   /** Horizontal alignment of children (default start). */
   readonly align?: Align;
   readonly background?: ColorToken;
+  /** Outline colour, drawn without changing the box size. */
+  readonly border?: ColorToken;
+  readonly radius?: RadiusToken;
   readonly children: readonly View[];
 };
 /** Horizontal sibling of `stack`: children side by side, top aligned. */
@@ -22,6 +25,8 @@ export type RowView = {
   /** Vertical alignment of children (default start). */
   readonly align?: Align;
   readonly background?: ColorToken;
+  readonly border?: ColorToken;
+  readonly radius?: RadiusToken;
   readonly children: readonly View[];
 };
 export type TextView = {
@@ -40,6 +45,7 @@ export type ButtonView = {
   readonly onPress: string;
   readonly background?: ColorToken;
   readonly color?: ColorToken;
+  readonly radius?: RadiusToken;
 };
 /** Single-line text field with a fixed box: 8px per column + 16px wide, 40px high. */
 export type InputView = {
@@ -93,6 +99,7 @@ export type LayerView = {
   readonly background?: ColorToken;
   /** Outline colour (drawn without changing the box size). */
   readonly border?: ColorToken;
+  readonly radius?: RadiusToken;
   /** Dim the whole viewport behind the layer (modal). A scrim layer covers everything on purpose. */
   readonly scrim?: boolean;
   /** Ids of base-view nodes this layer may cover on purpose, or "all". */

@@ -26,6 +26,13 @@ pub struct Rules {
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
+    /// Allowed steps for `radius(n)` (one step = 4px). Default 0-4 (SUI-SPEC-CHECK-RADIUS).
+    #[serde(default = "default_radius_steps")]
+    pub radius_steps: Vec<u32>,
+}
+
+fn default_radius_steps() -> Vec<u32> {
+    vec![0, 1, 2, 3, 4]
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
