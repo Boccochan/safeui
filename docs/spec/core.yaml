@@ -120,3 +120,5 @@
   summary: "SUI0118 (error): in some reachable state a base-view node's right edge exceeds the viewport width. One diagnostic per state, naming the outermost overflowing node, the overflow in px and up to 5 overflowing leaves; carries repro_path. Height is not checked (vertical scrolling is allowed)."
 - id: SUI-SPEC-M-LAYER-OVERLAP
   summary: "SUI0117 (error): in some reachable state two layers' rects intersect and the later layer (drawn on top) neither has scrim/mayCover \"all\" nor lists the earlier layer's id in mayCover. Without this a second toast in the same `place` silently hides the first. Carries repro_path."
+- id: SUI-SPEC-M-TOGGLE
+  summary: "`toggle({ id, label, bind, onToggle })` is an on/off switch bound to a context key (\"\" = off, anything else = on; applyToggle flips it). Layout: 20px box + 8px gap + 8px per label cell wide, 40px high. `bind` must be a declared context key (SUI0110); `onToggle` must be handled by the state's `on` (SUI0107); it counts as an occlusion target and as base content for the viewport check. Rendered as a role=switch button; the browser oracle must match."

@@ -24,6 +24,9 @@ impl Rect {
 const MARGIN: f64 = 16.0;
 const TEXT_H: f64 = 20.0;
 const BUTTON_H: f64 = 40.0;
+/// Toggle: a 20px square, an 8px gap, then the label (SUI-SPEC-M-TOGGLE).
+const TOGGLE_BOX: f64 = 20.0;
+const TOGGLE_GAP: f64 = 8.0;
 const INPUT_H: f64 = 40.0;
 const DEFAULT_INPUT_COLS: f64 = 20.0;
 
@@ -167,6 +170,7 @@ fn size(n: &Node) -> (f64, f64) {
         Kind::Text => text_size(n),
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
+        Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
         Kind::Stack | Kind::Row => {
             let (w, h) = flow_size(n, n.kind == Kind::Row);
             (w + 2.0 * n.padding, h + 2.0 * n.padding)
@@ -324,7 +328,7 @@ fn collect_all<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
 }
 
 fn collect_interactive<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
-    if matches!(n.kind, Kind::Button | Kind::Input) {
+    if matches!(n.kind, Kind::Button | Kind::Input | Kind::Toggle) {
         out.push(n);
     }
     for c in &n.children {
@@ -336,6 +340,7 @@ fn kind_name(k: &Kind) -> &'static str {
     match k {
         Kind::Button => "button",
         Kind::Input => "input",
+        Kind::Toggle => "toggle",
         Kind::Text => "text",
         Kind::Stack => "stack",
         Kind::Row => "row",
@@ -582,7 +587,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for i in all {
-            if let (Kind::Input, Some(key)) = (&i.kind, &i.bind) {
+            if let (Kind::Input | Kind::Toggle, Some(key)) = (&i.kind, &i.bind) {
                 if !m.context.contains_key(key) {
                     emit(
                         "SUI0110",
@@ -661,7 +666,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 let leaves: Vec<String> = flow
                     .iter()
                     .filter(|(_, k, r)| {
-                        matches!(k, Kind::Button | Kind::Input | Kind::Text) && r.x + r.w > vw
+                        matches!(k, Kind::Button | Kind::Input | Kind::Toggle | Kind::Text)
+                            && r.x + r.w > vw
                     })
                     .take(5)
                     .map(|(i, _, r)| format!("{i} (right edge {})", r.x + r.w))
@@ -769,7 +775,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 // SUI0100: occlusion of base-view leaves (button, input, text).
                 if let Some(allowed) = covers(l) {
                     for (id, kind, r) in &flow {
-                        let leaf = matches!(kind, Kind::Button | Kind::Input | Kind::Text);
+                        let leaf =
+                            matches!(kind, Kind::Button | Kind::Input | Kind::Toggle | Kind::Text);
                         if leaf && rect.overlaps(r) && !allowed.contains(id) {
                             emit(
                             "SUI0100",
@@ -1121,7 +1128,7 @@ impl ContrastCtx<'_> {
                     self.walk(c, next);
                 }
             }
-            Kind::Input => {}
+            Kind::Input | Kind::Toggle => {}
         }
     }
 }

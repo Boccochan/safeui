@@ -108,6 +108,12 @@ export function renderToHtml(
       const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
       return `<input ${id} style="${css};anchor-name:${dashed(v.id)}"${ph}${on}${bound}>`;
     }
+    case "toggle": {
+      const on = (ctx[v.bind] ?? "") !== "";
+      const css = `display:flex;align-items:center;gap:8px;box-sizing:border-box;width:${28 + 8 * cells(v.label)}px;height:40px;margin:0;padding:0;border:0;background:transparent;${FONT};white-space:nowrap;overflow:hidden`;
+      const box = `display:block;flex:none;box-sizing:border-box;width:20px;height:20px;border:2px solid ${col("text")};background:${on ? col("primary") : "#fff"}`;
+      return `<button ${id} role="switch" aria-checked="${on}" style="${css};anchor-name:${dashed(v.id)}" data-safeui-bind="${esc(v.bind)}" data-safeui-on-toggle="${esc(v.onToggle)}"><span style="${box}"></span><span>${esc(v.label)}</span></button>`;
+    }
     case "layer": {
       const pad = Number(v.padding ?? 0);
       const gap = Number(v.gap ?? 0);
