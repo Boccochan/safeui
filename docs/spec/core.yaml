@@ -79,6 +79,9 @@
   summary: "stack and row accept `padding` (space token): the box grows by 2*padding on each axis and children start at (x+padding, y+padding); alignment applies inside the padded area."
 - id: SUI-SPEC-M-BIND
   summary: "A machine may declare `context` (string-valued data with initial values). An input with `bind: key` shows and edits context[key]; its box size does not depend on the value, so layout is unaffected. SUI0110 (error) if the key is not declared in the machine's context. `applyInput(ctx, key, value)` is the pure update; renderToHtml(view, theme, ctx) renders the values."
+- id: SUI-SPEC-M-HELPERS
+  summary: "The static evaluator also follows pure helper functions (`function f(a) {...}`, `const f = (a) => ...`) whose body is one expression or `const` declarations ending in `return`; string/number `+`, number `-` and `*`; template literals; `cond ? a : b` on a known boolean; member access on known objects and `.length`; and `.map(fn)` over known arrays (fn gets item and index). Calls, references and nesting share a depth limit of 32 (a view reached through machine, states and a state leaves about 26 reference hops) and 200000 evaluation steps per machine. Anything else (statements like if/for, other methods, unknown variables, a function used as a value) stays SUI0105 and names the offending expression."
+
 - id: SUI-SPEC-EVAL-LOG
   summary: "When SAFEUI_EVAL_LOG names a file, each `safeui check` appends one JSON line {cmd, exit, codes[]} (codes sorted, unique). It is the only way the eval runner counts an agent's check runs and the diagnostic codes it met; without the variable nothing is written."
 - id: SUI-SPEC-EVAL-RUNNER

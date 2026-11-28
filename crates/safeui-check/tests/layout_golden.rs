@@ -253,7 +253,7 @@ fn may_cover_other_than_a_list_or_all_is_not_analysable() {
 }
 
 #[test]
-fn const_reference_chains_are_limited_to_31_hops() {
+fn const_reference_chains_are_limited_by_the_nesting_depth() {
     // SUI-SPEC-M-CONST
     let chain = |hops: usize| {
         let mut src = String::from("const c0 = text({ id: \"t\", content: \"x\" });\n");
@@ -265,8 +265,9 @@ fn const_reference_chains_are_limited_to_31_hops() {
         ));
         check_source("m.ts", &src, &rules())
     };
-    assert!(chain(31).is_empty());
-    assert!(has(&chain(32), "SUI0105"));
+    // Depth counts every nesting level (machine, states, state, view) plus each reference hop.
+    assert!(chain(26).is_empty());
+    assert!(has(&chain(27), "SUI0105"));
 }
 
 #[test]

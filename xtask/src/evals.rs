@@ -80,8 +80,8 @@ Allowed knowledge: the TypeScript library in packages/ui/src (tokens.ts, view.ts
 CLI `{bin}` with subcommands `check --rules safeui.rules.yaml [--format json] <path>`, \
 `explain <CODE>`, `rules --rules safeui.rules.yaml`, `components`.\n\n\
 The file is a plain script (no imports/exports); the constructors machine, stack, row, text, \
-button, input, layer, space, color are globals when checked. Declare everything inline as literals \
-or top-level consts. Use the palette from the rules so the screen looks designed. Do NOT edit \
+button, input, layer, space, color are globals when checked. Declare views as literals, top-level consts \
+or pure helper functions. Use the palette from the rules so the screen looks designed. Do NOT edit \
 safeui.rules.yaml and do not weaken checks.\n\n\
 TASK ({task}):\n{description}\n\n\
 PROCESS: write the file, run the checker, read the diagnostics, fix, and repeat until `check` exits 0 \
