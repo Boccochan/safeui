@@ -369,11 +369,24 @@ fn eval(e: &Expression<'_>, sc: &Scope<'_, '_, '_>, depth: u32) -> Result<Value,
                         continue;
                     }
                 };
-                let key = match &p.key {
-                    PropertyKey::StaticIdentifier(i) => i.name.to_string(),
-                    PropertyKey::StringLiteral(s) => s.value.to_string(),
-                    other => return unsupported(other.span().start, "computed property key"),
-                };
+                let key =
+                    match &p.key {
+                        // `{ [expr]: v }` with a statically known string/number key (SUI-SPEC-M-EVAL-COMPUTED-KEY)
+                        k if p.computed => match k.as_expression() {
+                            Some(e) => match eval(e, sc, depth + 1)? {
+                                Value::Str(s) => s,
+                                Value::Num(n) => num_text(n),
+                                _ => return unsupported(
+                                    e.span().start,
+                                    "a computed property key must evaluate to a string or a number",
+                                ),
+                            },
+                            None => return unsupported(k.span().start, "computed property key"),
+                        },
+                        PropertyKey::StaticIdentifier(i) => i.name.to_string(),
+                        PropertyKey::StringLiteral(s) => s.value.to_string(),
+                        other => return unsupported(other.span().start, "computed property key"),
+                    };
                 match eval(&p.value, sc, depth + 1)? {
                     Value::Undef => {
                         map.remove(&key);

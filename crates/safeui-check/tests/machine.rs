@@ -1635,3 +1635,32 @@ fn button_labels_can_follow_a_value_in_a_fixed_box() {
         "SUI0124"
     ));
 }
+
+#[test]
+fn computed_property_keys_are_evaluated_when_static() {
+    // SUI-SPEC-M-EVAL-COMPUTED-KEY
+    let rules = rules_with_layers();
+    let src = read("examples/screens/toggle-rows.ts");
+    assert!(
+        check_source("t.ts", &src, &rules).is_empty(),
+        "{:?}",
+        check_source("t.ts", &src, &rules)
+    );
+    // the computed key really reached the set validation: an undeclared key in the helper argument is SUI0123
+    let bad = src.replace("flip(\"dark\")", "flip(\"nope\")");
+    assert!(
+        check_source("t.ts", &bad, &rules)
+            .iter()
+            .any(|d| d.code == "SUI0123"),
+        "{:?}",
+        check_source("t.ts", &bad, &rules)
+    );
+    // a key that is not a string or number is still asked for review, with the reason
+    let obj = src.replace("set: { [key]: \"off\" }", "set: { [rows]: \"off\" }");
+    let d = check_source("t.ts", &obj, &rules);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0105" && x.message.contains("computed property key")),
+        "{d:?}"
+    );
+}
