@@ -32,6 +32,7 @@ pub enum Kind {
     Button,
     Input,
     Toggle,
+    Select,
     Layer,
 }
 
@@ -67,6 +68,8 @@ pub struct Node {
     pub variant: String,
     /// Text wraps inside a `cols` wide box.
     pub wrap: bool,
+    /// Choices of a `select` (SUI-SPEC-M-SELECT).
+    pub options: Vec<String>,
     /// stack/row stretches to the available width (SUI-SPEC-M-FILL).
     pub fill: bool,
     /// Row main-axis distribution: start (default), center, end or between.
@@ -126,6 +129,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "row" => Kind::Row,
         "input" => Kind::Input,
         "toggle" => Kind::Toggle,
+        "select" => Kind::Select,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -149,6 +153,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         cols: None,
         variant: "body".into(),
         wrap: false,
+        options: vec![],
         fill: false,
         justify: "start".into(),
         on_input: None,
@@ -186,6 +191,17 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`align` must be start, center or end");
                 }
             }
+        }
+        Kind::Select => {
+            let Value::Arr(items) = field(m, "options", at)? else {
+                return unsupported(at, "`options` must be an array of strings");
+            };
+            n.options = items
+                .iter()
+                .map(|i| string(i, at))
+                .collect::<Result<_, _>>()?;
+            n.bind = Some(string(field(m, "bind", at)?, at)?);
+            n.on_input = Some(string(field(m, "onSelect", at)?, at)?);
         }
         Kind::Toggle => {
             n.label = string(field(m, "label", at)?, at)?;

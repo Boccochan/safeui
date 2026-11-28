@@ -171,6 +171,10 @@ fn size(n: &Node) -> (f64, f64) {
         Kind::Button => (8.0 * cells(&n.label) + 32.0, BUTTON_H),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
+        Kind::Select => (
+            n.options.iter().map(|o| 8.0 * cells(o) + 32.0).sum(),
+            BUTTON_H,
+        ),
         Kind::Stack | Kind::Row => {
             let (w, h) = flow_size(n, n.kind == Kind::Row);
             (w + 2.0 * n.padding, h + 2.0 * n.padding)
@@ -328,7 +332,10 @@ fn collect_all<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
 }
 
 fn collect_interactive<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
-    if matches!(n.kind, Kind::Button | Kind::Input | Kind::Toggle) {
+    if matches!(
+        n.kind,
+        Kind::Button | Kind::Input | Kind::Toggle | Kind::Select
+    ) {
         out.push(n);
     }
     for c in &n.children {
@@ -341,6 +348,7 @@ fn kind_name(k: &Kind) -> &'static str {
         Kind::Button => "button",
         Kind::Input => "input",
         Kind::Toggle => "toggle",
+        Kind::Select => "select",
         Kind::Text => "text",
         Kind::Stack => "stack",
         Kind::Row => "row",
@@ -587,7 +595,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
         for i in all {
-            if let (Kind::Input | Kind::Toggle, Some(key)) = (&i.kind, &i.bind) {
+            if let (Kind::Input | Kind::Toggle | Kind::Select, Some(key)) = (&i.kind, &i.bind) {
                 if !m.context.contains_key(key) {
                     emit(
                         "SUI0110",
@@ -598,6 +606,38 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         vec![],
                     );
                 }
+            }
+        }
+    }
+    // SUI0121: a select needs distinct options and an initial value that is one of them.
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all.into_iter().filter(|n| n.kind == Kind::Select) {
+            let uniq: BTreeSet<&String> = n.options.iter().collect();
+            let initial = n.bind.as_ref().and_then(|k| m.context.get(k));
+            let problem = if n.options.is_empty() {
+                Some("it has no options".to_string())
+            } else if uniq.len() != n.options.len() {
+                Some("its options are not distinct".to_string())
+            } else {
+                initial.filter(|v| !n.options.contains(v)).map(|v| {
+                    format!(
+                        "the initial value `{v}` of `{}` is not one of its options",
+                        n.bind.clone().unwrap_or_default()
+                    )
+                })
+            };
+            if let Some(p) = problem {
+                emit(
+                    "SUI0121",
+                    Severity::Error,
+                    n.offset,
+                    format!("select `{}` is invalid in state `{name}`: {p}", n.id),
+                    "give 1+ distinct options and initialise the bound context key to one of them"
+                        .into(),
+                    vec![],
+                );
             }
         }
     }
@@ -666,8 +706,10 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 let leaves: Vec<String> = flow
                     .iter()
                     .filter(|(_, k, r)| {
-                        matches!(k, Kind::Button | Kind::Input | Kind::Toggle | Kind::Text)
-                            && r.x + r.w > vw
+                        matches!(
+                            k,
+                            Kind::Button | Kind::Input | Kind::Toggle | Kind::Select | Kind::Text
+                        ) && r.x + r.w > vw
                     })
                     .take(5)
                     .map(|(i, _, r)| format!("{i} (right edge {})", r.x + r.w))
@@ -775,8 +817,10 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 // SUI0100: occlusion of base-view leaves (button, input, text).
                 if let Some(allowed) = covers(l) {
                     for (id, kind, r) in &flow {
-                        let leaf =
-                            matches!(kind, Kind::Button | Kind::Input | Kind::Toggle | Kind::Text);
+                        let leaf = matches!(
+                            kind,
+                            Kind::Button | Kind::Input | Kind::Toggle | Kind::Select | Kind::Text
+                        );
                         if leaf && rect.overlaps(r) && !allowed.contains(id) {
                             emit(
                             "SUI0100",
@@ -1128,7 +1172,7 @@ impl ContrastCtx<'_> {
                     self.walk(c, next);
                 }
             }
-            Kind::Input | Kind::Toggle => {}
+            Kind::Input | Kind::Toggle | Kind::Select => {}
         }
     }
 }

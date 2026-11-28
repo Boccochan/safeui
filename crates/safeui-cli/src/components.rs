@@ -8,6 +8,7 @@ pub const SPEC: &str = r#"{
     {"kind": "button", "props": {"id": "string", "label": "string", "onPress": "event name; the state's `on` must handle it (SUI0107)", "background?": "color(name)", "color?": "color(name)", "radius?": "radius(step)"}, "layout": "8px per display cell + 32px, 40px high"},
     {"kind": "input", "props": {"id": "string", "placeholder?": "string", "cols?": "width in display columns, default 20", "onInput?": "event name; if set the state's `on` must handle it", "bind?": "key declared in the machine's context; the input shows and edits that value (SUI0110)"}, "layout": "8px per column + 16px wide, 40px high"},
     {"kind": "toggle", "props": {"id": "string", "label": "string", "bind": "context key declared in the machine's context: \"\" = off, anything else = on (SUI0110)", "onToggle": "event name; the state's `on` must handle it (SUI0107); flip the value with applyToggle"}, "layout": "20px box + 8px gap + 8px per label cell wide, 40px high"},
+    {"kind": "select", "props": {"id": "string", "options": "string[]: distinct choices shown side by side", "bind": "context key declared in the machine's context; its value is the selected option (SUI0110, initial value must be an option: SUI0121)", "onSelect": "event name; the state's `on` must handle it (SUI0107); store the option with applyInput"}, "layout": "options side by side, each 8px per cell + 32px wide; 40px high"},
     {"kind": "layer", "props": {"id": "string", "layer": "name from rules.layers", "place": "top-start|top-end|bottom-start|bottom-end|center", "padding?": "space(step)", "gap?": "space(step)", "background?": "color(name)", "border?": "color(name) outline", "radius?": "radius(step)", "scrim?": "true dims the viewport behind it (modal) and covers everything on purpose", "mayCover?": "ids of base-view nodes it may cover on purpose, or \"all\"", "width?": "px, omit to size to content", "height?": "px, omit to size to content", "children": "View[] laid out as a column inside padding"}, "layout": "overlay placed in the viewport with a 16px margin; not part of the flow; content larger than an explicit size is SUI0108"}
   ],
   "machine": {
@@ -41,13 +42,15 @@ mod tests {
             .map(|c| c["kind"].as_str().unwrap())
             .collect();
         let ts = include_str!("../../../packages/ui/src/view.ts");
-        for k in ["stack", "row", "text", "button", "input", "toggle", "layer"] {
+        for k in [
+            "stack", "row", "text", "button", "input", "toggle", "select", "layer",
+        ] {
             assert!(kinds.contains(&k), "spec lacks {k}");
             assert!(
                 ts.contains(&format!("readonly kind: \"{k}\"")),
                 "TS lacks {k}"
             );
         }
-        assert_eq!(kinds.len(), 7);
+        assert_eq!(kinds.len(), 8);
     }
 }
