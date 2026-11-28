@@ -1,3 +1,6 @@
 [alias]
 xtask = "run --quiet --package xtask --"
 verify = "run --quiet --package xtask -- verify"
+
+[resolver]
+incompatible-rust-versions = "fallback"

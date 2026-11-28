@@ -11,9 +11,9 @@ One item = one spec id = one PR. `cargo verify` must be green.
 - [ ] cargo-deny config, mutation testing job
 
 ## M0: static checker + library core
-- [ ] packages/ui: token types, view tree, Button/Stack/Text, statechart types, minimal renderer
-- [ ] crates/safeui-rules (rules.yaml schema), safeui-check (oxc AST + T1 rules), safeui-cli
-- [ ] examples/ violating + clean, snapshot tests
+- [x] packages/ui: token types, view tree, Button/Stack/Text, statechart types, minimal renderer
+- [x] crates/safeui-rules (rules.yaml schema), safeui-check (oxc AST + T1 rules), safeui-cli
+- [x] examples/ violating + clean, CLI integration tests (insta snapshots not yet adopted)
 
 ## M1: AI integration
 - [ ] Claude Code plugin (post-edit check hook, repair skill), MCP: check/explain/get_rules/get_component_spec

@@ -9,3 +9,23 @@
   summary: The JSON report is versioned via schema_version and is the contract consumed by MCP, hooks and CI.
 - id: SUI-SPEC-UI-TOKENS
   summary: Style props accept only branded token types; raw CSS strings are not representable.
+- id: SUI-SPEC-RULES-SCHEMA
+  summary: rules.yaml has version 1, palette, space_steps, forbidden_apis, forbidden_props; unknown fields and other versions are rejected.
+- id: SUI-SPEC-CHECK-COLOR
+  summary: "SUI0001 (error): color(\"x\") with a literal not in the palette. help lists allowed names."
+- id: SUI-SPEC-CHECK-SPACE
+  summary: "SUI0002 (error): space(n) with a literal not in space_steps. help lists allowed steps."
+- id: SUI-SPEC-CHECK-API
+  summary: "SUI0003 (error): any identifier listed in forbidden_apis (effects, timers, DOM globals) is referenced."
+- id: SUI-SPEC-CHECK-PROP
+  summary: "SUI0004 (error): an object property named in forbidden_props (raw style/className) is used."
+- id: SUI-SPEC-CHECK-SYNTAX
+  summary: "SUI0000 (error): file does not parse; one diagnostic per parser error."
+- id: SUI-SPEC-CLI-CHECK
+  summary: "`safeui check --rules <file> [--format human|json] <paths...>` walks .ts/.tsx files in sorted order and exits with the diagnostics exit code."
+- id: SUI-SPEC-UI-VIEW
+  summary: A view is a plain data tree of stack/text/button nodes; every node declares a stable id, unique within the tree.
+- id: SUI-SPEC-UI-MACHINE
+  summary: UI state is a statechart declared as data; transitions are pure; undeclared events are no-ops; unreachable states are detectable.
+- id: SUI-SPEC-UI-RENDER
+  summary: renderToHtml is deterministic, escapes content, emits data-safeui-id on every node, and is the only producer of raw CSS.

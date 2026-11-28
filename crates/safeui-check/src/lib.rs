@@ -1,0 +1,247 @@
+//! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
+
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    Argument, CallExpression, Expression, IdentifierReference, ObjectProperty, PropertyKey,
+};
+use oxc_ast_visit::{walk, Visit};
+use oxc_parser::Parser;
+use oxc_span::SourceType;
+use safeui_diag::{sort_diagnostics, Diagnostic, Location, Severity};
+use safeui_rules::Rules;
+
+/// Check one file's source text. `file` is only used for reporting and to pick the dialect.
+pub fn check_source(file: &str, source: &str, rules: &Rules) -> Vec<Diagnostic> {
+    let allocator = Allocator::default();
+    let source_type = SourceType::from_path(file).unwrap_or_else(|_| SourceType::ts());
+    let parsed = Parser::new(&allocator, source, source_type).parse();
+
+    let mut out = Vec::new();
+    for err in parsed.diagnostics.errors() {
+        let offset = err.labels.first().map_or(0, |l| l.offset());
+        out.push(Diagnostic {
+            code: "SUI0000".into(),
+            severity: Severity::Error,
+            message: format!("syntax error: {}", err.message),
+            location: locate(file, source, offset),
+            expected: None,
+            found: None,
+            help: Some("fix the syntax error; no other checks ran on this file".into()),
+            repro_path: vec![],
+        });
+    }
+    if !out.is_empty() {
+        sort_diagnostics(&mut out);
+        return out;
+    }
+
+    let mut v = Checker {
+        file,
+        source,
+        rules,
+        out,
+    };
+    v.visit_program(&parsed.program);
+    sort_diagnostics(&mut v.out);
+    v.out
+}
+
+fn locate(file: &str, source: &str, offset: u32) -> Location {
+    let offset = (offset as usize).min(source.len());
+    let before = &source[..offset];
+    let line = before.matches('\n').count() as u32 + 1;
+    let line_start = before.rfind('\n').map_or(0, |i| i + 1);
+    let column = source[line_start..offset].chars().count() as u32 + 1;
+    Location {
+        file: file.into(),
+        line,
+        column,
+    }
+}
+
+struct Checker<'r> {
+    file: &'r str,
+    source: &'r str,
+    rules: &'r Rules,
+    out: Vec<Diagnostic>,
+}
+
+impl Checker<'_> {
+    fn push(
+        &mut self,
+        code: &str,
+        offset: u32,
+        message: String,
+        expected: Option<String>,
+        found: Option<String>,
+        help: String,
+    ) {
+        self.out.push(Diagnostic {
+            code: code.into(),
+            severity: Severity::Error,
+            message,
+            location: locate(self.file, self.source, offset),
+            expected,
+            found,
+            help: Some(help),
+            repro_path: vec![],
+        });
+    }
+}
+
+impl<'a> Visit<'a> for Checker<'_> {
+    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if let Expression::Identifier(callee) = &it.callee {
+            match (callee.name.as_str(), it.arguments.first()) {
+                ("color", Some(Argument::StringLiteral(lit)))
+                    if !self.rules.palette.iter().any(|p| p == lit.value.as_str()) =>
+                {
+                    // SUI-SPEC-CHECK-COLOR
+                    let allowed = self.rules.palette.join(", ");
+                    self.push(
+                        "SUI0001",
+                        lit.span.start,
+                        format!("color `{}` is not in the palette", lit.value),
+                        Some(format!("one of: {allowed}")),
+                        Some(lit.value.to_string()),
+                        format!("use one of the palette names: {allowed}"),
+                    );
+                }
+                ("space", Some(Argument::NumericLiteral(lit)))
+                    if !self
+                        .rules
+                        .space_steps
+                        .iter()
+                        .any(|s| f64::from(*s) == lit.value) =>
+                {
+                    // SUI-SPEC-CHECK-SPACE
+                    let allowed = join_steps(&self.rules.space_steps);
+                    self.push(
+                        "SUI0002",
+                        lit.span.start,
+                        format!("space step {} is not in the scale", lit.value),
+                        Some(format!("one of: {allowed}")),
+                        Some(lit.value.to_string()),
+                        format!("use one of the allowed steps: {allowed}"),
+                    );
+                }
+                _ => {}
+            }
+        }
+        walk::walk_call_expression(self, it);
+    }
+
+    fn visit_identifier_reference(&mut self, it: &IdentifierReference<'a>) {
+        if self
+            .rules
+            .forbidden_apis
+            .iter()
+            .any(|f| f == it.name.as_str())
+        {
+            // SUI-SPEC-CHECK-API
+            self.push(
+                "SUI0003",
+                it.span.start,
+                format!("`{}` is forbidden", it.name),
+                None,
+                Some(it.name.to_string()),
+                "remove it; express state changes as statechart transitions and side effects as declared commands".into(),
+            );
+        }
+    }
+
+    fn visit_object_property(&mut self, it: &ObjectProperty<'a>) {
+        let name = match &it.key {
+            PropertyKey::StaticIdentifier(id) => Some(id.name.as_str()),
+            PropertyKey::StringLiteral(s) => Some(s.value.as_str()),
+            _ => None,
+        };
+        if let Some(name) = name {
+            if self.rules.forbidden_props.iter().any(|f| f == name) {
+                // SUI-SPEC-CHECK-PROP
+                self.push(
+                    "SUI0004",
+                    it.span.start,
+                    format!("property `{name}` is forbidden"),
+                    None,
+                    Some(name.to_string()),
+                    "express styling only with token-typed props (color(), space()); raw CSS is not allowed".into(),
+                );
+            }
+        }
+        walk::walk_object_property(self, it);
+    }
+}
+
+fn join_steps(steps: &[u32]) -> String {
+    steps
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn rules() -> Rules {
+        safeui_rules::parse(
+            "version: 1\npalette: [primary, surface]\nspace_steps: [0, 1, 2]\nforbidden_apis: [useEffect, setTimeout, document]\nforbidden_props: [style, className]\n",
+        )
+        .unwrap()
+    }
+
+    fn codes(src: &str) -> Vec<String> {
+        check_source("a.ts", src, &rules())
+            .into_iter()
+            .map(|d| d.code)
+            .collect()
+    }
+
+    #[test]
+    fn clean_source_passes() {
+        assert!(codes("const a = color('primary'); const b = space(2);").is_empty());
+    }
+
+    #[test]
+    fn color_outside_palette() {
+        // SUI-SPEC-CHECK-COLOR
+        let d = check_source("a.ts", "\n  color('hotpink');", &rules());
+        assert_eq!(d.len(), 1);
+        assert_eq!(d[0].code, "SUI0001");
+        assert_eq!((d[0].location.line, d[0].location.column), (2, 9));
+        assert_eq!(d[0].expected.as_deref(), Some("one of: primary, surface"));
+    }
+
+    #[test]
+    fn space_outside_scale() {
+        // SUI-SPEC-CHECK-SPACE
+        assert_eq!(codes("space(5);"), vec!["SUI0002"]);
+    }
+
+    #[test]
+    fn forbidden_apis() {
+        // SUI-SPEC-CHECK-API
+        assert_eq!(
+            codes("useEffect(() => {}); setTimeout(f, 1); document.title;"),
+            vec!["SUI0003", "SUI0003", "SUI0003"]
+        );
+    }
+
+    #[test]
+    fn forbidden_props() {
+        // SUI-SPEC-CHECK-PROP
+        assert_eq!(
+            codes("x({ style: 1, 'className': 2 });"),
+            vec!["SUI0004", "SUI0004"]
+        );
+    }
+
+    #[test]
+    fn syntax_errors_are_reported_and_stop_other_checks() {
+        // SUI-SPEC-CHECK-SYNTAX
+        let c = codes("color('hotpink'; ");
+        assert!(!c.is_empty() && c.iter().all(|x| x == "SUI0000"));
+    }
+}

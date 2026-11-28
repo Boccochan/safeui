@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/safeui-diag", "xtask"]
+members = ["crates/safeui-diag", "crates/safeui-rules", "crates/safeui-check", "crates/safeui-cli", "xtask"]
 
 [workspace.package]
 edition = "2021"
