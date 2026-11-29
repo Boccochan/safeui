@@ -6,6 +6,17 @@ import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve, join } from "node:path";
 
+// A file name for a state: readable prefix plus a hash, so long variant labels (many `when` atoms) stay under path limits.
+function fileName(label) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < label.length; i++) {
+    h ^= label.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  const short = label.replace(/[^\w-]/g, "_").slice(0, 60);
+  return label.length > 60 ? `${short}-${h.toString(16).padStart(8, "0")}` : short;
+}
+
 const [beforeP, afterP, diffP, checkP, outDir] = process.argv.slice(2);
 // Screens may use TypeScript type annotations; `safeui check` accepts them, so the renderers must too.
 const stripTypes = (src) => stripTypeScriptTypes(src, { mode: "strip" });
@@ -71,7 +82,7 @@ async function shoot(st, side, changes, name) {
 
 let sections = "";
 for (const g of [...groups.values()].sort((a, b) => `${a.machine}/${a.state}`.localeCompare(`${b.machine}/${b.state}`))) {
-  const name = `${g.machine}-${g.state}`.replace(/[^\w-]/g, "_");
+  const name = fileName(`${g.machine}-${g.state}`);
   const b = await shoot(g.before, "before", g.changes, name);
   const a = await shoot(g.after, "after", g.changes, name);
   const rows = g.changes.map((c) => `<li class="${c.change}${c.derived ? " derived" : ""}"><b>${esc(c.id)}</b> ${esc(c.change)}${c.derived ? " (follows parent)" : ""}</li>`).join("");
