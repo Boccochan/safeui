@@ -354,6 +354,37 @@ pub struct IslandSpec {
     pub tested: Option<String>,
 }
 
+/// A value as canonical JSON text (sorted keys, no spaces).
+pub fn json_of(v: &Value) -> String {
+    match v {
+        Value::Str(s) => {
+            let mut o = String::from("\"");
+            for c in s.chars() {
+                match c {
+                    '"' => o.push_str("\\\""),
+                    '\\' => o.push_str("\\\\"),
+                    '\n' => o.push_str("\\n"),
+                    c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+                    c => o.push(c),
+                }
+            }
+            o.push('"');
+            o
+        }
+        Value::Num(n) => format!("{n}"),
+        Value::Bool(b) => b.to_string(),
+        Value::Undef => "null".into(),
+        Value::Arr(xs) => format!("[{}]", xs.iter().map(json_of).collect::<Vec<_>>().join(",")),
+        Value::Obj(_, m) => format!(
+            "{{{}}}",
+            m.iter()
+                .map(|(k, v)| format!("{}:{}", json_of(&Value::Str(k.clone())), json_of(v)))
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct RouteDecl {
     pub path: String,
@@ -376,6 +407,10 @@ pub struct ResourceSpec {
     /// Failure kinds the contract names (`errors: { unauthorized: { recover: "login" } }`): kind -> the event
     /// that recovers from it (default: `load`). Empty means one generic `error`.
     pub errors: BTreeMap<String, Option<String>>,
+    /// The request the host makes: (method, path) (SUI-SPEC-M-MSW).
+    pub request: Option<(String, String)>,
+    /// What the server answers for each outcome: outcome -> (HTTP status, JSON body as canonical text).
+    pub responses: BTreeMap<String, (u32, String)>,
 }
 
 impl ResourceSpec {
@@ -1328,6 +1363,35 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         load: match o.get("load") {
                             Some(v) => Some(string(v, at)?),
                             None => None,
+                        },
+                        request: match o.get("request") {
+                            Some(Value::Obj(_, r)) => Some((
+                                string(field(r, "method", at)?, at)?,
+                                string(field(r, "path", at)?, at)?,
+                            )),
+                            Some(_) => return unsupported(at, "`request` is { method, path }"),
+                            None => None,
+                        },
+                        responses: match o.get("responses") {
+                            Some(Value::Obj(_, rs)) => {
+                                let mut out = BTreeMap::new();
+                                for (outcome, v) in rs {
+                                    let Value::Obj(_, r) = v else {
+                                        return unsupported(at, "a response is { status, body }");
+                                    };
+                                    let status = number(field(r, "status", at)?, at)?;
+                                    let body = r.get("body").map_or("null".to_string(), json_of);
+                                    out.insert(outcome.clone(), (status as u32, body));
+                                }
+                                out
+                            }
+                            Some(_) => {
+                                return unsupported(
+                                    at,
+                                    "`responses` is { outcome: { status, body } }",
+                                )
+                            }
+                            None => BTreeMap::new(),
                         },
                         concurrency: match o.get("concurrency") {
                             Some(v) => {

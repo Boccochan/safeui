@@ -64,7 +64,7 @@ pub fn load_rules(path: &Path) -> Result<Rules, String> {
 }
 
 fn run(args: Vec<String>) -> Result<u8, String> {
-    let usage = "usage: safeui <check|explain|rules|components|trust|ledger-template|mcp> ...";
+    let usage = "usage: safeui <check|explain|rules|components|trust|ledger-template|msw|mcp> ...";
     let (cmd, rest) = args.split_first().ok_or(usage)?;
     let opts = parse_flags(rest.to_vec())?;
     let rules_path = || opts.rules.clone().ok_or("--rules <file> is required");
@@ -135,6 +135,23 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             let rules = load_rules(&rules_path()?)?;
             let (diags, _) = check_paths(&rules, &opts.paths)?;
             println!("{}", ledger::template(&diags, &read_texts(&opts.paths)?));
+            Ok(0)
+        }
+        "msw" => {
+            let mut files = Vec::new();
+            for p in &opts.paths {
+                collect(Path::new(p), &mut files);
+            }
+            files.sort();
+            files.dedup();
+            for f in &files {
+                let source = std::fs::read_to_string(f)
+                    .map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+                println!(
+                    "{}",
+                    safeui_check::msw_module(&f.to_string_lossy().replace('\\', "/"), &source)
+                );
+            }
             Ok(0)
         }
         "trust" => {

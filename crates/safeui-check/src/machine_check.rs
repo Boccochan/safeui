@@ -1676,6 +1676,72 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 );
             }
         }
+        // SUI0145 / SUI0146: the request contract is complete and its statuses make sense (SUI-SPEC-M-MSW)
+        match (&spec.request, spec.responses.is_empty()) {
+            (None, false) => emit(
+                "SUI0145",
+                Severity::Error,
+                m.offset,
+                format!("resource `{res}` lists `responses` but no `request`"),
+                format!("add request: {{ method: \"GET\", path: \"/api/{res}\" }}"),
+                vec![],
+            ),
+            (Some((method, path)), _) => {
+                if !matches!(method.as_str(), "GET" | "POST" | "PUT" | "PATCH" | "DELETE")
+                    || !path.starts_with('/')
+                {
+                    emit(
+                        "SUI0145",
+                        Severity::Error,
+                        m.offset,
+                        format!("resource `{res}`: request `{method} {path}` needs a method (GET, POST, PUT, PATCH, DELETE) and a path starting with `/`"),
+                        "write request: { method: \"GET\", path: \"/api/items\" }".into(),
+                        vec![],
+                    );
+                }
+                for outcome in spec.states() {
+                    if matches!(outcome.as_str(), "idle" | "loading" | "timeout") {
+                        continue; // no answer: not started, in flight, never arrives
+                    }
+                    match spec.responses.get(&outcome) {
+                        None => emit(
+                            "SUI0145",
+                            Severity::Error,
+                            m.offset,
+                            format!("resource `{res}` declares a request but no response for the outcome `{outcome}`"),
+                            format!("add responses: {{ \"{outcome}\": {{ status: {}, body: ... }} }}", if outcome.starts_with("error") { 500 } else { 200 }),
+                            vec![],
+                        ),
+                        Some((status, _)) => {
+                            let good = if outcome.starts_with("error") { (400..=599).contains(status) } else { (200..=299).contains(status) };
+                            if !good {
+                                emit(
+                                    "SUI0146",
+                                    Severity::Error,
+                                    m.offset,
+                                    format!("resource `{res}`: the outcome `{outcome}` answers with status {status}, which does not fit it"),
+                                    "ok and empty answer 2xx; failures answer 4xx or 5xx".into(),
+                                    vec![],
+                                );
+                            }
+                        }
+                    }
+                }
+                for outcome in spec.responses.keys() {
+                    if !spec.states().contains(outcome) {
+                        emit(
+                            "SUI0145",
+                            Severity::Error,
+                            m.offset,
+                            format!("resource `{res}` has a response for `{outcome}`, which is not one of its outcomes"),
+                            format!("outcomes: {}", spec.states().join(", ")),
+                            vec![],
+                        );
+                    }
+                }
+            }
+            (None, true) => {}
+        }
         // SUI0139: a button that starts the request is shown while it is already in flight
         if let Some(ev) = &spec.load {
             for (name, s) in &m.states {

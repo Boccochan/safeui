@@ -2718,3 +2718,53 @@ fn routes_have_bounded_titles_and_redirects_that_end_at_a_page() {
         run_ex(&looped)
     );
 }
+
+#[test]
+fn a_request_contract_is_complete_and_generates_msw_handlers() {
+    // SUI-SPEC-M-MSW
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a missing outcome
+    let missing = src.replace("        empty: { status: 200, body: { items: [] } },\n", "");
+    assert!(
+        run_ex(&missing)
+            .iter()
+            .any(|d| d.code == "SUI0145" && d.message.contains("`empty`")),
+        "{:?}",
+        run_ex(&missing)
+    );
+    // a status that does not fit
+    let wrong = src.replace("ok: { status: 200,", "ok: { status: 500,");
+    assert!(
+        run_ex(&wrong).iter().any(|d| d.code == "SUI0146"),
+        "{:?}",
+        run_ex(&wrong)
+    );
+    // an outcome the resource does not have
+    let extra = src.replace(
+        "\"error.network\": { status: 503,",
+        "\"error.gone\": { status: 410, body: {} },\n        \"error.network\": { status: 503,",
+    );
+    assert!(
+        run_ex(&extra)
+            .iter()
+            .any(|d| d.code == "SUI0145" && d.message.contains("error.gone")),
+        "{:?}",
+        run_ex(&extra)
+    );
+    // bad method
+    let method = src.replace("method: \"GET\"", "method: \"FETCH\"");
+    assert!(run_ex(&method).iter().any(|d| d.code == "SUI0145"));
+    // the generated module is deterministic and carries the contract
+    let a = safeui_check::msw_module("todo-resource.ts", &src);
+    assert_eq!(a, safeui_check::msw_module("todo-resource.ts", &src));
+    assert!(a.contains("http.get(\"/api/todos\""), "{a}");
+    assert!(
+        a.contains("\"ok\": [200, {\"items\":[\"Buy milk\",\"Call Ann\",\"Pay rent\"]}]"),
+        "{a}"
+    );
+    assert!(a.contains("\"error.unauthorized\": [401,"), "{a}");
+    assert!(!a.contains("timeout"), "timeout has no answer");
+}

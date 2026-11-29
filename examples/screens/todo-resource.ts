@@ -13,6 +13,13 @@ const todoResource = machine({
   resources: {
     todos: resource({
       load: "load",
+      request: { method: "GET", path: "/api/todos" },
+      responses: {
+        ok: { status: 200, body: { items: ["Buy milk", "Call Ann", "Pay rent"] } },
+        empty: { status: 200, body: { items: [] } },
+        "error.unauthorized": { status: 401, body: { error: "session expired" } },
+        "error.network": { status: 503, body: { error: "unavailable" } },
+      },
       retry: { max: 2 },
       errors: { unauthorized: { recover: "login" }, network: {} },
     }),
