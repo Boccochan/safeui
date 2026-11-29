@@ -866,3 +866,43 @@ test("SUI-SPEC-M-ROUTE-GUARD: matchRoute evaluates the guard with the current co
   assert.equal(matchRoute(m, "/admin", { role: "member" })?.state, "login");
   assert.equal(matchRoute(m, "/admin", { role: "admin" })?.state, "admin");
 });
+
+test("SUI-SPEC-M-ORDERING: every declared policy keeps stale answers from overwriting newer ones", async () => {
+  const { resource, exploreOrderings } = await import("./index.ts");
+  const mk = (concurrency?: "latest" | "cancel" | "queue" | "ignore") =>
+    machine({
+      id: "a",
+      initial: "s",
+      resources: { data: resource({ load: "load", ...(concurrency ? { concurrency } : {}) }) },
+      states: { s: { view: stack({ id: "r", gap: space(0), children: [] }), on: { load: "s" } } },
+    }) as unknown as Machine<string, string>;
+  for (const p of ["latest", "cancel", "queue", "ignore"] as const) {
+    const r = exploreOrderings(mk(p));
+    assert.deepEqual(r.violations, [], p);
+    assert.ok(r.runs > 20, `${p}: ${r.runs} runs`);
+  }
+  // without a policy the result depends on which answer arrives first: the exploration says so
+  const none = exploreOrderings(mk());
+  assert.ok(none.violations.length > 0 && none.violations[0]!.includes("no concurrency policy"), JSON.stringify(none.violations.slice(0, 2)));
+});
+
+test("SUI-SPEC-M-ORDERING: the policies drive the request and cancel ports", async () => {
+  const { createApp, resource } = await import("./index.ts");
+  const run = (concurrency: "latest" | "cancel" | "queue" | "ignore") => {
+    const m = machine({
+      id: "a",
+      initial: "s",
+      resources: { data: resource({ load: "load", concurrency }) },
+      states: { s: { view: stack({ id: "r", gap: space(0), children: [] }), on: { load: "s" } } },
+    }) as unknown as Machine<string, string>;
+    const log: string[] = [];
+    const app = createApp(m, { mount: () => {}, update: () => {} }, { setTimer: () => 0, clearTimer: () => {}, request: (_r, _e, s) => void log.push(`req${s}`), cancel: (_r, s) => void log.push(`cancel${s}`) });
+    app.dispatch("load");
+    app.dispatch("load");
+    return log;
+  };
+  assert.deepEqual(run("latest"), ["req1", "req2"]);
+  assert.deepEqual(run("cancel"), ["req1", "cancel1", "req2"]);
+  assert.deepEqual(run("queue"), ["req1"]);
+  assert.deepEqual(run("ignore"), ["req1"]);
+});
