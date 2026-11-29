@@ -1,0 +1,42 @@
+// M3 + M4: a list that comes from the network. The checker lays the screen out for loading, empty, every
+// list length when ok, error (two kinds, each with its own recovery) and timeout.
+const names = ["Buy milk", "Call Ann", "Pay rent", "Walk dog", "Book trip"];
+const note = (id, content, value) =>
+  text({ id, content, cols: 28, color: color("text"), when: { key: "todos", is: "equals", value } });
+const retry = (id, label, onPress, value) =>
+  button({ id, label, onPress, when: { key: "todos", is: "equals", value } });
+const todoResource = machine({
+  id: "todo-resource",
+  initial: "list",
+  context: { count: t.int({ value: 0, min: 0, max: 5 }) },
+  resources: {
+    todos: resource({
+      load: "load",
+      retry: { max: 2 },
+      errors: { unauthorized: { recover: "login" }, network: {} },
+    }),
+  },
+  states: {
+    list: {
+      view: stack({
+        id: "root", padding: space(4), gap: space(2),
+        children: [
+          text({ id: "title", content: "Todos", variant: "heading" }),
+          note("loading", "Loading...", "loading"),
+          list({
+            id: "items", resource: "todos", count: "count", max: 5, gap: space(1),
+            item: (i) => text({ id: `todo-${i}`, content: names[i], cols: 12 }),
+            empty: text({ id: "empty", content: "Nothing to do", cols: 14, color: color("text") }),
+          }),
+          note("err-net", "Could not reach the server", "error.network"),
+          note("err-auth", "Please sign in again", "error.unauthorized"),
+          note("timeout", "The server is too slow", "timeout"),
+          retry("retry-net", "Retry", "load", "error.network"),
+          retry("login", "Sign in", "login", "error.unauthorized"),
+          retry("retry-timeout", "Retry", "load", "timeout"),
+        ],
+      }),
+      on: { load: "list", login: "list" },
+    },
+  },
+});

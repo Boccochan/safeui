@@ -200,11 +200,16 @@ var list = function (p, at) {
   if (typeof p.count !== "string") throw new Error("list: count must name an int key in context");
   var gate = function (node, cond) { return Object.assign({}, node, { when: node.when ? { all: [node.when, cond] } : cond }); };
   var kids = [];
-  for (var i = 0; i < max; i++) kids.push(gate(p.item(i), { key: p.count, is: "atLeast", n: i + 1 }));
-  if (p.empty) kids.push(gate(p.empty, { key: p.count, is: "atMost", n: 0 }));
+  var ok = p.resource ? { key: p.resource, is: "equals", value: "ok" } : null;
+  var none = p.resource ? { key: p.resource, is: "equals", value: "empty" } : { key: p.count, is: "atMost", n: 0 };
+  for (var i = 0; i < max; i++) {
+    var more = { key: p.count, is: "atLeast", n: i + 1 };
+    kids.push(gate(p.item(i), ok ? { all: [ok, more] } : more));
+  }
+  if (p.empty) kids.push(gate(p.empty, none));
   var r = Object.assign({ kind: "stack" }, p, { children: kids });
   r.listCount = p.count; r.listMax = max;
-  delete r.item; delete r.empty; delete r.count; delete r.max;
+  delete r.item; delete r.empty; delete r.count; delete r.max; delete r.resource;
   if (at !== undefined) r._at = at;
   return r;
 };
