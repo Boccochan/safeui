@@ -60,6 +60,14 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
         next = r.ctx;
       }
       ctx = withDerived(m, next);
+    } else if ("environment" in step) {
+      for (const [k, v] of Object.entries(step.environment)) {
+        const spec = m.environment?.[k];
+        if (spec === undefined) return fail(n, `\`${k}\` is not an environment key of this machine`);
+        if (!spec.options.includes(v)) return fail(n, `\`${v}\` is not a value of the environment key \`${k}\``);
+        ctx = { ...ctx, [k]: v };
+      }
+      ctx = withDerived(m, ctx);
     } else if ("tick" in step) {
       elapsed += step.tick;
       const after = m.states[state]!.after;

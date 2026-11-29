@@ -1592,7 +1592,10 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             .values()
             .chain(s.guards.values().flatten().map(|b| &b.set))
         {
-            for key in set.keys().filter(|k| m.resources.contains_key(*k)) {
+            for key in set
+                .keys()
+                .filter(|k| m.resources.contains_key(*k) || m.environment.contains(*k))
+            {
                 emit(
                     "SUI0123",
                     Severity::Error,

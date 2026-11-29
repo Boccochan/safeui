@@ -71,6 +71,7 @@ export type ScenarioStep =
   | { readonly press: string; readonly arg?: string | number }
   | { readonly respond: string; readonly as?: string; readonly with?: Readonly<Record<string, string | number>> }
   | { readonly tick: number }
+  | { readonly environment: Readonly<Record<string, string>> }
   | {
       readonly expect: {
         readonly state?: string;
@@ -90,6 +91,8 @@ export type Machine<S extends string, E extends string> = {
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   /** Environment-owned states (network, time): every state that shows one must render all of them. */
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  /** Keys the environment owns (connectivity, role, feature flags): choices nothing in the app sets (SUI-SPEC-M-ENVIRONMENT). */
+  readonly environment?: Readonly<Record<string, ChoiceSpec>>;
   /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
   readonly routes?: readonly { readonly path: string; readonly state: string }[];
   /** The state an unknown URL shows. */
@@ -242,11 +245,13 @@ export const initialContext = (m: {
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  readonly environment?: Readonly<Record<string, ChoiceSpec>>;
 }): Context =>
   withDerived(
     m,
     Object.fromEntries([
       ...Object.keys(m.resources ?? {}).map((k) => [k, "idle"] as const),
+      ...Object.entries(m.environment ?? {}).map(([k, v]) => [k, v.value] as const),
       ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options[0] ?? ""] as const),
       ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),
     ]),

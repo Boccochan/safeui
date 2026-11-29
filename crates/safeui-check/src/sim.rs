@@ -33,6 +33,8 @@ pub enum Step {
     },
     /// Time passes (milliseconds).
     Tick(f64),
+    /// The environment changes (the network drops, the role changes, a flag flips).
+    Environment(BTreeMap<String, String>),
     Expect(Expect),
 }
 
@@ -62,6 +64,7 @@ fn describe(s: &Step) -> String {
             resource, outcome, ..
         } => format!("{resource} answers {outcome}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
+        Step::Environment(_) => "environment changes".into(),
         Step::Expect(_) => "expect".into(),
     }
 }
@@ -271,6 +274,19 @@ impl Sim<'_> {
                 self.recompute_derived();
                 Ok(())
             }
+            Step::Environment(vals) => {
+                for (k, v) in vals {
+                    if !self.m.environment.contains(k) {
+                        return Err(format!("`{k}` is not an environment key of this machine"));
+                    }
+                    if !self.m.choices[k].options.contains(v) {
+                        return Err(format!("`{v}` is not a value of the environment key `{k}`"));
+                    }
+                    self.ctx.insert(k.clone(), v.clone());
+                }
+                self.recompute_derived();
+                Ok(())
+            }
             Step::Tick(ms) => {
                 self.elapsed += ms;
                 if let Some((after, _)) = self.m.states[&self.state].after.clone() {
@@ -418,6 +434,14 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     outcome: so.get("as").and_then(text).unwrap_or_else(|| "ok".into()),
                     with,
                 }
+            } else if let Some(Value::Obj(_, e)) = so.get("environment") {
+                let mut vals = BTreeMap::new();
+                for (k, v) in e {
+                    if let Some(t) = text(v) {
+                        vals.insert(k.clone(), t);
+                    }
+                }
+                Step::Environment(vals)
             } else if let Some(t) = so.get("tick") {
                 match t {
                     Value::Num(n) if *n >= 0.0 => Step::Tick(*n),

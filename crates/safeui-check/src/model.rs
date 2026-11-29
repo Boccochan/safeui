@@ -595,6 +595,8 @@ pub struct Machine {
     /// Resource keys (SUI-SPEC-M-RESOURCE): choices over `ResourceSpec::states` that the environment owns.
     pub resources: BTreeMap<String, ResourceSpec>,
     /// Scripts of what the user and the environment do, with expectations (SUI-SPEC-M-SCENARIO).
+    /// Keys the environment owns (connectivity, role, feature flags): choices nothing in the app can set.
+    pub environment: std::collections::BTreeSet<String>,
     pub scenarios: Vec<crate::sim::Scenario>,
     /// URL patterns that lead to states (SUI-SPEC-M-ROUTE): (path, state).
     pub routes: Vec<RouteDecl>,
@@ -1376,6 +1378,36 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(_) => return unsupported(at, "`resources` must be an object of resource({ ... })"),
         None => {}
     }
+    let mut environment = std::collections::BTreeSet::new();
+    match m.get("environment") {
+        Some(Value::Obj(_, e)) => {
+            for (k, v) in e {
+                let Value::Obj(_, o) = v else {
+                    return unsupported(at, "an environment key is choice({ value, options })");
+                };
+                let Value::Arr(opts) = field(o, "options", at)? else {
+                    return unsupported(at, "`options` must be an array of strings");
+                };
+                let spec = ChoiceSpec {
+                    initial: string(field(o, "value", at)?, at)?,
+                    options: opts
+                        .iter()
+                        .map(|x| string(x, at))
+                        .collect::<Result<_, _>>()?,
+                };
+                context.insert(k.clone(), spec.initial.clone());
+                choices.insert(k.clone(), spec);
+                environment.insert(k.clone());
+            }
+        }
+        Some(_) => {
+            return unsupported(
+                at,
+                "`environment` must be an object of choice({ value, options })",
+            )
+        }
+        None => {}
+    }
     let scenarios = match m.get("scenarios") {
         Some(v) => crate::sim::parse(v, at)?,
         None => Vec::new(),
@@ -1414,6 +1446,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         derived,
         resources,
         scenarios,
+        environment,
         routes,
         not_found,
         states: out,

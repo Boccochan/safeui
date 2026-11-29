@@ -2624,3 +2624,53 @@ fn islands_are_trusted_through_a_contract_and_counted() {
         ("map", Some("tests/map.contract.ts"))
     );
 }
+
+#[test]
+fn environment_keys_are_owned_by_the_environment_and_scripted_by_scenarios() {
+    // SUI-SPEC-M-ENVIRONMENT
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // the offline banner is laid out in both values of `online`
+    let l = safeui_check::machine_layouts("todo-resource.ts", &src, &rules);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(l.iter().any(|s| has(s, "offline")) && l.iter().any(|s| !has(s, "offline")));
+    // the app cannot set an environment key
+    let set = src.replace(
+        "login: \"list\" }",
+        "login: { to: \"list\", set: { online: \"online\" } } }",
+    );
+    assert!(
+        run_ex(&set)
+            .iter()
+            .any(|d| d.code == "SUI0123" && d.message.contains("online")),
+        "{:?}",
+        run_ex(&set)
+    );
+    // a scenario cannot invent a value or a key
+    let bad_value = src.replace(
+        "{ environment: { online: \"offline\" } }",
+        "{ environment: { online: \"flaky\" } }",
+    );
+    assert!(
+        run_ex(&bad_value)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("not a value")),
+        "{:?}",
+        run_ex(&bad_value)
+    );
+    let bad_key = src.replace(
+        "{ environment: { online: \"offline\" } }",
+        "{ environment: { wifi: \"off\" } }",
+    );
+    assert!(
+        run_ex(&bad_key)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("not an environment key")),
+        "{:?}",
+        run_ex(&bad_key)
+    );
+}
