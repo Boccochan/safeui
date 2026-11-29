@@ -357,7 +357,12 @@ pub struct IslandSpec {
 #[derive(Debug, Clone, PartialEq)]
 pub struct RouteDecl {
     pub path: String,
+    /// The state it shows; empty for a redirect.
     pub state: String,
+    /// Another route path this one sends the user to (SUI-SPEC-M-ROUTE-EXTRAS).
+    pub redirect: Option<String>,
+    /// The page title while the route is shown (1..=60 characters).
+    pub title: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1419,9 +1424,24 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 let Value::Obj(_, o) = it else {
                     return unsupported(at, "a route is { path, state }");
                 };
+                let redirect = match o.get("redirect") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                };
                 routes.push(RouteDecl {
                     path: string(field(o, "path", at)?, at)?,
-                    state: string(field(o, "state", at)?, at)?,
+                    state: match (o.get("state"), &redirect) {
+                        (Some(v), _) => string(v, at)?,
+                        (None, Some(_)) => String::new(),
+                        (None, None) => {
+                            return unsupported(at, "a route needs `state` (or `redirect`)")
+                        }
+                    },
+                    redirect,
+                    title: match o.get("title") {
+                        Some(v) => Some(string(v, at)?),
+                        None => None,
+                    },
                 });
             }
         }

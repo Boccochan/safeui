@@ -20,6 +20,8 @@ export type Ports = {
   clearTimer(handle: unknown): void;
   /** The URL should now be `url` (history port). */
   navigate?(url: string): void;
+  /** The page title should now be `title` (SUI-SPEC-M-ROUTE-EXTRAS). */
+  setTitle?(title: string): void;
   /** A resource's request started: the host performs it and later calls `respond`. */
   request?(resource: string, event: string): void;
 };
@@ -62,7 +64,7 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
     }
   };
   const urlOf = (): string | undefined => {
-    const r = (m.routes ?? []).find((x) => x.state === state);
+    const r = (m.routes ?? []).find((x) => "state" in x && x.state === state);
     return r === undefined ? undefined : printRoute(r, ctx);
   };
   const apply = (next: { readonly state: string; readonly ctx: Context }, silent = false): void => {
@@ -75,6 +77,8 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       arm();
       const u = urlOf();
       if (!silent && u !== undefined) ports.navigate?.(u);
+      const title = (m.routes ?? []).find((x) => "state" in x && x.state === state);
+      if (title !== undefined && "title" in title && title.title !== undefined) ports.setTitle?.(title.title);
     } else {
       const ch = changedKeys(prev, ctx);
       if (ch.length > 0) driver.update(ctx, ch);

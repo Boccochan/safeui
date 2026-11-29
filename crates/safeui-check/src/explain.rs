@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0144",
+        title: "a page title is missing or out of bounds",
+        why: "Every page (route) has a title of 1 to 60 characters once any route has one: it is what the browser tab, history and screen readers announce when the route changes.",
+        bad: "{ path: \"/about\", state: \"about\" } while other routes have `title`",
+        good: "{ path: \"/about\", state: \"about\", title: \"About us\" }",
+    },
+    Explanation {
         code: "SUI0141",
         title: "a route is malformed",
         why: "A route path starts with `/`, has no empty segments, names each `:param` once, and every param is a bounded key of `context` (int, choice or t.text with maxLen) so every URL it can produce is known. A route leads to a state that exists.",
@@ -406,10 +413,11 @@ mod tests {
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
-            "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

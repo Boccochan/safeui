@@ -597,17 +597,17 @@ test("SUI-SPEC-M-SCENARIO: runScenario reports the failing step", async () => {
 test("SUI-SPEC-M-ROUTE: printRoute and matchRoute are inverse over the declared domain", async () => {
   const { matchRoute, printRoute } = await import("./index.ts");
   const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/routed-shop.ts", import.meta.url))))[0]!;
-  const detail = m.routes![1]!;
+  const detail = m.routes![2]!;
   for (let id = 1; id <= 20; id++) {
     const url = printRoute(detail, { id: String(id) });
     assert.equal(url, `/items/${id}`);
-    assert.deepEqual(matchRoute(m, url), { state: "detail", ctx: { id: String(id) } });
+    assert.deepEqual(matchRoute(m, url), { state: "detail", ctx: { id: String(id) }, title: "Item" });
   }
   assert.equal(matchRoute(m, "/items/007")?.state, "missing", "non-canonical integers are not accepted");
   assert.equal(matchRoute(m, "/items/21")?.state, "missing", "out of range");
-  assert.deepEqual(matchRoute(m, "/shop/sale?x=1#top"), { state: "tabs", ctx: { tab: "sale" } });
+  assert.deepEqual(matchRoute(m, "/shop/sale?x=1#top"), { state: "tabs", ctx: { tab: "sale" }, title: "Shop tabs" });
   assert.equal(matchRoute(m, "/nope")?.state, "missing");
-  assert.deepEqual(matchRoute(m, "/"), { state: "home", ctx: {} });
+  assert.deepEqual(matchRoute(m, "/"), { state: "home", ctx: {}, title: "Shop" });
 });
 
 // --- compiled client (SUI-SPEC-M-COMPILE) ---
@@ -844,4 +844,17 @@ test("SUI-SPEC-M-VISUAL-STYLE: the computed-style baseline is a sorted map of st
   assert.ok(keys.length > 100, `${keys.length} states`);
   assert.deepEqual(keys, [...keys].sort((x, y) => (x < y ? -1 : 1)));
   for (const h of Object.values(b)) assert.match(h, /^[0-9a-f]{8}$/);
+});
+
+test("SUI-SPEC-M-ROUTE-EXTRAS: redirects are followed and titles reach the setTitle port", async () => {
+  const { matchRoute, createApp } = await import("./index.ts");
+  const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/routed-shop.ts", import.meta.url))))[0]!;
+  assert.deepEqual(matchRoute(m, "/home"), { state: "home", ctx: {}, title: "Shop" });
+  assert.equal(matchRoute(m, "/items/3")?.title, "Item");
+  const titles: string[] = [];
+  const { driver } = recorder();
+  const tm = fakeTimers();
+  const app = createApp(m, driver, { ...tm.ports, setTitle: (t) => void titles.push(t) });
+  app.dispatch("open");
+  assert.deepEqual(titles, ["Item"]);
 });
