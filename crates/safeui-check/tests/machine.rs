@@ -3207,3 +3207,61 @@ machine({ id: "m", initial: "a",
         .iter()
         .any(|x| x.code == "SUI0123" && x.message.contains("sx")));
 }
+
+#[test]
+fn keyboard_shortcuts_are_normalised_checked_and_scriptable() {
+    // SUI-SPEC-M-KEYS
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let view = |extra: &str, keys: &str| {
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", context: {{ n: t.int({{ value: 0, min: 0, max: 5 }}) }}, scenarios: [{{ name: \"keys\", steps: [{{ key: \"Ctrl+Z\" }}, {{ expect: {{ ctx: {{ n: \"1\" }} }} }}] }}], states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [button({{ id: \"b\", label: \"Go\", onPress: \"go\" }}){extra}] }}), keys: {{ {keys} }}, on: {{ go: \"a\", undo: {{ to: \"a\", set: {{ n: \"+1\" }} }} }} }} }} }});"
+        )
+    };
+    let ok = view("", "\"ctrl+z\": \"undo\", Delete: \"go\"");
+    assert!(
+        check_source("m.ts", &ok, &rules).is_empty(),
+        "{:?}",
+        check_source("m.ts", &ok, &rules)
+    );
+    // not a chord
+    let bad = view("", "\"ctrl+zz\": \"undo\"");
+    assert!(check_source("m.ts", &bad, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0163" && d.message.contains("not a key")));
+    let bad_mod = view("", "\"super+z\": \"undo\"");
+    assert!(check_source("m.ts", &bad_mod, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0163" && d.message.contains("not a modifier")));
+    // a bare letter while an input is on screen would fire while typing
+    let typing = view(
+        ", input({ id: \"i\", label: \"Name\", bind: \"k\", onInput: \"go\" })",
+        "\"d\": \"go\", \"ctrl+z\": \"undo\"",
+    )
+    .replace("context: {", "context: { k: \"\",");
+    assert!(
+        check_source("m.ts", &typing, &rules)
+            .iter()
+            .any(|d| d.code == "SUI0163" && d.message.contains("while the user types")),
+        "{:?}",
+        check_source("m.ts", &typing, &rules)
+    );
+    // an event the state does not handle
+    let dead = view("", "\"ctrl+z\": \"undo\", \"ctrl+y\": \"redo\"");
+    assert!(check_source("m.ts", &dead, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0164" && d.message.contains("redo")));
+    // two spellings of one chord
+    let dup = view("", "\"ctrl+z\": \"undo\", \"Z+ctrl\": \"go\"");
+    assert!(
+        check_source("m.ts", &dup, &rules)
+            .iter()
+            .any(|d| d.code == "SUI0105" || d.code == "SUI0163"),
+        "{:?}",
+        check_source("m.ts", &dup, &rules)
+    );
+    // the scenario presses an unbound chord
+    let unbound = ok.replace("key: \"Ctrl+Z\"", "key: \"ctrl+q\"");
+    assert!(check_source("m.ts", &unbound, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0140" && d.message.contains("no shortcut")));
+}

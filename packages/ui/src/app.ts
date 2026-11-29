@@ -5,6 +5,7 @@ import { applyAfter, applyEvent, applyInput, applyToggle, initialContext, withDe
 import { compileView, type Compiled } from "./compile.ts";
 import { defaultTheme, type Theme } from "./render.ts";
 import { matchRoute, printRoute } from "./route.ts";
+import { chordOf, normalizeChord } from "./keys.ts";
 import { resourceStates } from "./scenario.ts";
 
 /** What shows a state: the DOM in a browser, a recorder in tests. */
@@ -39,6 +40,8 @@ export type App = {
   toggle(key: string): void;
   /** The environment answers the request in flight. */
   respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>, seq?: number): void;
+  /** A keyboard chord was pressed (`ctrl+z`): runs the current state's shortcut, if it has one. Returns whether one ran. */
+  key(chord: string): boolean;
   /** The environment changed `key` (the network dropped, the role changed). */
   environment(key: string, value: string): void;
   /** The browser went to `url` (back/forward, a link, the first load). */
@@ -131,6 +134,14 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       for (const [k, v] of Object.entries(values)) next = { ...next, [k]: String(v) };
       apply({ state, ctx: withDerived(m, next) });
     },
+    key(chord) {
+      const norm = normalizeChord(chord);
+      if (norm === undefined) return false;
+      const ev = Object.entries(m.states[state]!.keys ?? {}).find(([c]) => normalizeChord(c) === norm)?.[1];
+      if (ev === undefined || m.states[state]!.on[ev] === undefined) return false;
+      app.dispatch(ev);
+      return true;
+    },
     environment(key, value) {
       const spec = m.environment?.[key];
       if (spec === undefined || !spec.options.includes(value)) return;
@@ -204,6 +215,16 @@ export function domDriver(
   };
   root.addEventListener("pointerup", endDrag);
   root.addEventListener("pointercancel", endDrag);
+  // keyboard shortcuts of the current state; plain keys are ignored while the user types in an input
+  const doc = (root as { ownerDocument?: { addEventListener(type: string, fn: (e: unknown) => void): void } }).ownerDocument;
+  doc?.addEventListener("keydown", (e) => {
+    const ev = e as { key: string; ctrlKey?: boolean; shiftKey?: boolean; altKey?: boolean; metaKey?: boolean; target?: { tagName?: string }; preventDefault(): void };
+    const chord = chordOf(ev);
+    if (chord === undefined) return;
+    const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(ev.target?.tagName ?? "");
+    if (typing && !chord.includes("+") && chord.length === 1) return;
+    if (app().key(chord)) ev.preventDefault();
+  });
   root.addEventListener("input", (e) => {
     const inp = hit(e, "[data-safeui-bind]");
     if (inp && inp.value !== undefined) {

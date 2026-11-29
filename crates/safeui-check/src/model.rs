@@ -602,6 +602,68 @@ pub struct UpdateSpec {
     pub fn_id: u32,
 }
 
+/// Named keys a chord may use, in their canonical spelling.
+pub const NAMED_KEYS: [&str; 14] = [
+    "Enter",
+    "Escape",
+    "Delete",
+    "Backspace",
+    "Tab",
+    "Space",
+    "ArrowUp",
+    "ArrowDown",
+    "ArrowLeft",
+    "ArrowRight",
+    "Home",
+    "End",
+    "PageUp",
+    "PageDown",
+];
+
+/// Canonical form of a keyboard chord: modifiers in the order ctrl, shift, alt, meta, then the key (one character,
+/// lower case, or a named key). `Err` says what is wrong.
+pub fn normalize_chord(s: &str) -> Result<String, String> {
+    let parts: Vec<&str> = s.split('+').collect();
+    let (key, mods) = parts.split_last().ok_or("empty chord")?;
+    let mut seen = [false; 4];
+    for m in mods {
+        let i = match m.to_ascii_lowercase().as_str() {
+            "ctrl" => 0,
+            "shift" => 1,
+            "alt" => 2,
+            "meta" => 3,
+            other => {
+                return Err(format!(
+                    "`{other}` is not a modifier (ctrl, shift, alt, meta)"
+                ))
+            }
+        };
+        if seen[i] {
+            return Err(format!("the modifier `{m}` is repeated"));
+        }
+        seen[i] = true;
+    }
+    let key = if key.chars().count() == 1 {
+        key.to_lowercase()
+    } else if let Some(n) = NAMED_KEYS.iter().find(|n| n.eq_ignore_ascii_case(key)) {
+        (*n).to_string()
+    } else {
+        return Err(format!(
+            "`{key}` is not a key (one character, or one of {})",
+            NAMED_KEYS.join(", ")
+        ));
+    };
+    let mut out = String::new();
+    for (i, name) in ["ctrl", "shift", "alt", "meta"].iter().enumerate() {
+        if seen[i] {
+            out.push_str(name);
+            out.push('+');
+        }
+    }
+    out.push_str(&key);
+    Ok(out)
+}
+
 fn parse_update(u: &BTreeMap<String, Value>, at: u32) -> Result<UpdateSpec, Unsupported> {
     let keys = |name: &str| -> Result<Vec<String>, Unsupported> {
         match field(u, name, at)? {
@@ -755,6 +817,9 @@ pub struct State {
     pub guards: BTreeMap<String, Vec<Branch>>,
     /// event -> the whole-store reducer of the transition (when it is not guarded).
     pub updates: BTreeMap<String, UpdateSpec>,
+    /// Keyboard shortcuts of the state: normalised chord -> event (SUI-SPEC-M-KEYS). A chord that does not parse is
+    /// kept as written and reported by the checker.
+    pub keys: BTreeMap<String, String>,
     /// `with: { stage: 4 }`: what the state guarantees about ints/choices (restricts the checked variants).
     pub invariants: BTreeMap<String, Inv>,
     /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
@@ -1427,6 +1492,23 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 sets,
                 guards,
                 updates,
+                keys: match sm.get("keys") {
+                    Some(Value::Obj(_, k)) => {
+                        let mut out = BTreeMap::new();
+                        for (chord, ev) in k {
+                            let norm = normalize_chord(chord).unwrap_or_else(|_| chord.clone());
+                            if out.insert(norm.clone(), string(ev, *sat)?).is_some() {
+                                return unsupported(
+                                    *sat,
+                                    "two spellings of one shortcut (chords are case-insensitive and modifier order does not matter)",
+                                );
+                            }
+                        }
+                        out
+                    }
+                    Some(_) => return unsupported(*sat, "`keys` is { chord: event }"),
+                    None => BTreeMap::new(),
+                },
                 invariants: match sm.get("with") {
                     Some(Value::Obj(_, w)) => parse_invariants(w, *sat)?,
                     Some(_) => return unsupported(*sat, "`with` must be an object"),
