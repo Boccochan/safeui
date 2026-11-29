@@ -501,3 +501,10 @@ test("SUI-SPEC-M-BOUNDARY: input values are validated against the declared schem
   assert.equal(acceptValue(m, "free", "anything"), "anything");
   assert.equal(applyInput(c0, "name", "ann", m).ok, "yes");
 });
+
+test("SUI-SPEC-M-RESOURCE: a resource starts idle", async () => {
+  const { resource, initialContext, RESOURCE_STATES } = await import("./index.ts");
+  const m = machine({ id: "s", initial: "a", resources: { todos: resource() }, states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } } });
+  assert.equal(initialContext(m).todos, "idle");
+  assert.deepEqual([...RESOURCE_STATES], ["idle", "loading", "empty", "ok", "error", "timeout"]);
+});

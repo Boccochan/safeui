@@ -193,6 +193,7 @@ var __call = function (id, args) {
   if (s === undefined) throw new Error("the function returned undefined");
   return s;
 };
+var resource = function (p) { return Object.assign({ kind: "resource" }, p || {}); };
 var derive = function (p) { return Object.assign({ kind: "derive" }, p); };
 var t = { derive: derive, int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };
 var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };

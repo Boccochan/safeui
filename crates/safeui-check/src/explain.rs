@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0134",
+        title: "a resource state has no rendering",
+        why: "A `resource` is loading, empty, ok, error or timeout, decided by the environment (network, time, server), not by the author. Every state that shows the resource must draw each of them, or one of them is a blank or broken screen in production.",
+        bad: "only `when: { key: \"todos\", is: \"equals\", value: \"ok\" }` is rendered",
+        good: "also render loading (spinner), empty (message), error and timeout (message + retry)",
+    },
+    Explanation {
         code: "SUI0133",
         title: "a derived option is never produced",
         why: "A `derived` key lists `options`, and the checker ran its function over the whole (finite) domain of the keys it reads: one option never comes out, so the state it stands for can never be shown.",
@@ -299,11 +306,11 @@ mod tests {
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
-            "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113",
+            "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

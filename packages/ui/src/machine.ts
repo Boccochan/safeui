@@ -20,6 +20,10 @@ export type DeriveSpec = {
   readonly fn: Fn<[Readonly<Record<string, string | number>>], string>;
 };
 export const derive = (p: Omit<DeriveSpec, "kind">): DeriveSpec => ({ kind: "derive", ...p });
+/** A value owned by the environment: idle | loading | empty | ok | error | timeout (SUI-SPEC-M-RESOURCE). */
+export type ResourceSpec = { readonly kind: "resource" };
+export const resource = (_p: Record<string, never> = {}): ResourceSpec => ({ kind: "resource" });
+export const RESOURCE_STATES = ["idle", "loading", "empty", "ok", "error", "timeout"] as const;
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
 export const t = {
   derive,
@@ -58,6 +62,8 @@ export type Machine<S extends string, E extends string> = {
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
   /** Computed values (SUI-SPEC-M-DERIVED): recomputed after every event; never set. */
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
+  /** Environment-owned states (network, time): every state that shows one must render all of them. */
+  readonly resources?: Readonly<Record<string, ResourceSpec>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -203,10 +209,12 @@ export function withDerived(
 export const initialContext = (m: {
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
+  readonly resources?: Readonly<Record<string, ResourceSpec>>;
 }): Context =>
   withDerived(
     m,
     Object.fromEntries([
+      ...Object.keys(m.resources ?? {}).map((k) => [k, "idle"] as const),
       ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options[0] ?? ""] as const),
       ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),
     ]),

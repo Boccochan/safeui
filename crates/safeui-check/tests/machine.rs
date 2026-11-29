@@ -1969,3 +1969,33 @@ fn booking_form_checks_every_error_state_of_a_cross_field_validation() {
         run_ex(&wild)
     );
 }
+
+#[test]
+fn a_resource_must_be_rendered_in_every_state_of_it() {
+    // SUI-SPEC-M-RESOURCE
+    let page = |nodes: &str, extra: &str| {
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", resources: {{ todos: resource({{}}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{nodes}] }}), on: {{ go: {extra} }} }} }} }});"
+        )
+    };
+    let shown = |v: &str| {
+        format!("text({{ id: \"t-{v}\", content: \"{v}\", cols: 8, when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+    };
+    let all = ["loading", "empty", "ok", "error", "timeout"]
+        .map(shown)
+        .join(", ");
+    let btn = "button({ id: \"b\", label: \"Go\", onPress: \"go\" })";
+    let good = page(&format!("{all}, {btn}"), "\"a\"");
+    assert!(run(&good).is_empty(), "{:?}", run(&good));
+    // forgetting the error screen
+    let some = ["loading", "empty", "ok", "timeout"].map(shown).join(", ");
+    let d = run(&page(&format!("{some}, {btn}"), "\"a\""));
+    assert_eq!(codes(&d), vec!["SUI0134"], "{d:?}");
+    assert!(d[0].message.contains("`error`"), "{}", d[0].message);
+    // the environment owns the value
+    let d = run(&page(
+        &format!("{all}, {btn}"),
+        "{ to: \"a\", set: { todos: \"ok\" } }",
+    ));
+    assert!(d.iter().any(|x| x.code == "SUI0123"), "{d:?}");
+}
