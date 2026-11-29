@@ -2218,3 +2218,37 @@ fn a_list_count_must_fit_the_lists_maximum() {
         run_ex(&negative)
     );
 }
+
+#[test]
+fn data_driven_text_is_laid_out_at_its_worst_case_and_overflow_is_a_declared_policy() {
+    // SUI-SPEC-M-TEXT-POLICY
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/profile-card.ts");
+    let run_ex = |s: &str| check_source("profile-card.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // without `narrow`, 12 characters can be 24 cells wide
+    let wide = src.replace(", narrow: true", "");
+    assert!(
+        run_ex(&wide)
+            .iter()
+            .any(|d| d.code == "SUI0109" && d.message.contains("`name`")),
+        "{:?}",
+        run_ex(&wide)
+    );
+    // a text that can overflow without a declared policy is an error
+    let silent = src.replace(", overflow: \"ellipsis\"", "");
+    assert!(
+        run_ex(&silent)
+            .iter()
+            .any(|d| d.code == "SUI0109" && d.message.contains("`bio`")),
+        "{:?}",
+        run_ex(&silent)
+    );
+    // a bad policy name is rejected
+    let bad = src.replace("\"ellipsis\"", "\"fade\"");
+    assert!(
+        run_ex(&bad).iter().any(|d| d.code == "SUI0105"),
+        "{:?}",
+        run_ex(&bad)
+    );
+}

@@ -79,7 +79,43 @@ fn widen_texts(
     n: &mut Node,
     ints: &BTreeMap<String, IntSpec>,
     choices: &BTreeMap<String, ChoiceSpec>,
+    strings: &BTreeMap<String, StringSpec>,
 ) {
+    // a bounded text shown as is: lay it out at its worst case (SUI-SPEC-M-TEXT-POLICY)
+    if matches!(n.kind, Kind::Text | Kind::Button) && !n.parts.is_empty() {
+        let mut lowered = false;
+        for p in &mut n.parts {
+            if let Part::Val {
+                key,
+                times,
+                plus,
+                div,
+            } = p
+            {
+                if *times == 1.0 && *plus == 0.0 && *div == 1.0 {
+                    if let Some(spec) = strings.get(key) {
+                        let ch = if spec.narrow { "W" } else { "\u{5168}" };
+                        *p = Part::Lit(ch.repeat(spec.max_len.max(0.0) as usize));
+                        lowered = true;
+                    }
+                }
+            }
+        }
+        if lowered {
+            n.data_text = true;
+            if n.parts.iter().all(|p| matches!(p, Part::Lit(_))) {
+                n.label = n
+                    .parts
+                    .iter()
+                    .map(|p| match p {
+                        Part::Lit(s) => s.as_str(),
+                        _ => "",
+                    })
+                    .collect();
+                n.parts.clear();
+            }
+        }
+    }
     if matches!(n.kind, Kind::Text | Kind::Button) && !n.parts.is_empty() {
         let mut keys: Vec<String> = Vec::new();
         let mut problem = None;
@@ -301,7 +337,7 @@ fn widen_texts(
         n.parts_problem = problem;
     }
     for c in &mut n.children {
-        widen_texts(c, ints, choices);
+        widen_texts(c, ints, choices, strings);
     }
 }
 
@@ -375,6 +411,8 @@ pub struct DerivedSpec {
 pub struct StringSpec {
     pub initial: String,
     pub max_len: f64,
+    /// Only single-width characters are accepted, so the worst case is one cell per character.
+    pub narrow: bool,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -645,6 +683,10 @@ pub struct Node {
     pub fill_height: bool,
     /// A stack that is a fixed-height viewport onto taller content (SUI-SPEC-M-SCROLL).
     pub scroll: bool,
+    /// What a text does when data is wider than its `cols`: "clip" or "ellipsis" (SUI-SPEC-M-TEXT-POLICY).
+    pub overflow: Option<String>,
+    /// The text shows a bounded `t.text` value, laid out at its worst case.
+    pub data_text: bool,
     /// Set by `list(...)`: the int key that is the length and the maximum number of items (SUI-SPEC-M-LIST).
     pub list: Option<(String, f64)>,
     /// Row main-axis distribution: start (default), center, end or between.
@@ -745,6 +787,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         fill: false,
         fill_height: false,
         scroll: false,
+        overflow: None,
+        data_text: false,
         list: None,
         justify: "start".into(),
         on_input: None,
@@ -926,6 +970,13 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             }
             if let Some(v) = m.get("variant") {
                 n.variant = string(v, at)?;
+            }
+            if let Some(v) = m.get("overflow") {
+                let o = string(v, at)?;
+                if o != "clip" && o != "ellipsis" {
+                    return unsupported(at, "`overflow` must be \"clip\" or \"ellipsis\"");
+                }
+                n.overflow = Some(o);
             }
             if let Some(Value::Bool(b)) = m.get("wrap") {
                 n.wrap = *b;
@@ -1126,6 +1177,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         let spec = StringSpec {
                             initial: string(field(o, "value", at)?, at)?,
                             max_len: number(field(o, "maxLen", at)?, at)?,
+                            narrow: matches!(o.get("narrow"), Some(Value::Bool(true))),
                         };
                         context.insert(k.clone(), spec.initial.clone());
                         strings.insert(k.clone(), spec);
@@ -1248,7 +1300,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         None => {}
     }
     for st in out.values_mut() {
-        widen_texts(&mut st.view, &ints, &choices);
+        widen_texts(&mut st.view, &ints, &choices, &strings);
     }
     Ok(Machine {
         offset: at,

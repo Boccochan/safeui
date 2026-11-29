@@ -810,7 +810,9 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         collect_all(&s.view, &mut all);
         for t in all {
             if let (Kind::Text | Kind::Button, Some(cols)) = (&t.kind, t.cols) {
-                if !t.wrap && cells(&t.label) > cols {
+                // a bounded text with a declared overflow policy may be cut off on purpose
+                let accepted = t.data_text && t.overflow.is_some();
+                if !t.wrap && !accepted && cells(&t.label) > cols {
                     emit(
                         "SUI0109",
                         Severity::Error,

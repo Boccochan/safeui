@@ -125,6 +125,8 @@ export function resolveText(content: string | readonly (string | ValExpr)[], ctx
 }
 export type TextView = {
   readonly kind: "text";
+  /** What to do when a data-driven text is wider than `cols` (SUI-SPEC-M-TEXT-POLICY); without it the checker requires `cols` to fit the worst case. */
+  readonly overflow?: "clip" | "ellipsis";
   readonly id: string;
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;

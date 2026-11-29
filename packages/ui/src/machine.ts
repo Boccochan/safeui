@@ -1,5 +1,6 @@
 // Spec: SUI-SPEC-UI-MACHINE. All UI state is a statechart declared as data; no hooks, no effects.
 import { whenHolds, type View, type When } from "./view.ts";
+import { cells } from "./render.ts";
 
 /** Bounded integer context value (SUI-SPEC-M-INT-CONTEXT); changed only by `set` on transitions. */
 export type IntSpec = { readonly kind: "int"; readonly value: number; readonly min: number; readonly max: number };
@@ -8,7 +9,8 @@ export type ChoiceSpec = { readonly kind: "choice"; readonly value: string; read
 export const choice = (p: Omit<ChoiceSpec, "kind">): ChoiceSpec => ({ kind: "choice", ...p });
 export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
 /** Text whose length is bounded by declaration (SUI-SPEC-M-TEXT-BOUND); the run-time rejects longer input. */
-export type StringSpec = { readonly kind: "string"; readonly value: string; readonly maxLen: number };
+/** `narrow: true` accepts only single-width characters, so the worst case is one cell per character (else two). */
+export type StringSpec = { readonly kind: "string"; readonly value: string; readonly maxLen: number; readonly narrow?: boolean };
 /** A pure function registered for verification (SUI-SPEC-M-FN): the checker runs it over the declared domain. */
 export type Fn<A extends readonly unknown[], R> = { readonly kind: "fn"; readonly run: (...args: A) => R };
 export const fn = <A extends readonly unknown[], R>(run: (...args: A) => R): Fn<A, R> => ({ kind: "fn", run });
@@ -266,8 +268,10 @@ export function acceptValue(
   const spec = m.context?.[key];
   if (spec === undefined || typeof spec === "string") return value;
   switch (spec.kind) {
-    case "string":
-      return [...value].slice(0, spec.maxLen).join("");
+    case "string": {
+      const chars = [...value].filter((c) => spec.narrow !== true || cells(c) === 1);
+      return chars.slice(0, spec.maxLen).join("");
+    }
     case "choice":
       return spec.options.includes(value) ? value : undefined;
     case "int":

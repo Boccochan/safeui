@@ -90,7 +90,7 @@ export function renderToHtml(
       const font = `font:${t.weight} ${t.size}px/${t.line}px 'Courier New',monospace`;
       const box = v.wrap
         ? `width:${t.cell * (v.cols ?? 1)}px;height:auto;white-space:normal;overflow:hidden${[...content].length !== cells(content) ? ";line-break:anywhere;word-break:break-all" : ""}`
-        : `width:${t.cell * (v.cols ?? cells(content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden`;
+        : `width:${t.cell * (v.cols ?? cells(content))}px;height:${t.line}px;white-space:nowrap;overflow:hidden${v.overflow === "ellipsis" ? ";text-overflow:ellipsis" : ""}`;
       const ta = v.align && v.align !== "start" ? `;text-align:${v.align === "end" ? "right" : "center"}` : "";
       const css = `display:block;box-sizing:border-box;${box};${font}${color}${ta}`;
       const wideWrap = v.wrap && [...content].length !== cells(content);

@@ -532,3 +532,16 @@ test("SUI-SPEC-M-LIST: list records its count key and maximum for the checker", 
   assert.equal(v.listCount, "n");
   assert.equal(v.listMax, 2);
 });
+
+test("SUI-SPEC-M-TEXT-POLICY: narrow text rejects wide characters; ellipsis is rendered", async () => {
+  const { t, applyInput, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { name: t.text({ value: "", maxLen: 4, narrow: true }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } },
+  });
+  const c0 = initialContext(m);
+  assert.equal(applyInput(c0, "name", "ab全cd", m).name, "abcd", "wide characters are dropped, then cut to maxLen");
+  assert.match(renderToHtml(text({ id: "x", content: "hello", cols: 3, overflow: "ellipsis" })), /text-overflow:ellipsis/);
+});
