@@ -173,6 +173,67 @@ truncated by its cap. Assurance level is part of every verdict: *proven*, *sampl
 *reviewed-by-human*, *reviewed-by-AI*. Reviewed items are listed in the trust report next to islands, and
 the project tracks their count; an AI review is weaker than a human one and is reported as such.
 
+### 3.10 External factors: ports, environment models, scenarios (the MSW question, generalised)
+A UI that depends on something outside the program (an API, the clock, storage, the URL, the device)
+is verifiable only if that something is an explicit, typed, **injected dependency with a model**. Rules:
+1. **No ambient access.** The sandbox and the run-time expose no `fetch`, `Date`, `Math.random`,
+   `localStorage`, `navigator`, `window`, `matchMedia`... An app *declares* what it requires
+   (`requires: { api: HttpPort<Contract>, clock, storage, location, ... }`) and uses them only through
+   those ports. This is dependency injection by construction, not by convention, and it is what makes
+   the verdict deterministic.
+2. **Every port has a contract** (the *environment model*): typed requests, the closed set of
+   responses and failures (status classes, schema-violating body, network error, timeout, aborted),
+   and a timing model (latency classes, ordering guarantees). For HTTP it is imported from OpenAPI /
+   JSON Schema or written with the schema builders; for WebSocket/SSE it is the message union.
+3. **Providers are interchangeable:** *production* (real network/clock), *scenario* (deterministic
+   doubles used by the checker, unit tests and dev), *record/replay* (HAR-like captures turned into
+   fixtures), and an *MSW adapter* (scenarios exported as MSW handlers so browser/e2e tests and Storybook
+   -like viewers use the very same doubles; importing existing MSW handlers is supported as input,
+   with a Warning that they are unchecked against a contract).
+4. **A scenario is data**: a script of port behaviour (responses, fixtures, faults, delays, ordering,
+   clock steps). Scenarios live in the IR, so the checker can enumerate them instead of hoping a human
+   wrote the right ones.
+5. **The checker explores the environment model, not just the program:** for every port it generates
+   the scenario matrix from the contract (each response variant and failure; empty / one / max-size /
+   overflow payloads; boundary values from the schema; longest strings, RTL, emoji, combining marks;
+   nullable and optional fields absent) and runs the app model against it, rendering and checking
+   **every reachable UI state under every external behaviour** (layout, occlusion, contrast, protocol,
+   invariants, no stuck loading). This is bounded model checking of "app x environment".
+6. **Concurrency and ordering are part of the model:** in-flight requests may complete in any order,
+   late, twice, or never; the checker explores interleavings up to a declared bound and verifies the
+   declared policy (latest-wins / cancel-previous / queue / exhaust), e.g. a stale response can never
+   overwrite a newer state; optimistic updates roll back on failure; retries and backoff are bounded.
+7. **The mock cannot silently drift from reality.** CI uses only fixtures and the contract. Conformance
+   of the real service to the contract is checked by **contract tests** (consumer-driven: replay the
+   app's recorded interactions against a provider; schema validation of captured traffic) run outside the
+   deterministic gate on a schedule, and a failure opens an issue. An API with no contract is a Warning
+   (3.9: change approach = write the schema, or request a review), never a silent pass.
+
+Environment factors the contract/scenario mechanism must cover (each is a port or a declared
+parameter with a finite set of classes):
+| Factor | Port / parameter | Classes the checker explores |
+|---|---|---|
+| HTTP/GraphQL APIs | `HttpPort` | success variants, 4xx/5xx classes (401 mid-flow, 403, 404, 409, 422 with field errors, 429 + retry-after), network error, timeout, aborted, malformed body, partial failure of one of several requests |
+| WebSocket / SSE / push | `StreamPort` | each message variant, disconnect, reconnect with gap, duplicate and out-of-order messages, backpressure |
+| Time | `ClockPort` (virtual) | timers fire in order, long idle, clock jump (DST, skew, sleep/wake), timezone and calendar variants |
+| Randomness / ids | `RandomPort` / `IdPort` | fixed seed; collisions treated as a failure class |
+| Storage | `StoragePort` (local/session/IndexedDB/cookies) | empty, populated, stale schema version (migration), quota exceeded, disabled |
+| Location / history | `LocationPort` | deep link, back/forward, refresh mid-flow, invalid/unknown route, param out of domain |
+| Auth / session / roles / permissions | `SessionPort` | each role and permission set (the UI matrix per role), expired mid-flow, logged out |
+| Feature flags / experiments / remote config | `FlagsPort` | all declared flags (full matrix up to a cap, pairwise above it, Warning when capped) |
+| Device and environment | `EnvPort` | viewport, DPR, zoom, font scale, touch vs hover, reduced motion, colour scheme, forced colours/contrast, online/offline, language/locale/timezone/currency, visibility/focus |
+| Browser capabilities and permissions | `CapabilityPort` | clipboard, geolocation, camera/mic, notifications: granted / denied / unavailable |
+| Files and uploads | `FilePort` | empty, max size, wrong type, read error, progress and cancel |
+| Third-party scripts (payments, analytics, maps) | **islands** (3.7) | present, blocked (ad blocker), failed to load, slow |
+| Data shape | schema-driven | empty, one, many, max, over max, longest text, nullable fields |
+| Caching | `CachePolicy` of a resource | fresh, stale-while-revalidate, expired, invalidated by a mutation |
+| Multi-tab / lifecycle | `LifecyclePort` | another tab changed storage, page hidden/restored, unload during a pending command |
+
+Consequences for the milestones: M3 grows (ports + contracts + scenario engine + MSW adapter +
+record/replay + race explorer + contract tests); M6 owns the environment parameters (viewport, theme,
+locale, motion, forced colours) as ports; M8 adds mutation testing of the scenario generator itself
+("does the matrix catch a deliberately broken loading state?").
+
 ## 4. Non-goals (stated so nobody asks AI to "just allow it")
 Server-side rendering, static generation, hydration, server components, virtual DOM. Arbitrary JS at run time, `eval`, raw CSS/HTML escape hatches, unbounded recursion, floating point in
 logic, wall-clock or randomness in logic (they enter as ports with fixture values), runtime plugin
