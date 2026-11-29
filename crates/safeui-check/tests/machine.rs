@@ -2826,3 +2826,30 @@ fn route_guards_are_run_over_the_values_they_read() {
         run_ex(&undeclared)
     );
 }
+
+#[test]
+fn nested_routes_share_their_guard_and_are_checked_as_a_flat_tree() {
+    // SUI-SPEC-M-ROUTE-NEST
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/routed-shop.ts");
+    let run_ex = |s: &str| check_source("routed-shop.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // the shared guard is checked for every child: one that nobody passes hides the whole tree
+    let never = src.replace("c.role === \"admin\"", "c.role === \"owner\"");
+    let d = run_ex(&never);
+    assert!(
+        d.iter().any(|x| x.message.contains("`/admin`"))
+            && d.iter().any(|x| x.message.contains("`/admin/users`")),
+        "{d:?}"
+    );
+    // a child path that collides with a literal sibling is an ambiguity like any other
+    let clash = src.replace(
+        "{ path: \"/users\", state: \"users\", title: \"Users\" },",
+        "{ path: \"/:slug\", state: \"users\", title: \"Users\" },",
+    );
+    assert!(
+        run_ex(&clash).iter().any(|x| x.code == "SUI0141"),
+        "{:?}",
+        run_ex(&clash)
+    );
+}

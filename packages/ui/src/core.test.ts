@@ -906,3 +906,13 @@ test("SUI-SPEC-M-ORDERING: the policies drive the request and cancel ports", asy
   assert.deepEqual(run("queue"), ["req1"]);
   assert.deepEqual(run("ignore"), ["req1"]);
 });
+
+test("SUI-SPEC-M-ROUTE-NEST: nest prefixes paths and shares settings; children inherit the guard at run time", async () => {
+  const { nest, matchRoute } = await import("./index.ts");
+  const flat = nest("/admin", [{ path: "/", state: "a", title: "A" }, { path: "/users", state: "u", title: "U" }], { title: "shared" });
+  assert.deepEqual(flat.map((r) => r.path), ["/admin", "/admin/users"]);
+  assert.equal(flat[0]!.title, "A", "a child's own settings win");
+  const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/routed-shop.ts", import.meta.url))))[0]!;
+  assert.equal(matchRoute(m, "/admin/users", { role: "guest" })?.state, "login");
+  assert.equal(matchRoute(m, "/admin/users", { role: "admin" })?.state, "users");
+});
