@@ -7,6 +7,17 @@ import { pathToFileURL } from "node:url";
 import { resolve, join } from "node:path";
 
 // Screens may use TypeScript type annotations; `safeui check` accepts them, so the renderers must too.
+// A file name for a state: readable prefix plus a hash, so long variant labels (many `when` atoms) stay under path limits.
+function fileName(label) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < label.length; i++) {
+    h ^= label.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  const short = label.replace(/[^\w-]/g, "_").slice(0, 60);
+  return label.length > 60 ? `${short}-${h.toString(16).padStart(8, "0")}` : short;
+}
+
 const stripTypes = (src) => stripTypeScriptTypes(src, { mode: "strip" });
 const ui = await import(pathToFileURL(resolve("packages/ui/src/index.ts")).href);
 const layout = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -44,7 +55,7 @@ let html = "";
 for (const st of layout.states) {
   const m = machineOf(st.file, st.machine);
   await page.setContent(`<!doctype html><body style="margin:0;background:#fff">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
-  const name = `${st.machine}-${st.state}`.replace(/[^\w-]/g, "_");
+  const name = fileName(`${st.machine}-${st.state}`);
   await page.screenshot({ path: join(outDir, `${name}.png`) });
   html += `<figure><figcaption>${esc(st.machine)} / ${esc(st.state)}<br><small>${esc(st.file)}</small></figcaption><img src="${name}.png"></figure>`;
 }
