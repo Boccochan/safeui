@@ -2,6 +2,7 @@
 //! Specs: SUI-SPEC-CLI-CHECK, SUI-SPEC-CLI-EXPLAIN, SUI-SPEC-CLI-RULES, SUI-SPEC-MCP.
 
 mod components;
+mod contract;
 mod diff;
 mod ledger;
 mod mcp;
@@ -64,7 +65,7 @@ pub fn load_rules(path: &Path) -> Result<Rules, String> {
 }
 
 fn run(args: Vec<String>) -> Result<u8, String> {
-    let usage = "usage: safeui <check|explain|rules|components|trust|ledger-template|msw|mcp> ...";
+    let usage = "usage: safeui <check|explain|rules|components|trust|ledger-template|msw|contract-test|mcp> ...";
     let (cmd, rest) = args.split_first().ok_or(usage)?;
     let opts = parse_flags(rest.to_vec())?;
     let rules_path = || opts.rules.clone().ok_or("--rules <file> is required");
@@ -136,6 +137,39 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             let (diags, _) = check_paths(&rules, &opts.paths)?;
             println!("{}", ledger::template(&diags, &read_texts(&opts.paths)?));
             Ok(0)
+        }
+        "contract-test" => {
+            let (rec, paths): (Vec<&String>, Vec<&String>) = (
+                opts.paths.iter().filter(|p| p.ends_with(".json")).collect(),
+                opts.paths
+                    .iter()
+                    .filter(|p| !p.ends_with(".json"))
+                    .collect(),
+            );
+            let [rec] = rec.as_slice() else {
+                return Err("usage: safeui contract-test <recording.json> <paths>".into());
+            };
+            let text =
+                std::fs::read_to_string(rec).map_err(|e| format!("cannot read {rec}: {e}"))?;
+            let recorded: serde_json::Value =
+                serde_json::from_str(&text).map_err(|e| format!("{rec} is not valid JSON: {e}"))?;
+            let mut files = Vec::new();
+            for p in &paths {
+                collect(Path::new(p), &mut files);
+            }
+            files.sort();
+            let mut machines = Vec::new();
+            for f in &files {
+                let source = std::fs::read_to_string(f)
+                    .map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+                machines.extend(
+                    safeui_check::staged_machines(&f.to_string_lossy().replace('\\', "/"), &source)
+                        .unwrap_or_default(),
+                );
+            }
+            let findings = contract::check(&machines, &recorded)?;
+            println!("{}", serde_json::json!({ "findings": findings }));
+            Ok(u8::from(!findings.is_empty()))
         }
         "msw" => {
             let mut files = Vec::new();
