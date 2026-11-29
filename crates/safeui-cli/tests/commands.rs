@@ -315,3 +315,87 @@ fn trust_lists_the_islands_of_the_app() {
     assert_eq!(v["summary"]["with_contract_test"], 1);
     assert_eq!(v["islands"][0]["component"], "map");
 }
+
+#[test]
+fn a_ledger_entry_turns_a_needs_review_finding_into_a_reviewed_warning() {
+    // SUI-SPEC-M-LEDGER
+    let dir = std::env::temp_dir().join(format!("safeui-ledger-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rules = concat!(env!("CARGO_MANIFEST_DIR"), "/../../examples/rules.yaml");
+    // an island with no contract test is needs_review (SUI0153)
+    let src = std::fs::read_to_string(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../examples/screens/map-island.ts"
+    ))
+    .unwrap()
+    .replace(", tested: \"tests/map.contract.ts\"", "");
+    let file = dir.join("map.ts");
+    std::fs::write(&file, &src).unwrap();
+    let run = |args: &[&str]| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+            .args(args)
+            .output()
+            .unwrap()
+    };
+    let f = file.to_str().unwrap();
+    let plain = run(&["check", "--rules", rules, f]);
+    assert_eq!(plain.status.code(), Some(2), "needs_review exits 2");
+    let tpl: serde_json::Value =
+        serde_json::from_slice(&run(&["ledger-template", "--rules", rules, f]).stdout).unwrap();
+    assert_eq!(tpl.as_array().unwrap().len(), 1);
+    let key = tpl[0]["key"].as_str().unwrap().to_string();
+    let ledger = dir.join("ledger.json");
+    // an entry without a reviewer is refused
+    std::fs::write(
+        &ledger,
+        format!("[{{\"key\":\"{key}\",\"reviewer\":\"\",\"note\":\"x\"}}]"),
+    )
+    .unwrap();
+    assert_eq!(
+        run(&[
+            "check",
+            "--rules",
+            rules,
+            "--ledger",
+            ledger.to_str().unwrap(),
+            f
+        ])
+        .status
+        .code(),
+        Some(64)
+    );
+    // a real entry: reviewed, exit 0
+    std::fs::write(&ledger, format!("[{{\"key\":\"{key}\",\"reviewer\":\"human\",\"note\":\"map vendor is covered by e2e\"}}]")).unwrap();
+    let ok = run(&[
+        "check",
+        "--rules",
+        rules,
+        "--ledger",
+        ledger.to_str().unwrap(),
+        f,
+    ]);
+    assert_eq!(
+        ok.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&ok.stdout)
+    );
+    assert!(String::from_utf8_lossy(&ok.stdout)
+        .contains("reviewed by human: map vendor is covered by e2e"));
+    // editing the file brings the finding back
+    std::fs::write(&file, format!("{src}\n// changed\n")).unwrap();
+    assert_eq!(
+        run(&[
+            "check",
+            "--rules",
+            rules,
+            "--ledger",
+            ledger.to_str().unwrap(),
+            f
+        ])
+        .status
+        .code(),
+        Some(2)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
