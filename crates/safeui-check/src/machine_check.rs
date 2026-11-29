@@ -2024,6 +2024,24 @@ fn retry_button(n: &Node, event: &str, res: &str, value: &str, inherited: bool) 
             .any(|c| retry_button(c, event, res, value, here))
 }
 
+/// Every atom the `when` conditions of a view read.
+pub(crate) fn collect_when_atoms(n: &Node, out: &mut BTreeSet<String>) {
+    collect_when_keys(n, out)
+}
+
+/// Ids of the nodes shown under an assignment of the `when` atoms.
+pub(crate) fn visible_node_ids(
+    n: &Node,
+    assign: &BTreeMap<String, bool>,
+    out: &mut BTreeSet<String>,
+) {
+    if let Some(f) = filter_when(n, assign) {
+        let mut all = Vec::new();
+        collect_all(&f, &mut all);
+        out.extend(all.iter().map(|x| x.id.clone()));
+    }
+}
+
 fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
     if let Some(e) = &n.when {
         e.atoms(out);

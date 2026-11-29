@@ -16,6 +16,37 @@ const todoResource = machine({
       errors: { unauthorized: { recover: "login" }, network: {} },
     }),
   },
+  scenarios: [
+    {
+      name: "three todos arrive",
+      steps: [
+        { press: "load" },
+        { expect: { state: "list", ctx: { todos: "loading" }, visible: ["loading"], hidden: ["todo-0", "empty"] } },
+        { respond: "todos", as: "ok", with: { count: 3 } },
+        { expect: { ctx: { todos: "ok", count: "3" }, visible: ["todo-0", "todo-2"], hidden: ["todo-3", "loading", "empty"] } },
+      ],
+    },
+    {
+      name: "nothing to do",
+      steps: [
+        { press: "load" },
+        { respond: "todos", as: "empty", with: { count: 0 } },
+        { expect: { visible: ["empty"], hidden: ["todo-0", "loading"] } },
+      ],
+    },
+    {
+      name: "session expired, sign in, load again",
+      steps: [
+        { press: "load" },
+        { respond: "todos", as: "error.unauthorized" },
+        { expect: { visible: ["err-auth", "login"], hidden: ["retry-net"] } },
+        { press: "login" },
+        { press: "load" },
+        { respond: "todos", as: "ok", with: { count: 5 } },
+        { expect: { visible: ["todo-4"] } },
+      ],
+    },
+  ],
   states: {
     list: {
       view: stack({

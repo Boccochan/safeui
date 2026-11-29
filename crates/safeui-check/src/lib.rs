@@ -5,6 +5,7 @@ pub mod explain;
 pub mod fn_check;
 pub mod machine_check;
 pub mod model;
+pub mod sim;
 pub mod stage;
 pub mod value;
 
@@ -208,6 +209,32 @@ impl<'a> Visit<'a> for Checker<'_, '_> {
 }
 
 impl Checker<'_, '_> {
+    /// SUI0140: run the scenarios a machine declares (SUI-SPEC-M-SCENARIO).
+    fn run_scenarios(&self, m: &model::Machine, session: &stage::Session) -> Vec<Diagnostic> {
+        let mut out = Vec::new();
+        for sc in &m.scenarios {
+            if let Err(f) = sim::run(m, Some(session), sc) {
+                out.push(Diagnostic {
+                    code: "SUI0140".into(),
+                    severity: Severity::Error,
+                    message: format!(
+                        "scenario `{}` fails at step {} ({}): {}",
+                        f.scenario,
+                        f.step,
+                        f.trace.last().cloned().unwrap_or_default(),
+                        f.message
+                    ),
+                    location: locate(self.file, self.source, m.offset),
+                    expected: None,
+                    found: None,
+                    help: Some("fix the machine so the scenario holds, or fix the scenario if it describes something that should not happen".into()),
+                    repro_path: f.trace,
+                });
+            }
+        }
+        out
+    }
+
     /// SUI-SPEC-STAGE: run the file in the staging sandbox and check every machine it declares.
     fn check_staged_machines(&mut self) {
         let Some(first) = self.first_machine else {
@@ -235,6 +262,7 @@ impl Checker<'_, '_> {
                     self.out.extend(fn_check::check_derived(self.file, self.source, &mut m, &session));
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
                     self.out.extend(d);
+                    self.out.extend(self.run_scenarios(&m, &session));
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));
                 }
                 Err(u) => self.out.push(Diagnostic {

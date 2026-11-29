@@ -1,0 +1,461 @@
+//! Scenarios: a deterministic script of what the user and the environment do, run against a machine
+//! (SUI-SPEC-M-SCENARIO, ADR 0010). A scenario is data in the IR; the simulator applies the same
+//! transition rules the run time applies (events, guards, `set`, derived keys, resource requests,
+//! timeouts) and checks the expectations written in the script. Every step is deterministic: no clock,
+//! no network, no randomness; time moves only by `tick`.
+
+use crate::model::{Atom, Machine, WhenExpr};
+use crate::stage::Session;
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Expect {
+    pub state: Option<String>,
+    pub ctx: BTreeMap<String, String>,
+    /// Node ids that must be shown / hidden in the current state under the current context.
+    pub visible: Vec<String>,
+    pub hidden: Vec<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    /// The user presses a button (or the host sends the event).
+    Press {
+        event: String,
+        arg: Option<String>,
+    },
+    /// The environment answers the request in flight: the resource becomes `outcome`; `with` sets
+    /// context values that arrive with the answer (a list length, for instance).
+    Respond {
+        resource: String,
+        outcome: String,
+        with: BTreeMap<String, String>,
+    },
+    /// Time passes (milliseconds).
+    Tick(f64),
+    Expect(Expect),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Scenario {
+    pub name: String,
+    pub steps: Vec<Step>,
+}
+
+/// One failed step: its index, a description of the steps so far, and what went wrong.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Failure {
+    pub scenario: String,
+    pub step: usize,
+    pub trace: Vec<String>,
+    pub message: String,
+}
+
+fn describe(s: &Step) -> String {
+    match s {
+        Step::Press { event, arg: None } => format!("press {event}"),
+        Step::Press {
+            event,
+            arg: Some(a),
+        } => format!("press {event} (arg {a})"),
+        Step::Respond {
+            resource, outcome, ..
+        } => format!("{resource} answers {outcome}"),
+        Step::Tick(ms) => format!("{ms} ms pass"),
+        Step::Expect(_) => "expect".into(),
+    }
+}
+
+struct Sim<'a> {
+    m: &'a Machine,
+    session: Option<&'a Session>,
+    state: String,
+    ctx: BTreeMap<String, String>,
+    elapsed: f64,
+}
+
+fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+impl Sim<'_> {
+    fn cond_holds(&self, c: &WhenExpr, arg: Option<&str>) -> bool {
+        let mut ctx = self.ctx.clone();
+        if let Some(a) = arg {
+            ctx.insert("$arg".into(), a.to_string());
+        }
+        let mut names = BTreeSet::new();
+        c.atoms(&mut names);
+        let assign: BTreeMap<String, bool> = names
+            .iter()
+            .map(|n| (n.clone(), Atom::parse(n).holds(&ctx)))
+            .collect();
+        c.eval(&assign)
+    }
+
+    fn recompute_derived(&mut self) {
+        let Some(session) = self.session else { return };
+        for (key, d) in &self.m.derived {
+            let parts: Vec<String> = d
+                .from
+                .iter()
+                .map(|k| {
+                    let v = self.ctx.get(k).cloned().unwrap_or_default();
+                    if self.m.ints.contains_key(k) {
+                        format!("{}:{}", json_str(k), v)
+                    } else {
+                        format!("{}:{}", json_str(k), json_str(&v))
+                    }
+                })
+                .collect();
+            if let Ok(o) = session.call(d.fn_id, &format!("[{{{}}}]", parts.join(","))) {
+                let v = o.trim_matches('"').to_string();
+                if d.options.contains(&v) {
+                    self.ctx.insert(key.clone(), v);
+                }
+            }
+        }
+    }
+
+    /// Apply one `set` entry the way the run time does: out-of-range or invalid values are rejected.
+    fn apply_set(&mut self, key: &str, op: &str, arg: Option<&str>) {
+        if let Some(i) = self.m.ints.get(key) {
+            let cur: f64 = self
+                .ctx
+                .get(key)
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(i.initial);
+            let next = if let Some(id) = crate::fn_check::fn_id(op) {
+                let Some(session) = self.session else { return };
+                let a = arg.map_or("null".to_string(), |a| {
+                    if a.parse::<f64>().is_ok() {
+                        a.to_string()
+                    } else {
+                        json_str(a)
+                    }
+                });
+                match session.call(id, &format!("[{cur},{a}]")) {
+                    Ok(o) => match o.parse::<f64>() {
+                        Ok(v) if v.fract() == 0.0 && v >= i.min && v <= i.max => v,
+                        _ => return,
+                    },
+                    Err(_) => return,
+                }
+            } else {
+                let raw = match crate::model::parse_op(op) {
+                    Some(crate::model::SetOp::Assign(n)) => n,
+                    Some(crate::model::SetOp::Add(d)) => cur + d,
+                    Some(crate::model::SetOp::FromArg) => {
+                        match arg.and_then(|a| a.parse::<f64>().ok()) {
+                            Some(n) => n,
+                            None => return,
+                        }
+                    }
+                    None => return,
+                };
+                raw.clamp(i.min, i.max)
+            };
+            self.ctx.insert(key.to_string(), format!("{next}"));
+            return;
+        }
+        let value = if op == "$arg" {
+            match arg {
+                Some(a) => a.to_string(),
+                None => return,
+            }
+        } else if let Some(l) = op.strip_prefix('=') {
+            l.to_string()
+        } else {
+            return;
+        };
+        if let Some(c) = self.m.choices.get(key) {
+            if !c.options.contains(&value) {
+                return;
+            }
+        }
+        if let Some(s) = self.m.strings.get(key) {
+            if value.chars().count() as f64 > s.max_len {
+                return;
+            }
+        }
+        self.ctx.insert(key.to_string(), value);
+    }
+
+    /// Fire `event` (a button, or `$after`) in the current state.
+    fn fire(&mut self, event: &str, arg: Option<&str>) -> Result<(), String> {
+        let s = &self.m.states[&self.state];
+        let Some(default_to) = s.on.get(event).cloned().or_else(|| {
+            (event == "$after")
+                .then(|| s.after.as_ref().map(|(_, to)| to.clone()))
+                .flatten()
+        }) else {
+            return Err(format!(
+                "the event `{event}` is not handled in state `{}` (it would do nothing)",
+                self.state
+            ));
+        };
+        let (to, set) = match s.guards.get(event) {
+            Some(bs) => {
+                let hit = bs
+                    .iter()
+                    .find(|b| b.cond.as_ref().is_none_or(|c| self.cond_holds(c, arg)))
+                    .or(bs.last())
+                    .cloned();
+                match hit {
+                    Some(b) => (b.to, b.set),
+                    None => (default_to, BTreeMap::new()),
+                }
+            }
+            None => (default_to, s.sets.get(event).cloned().unwrap_or_default()),
+        };
+        for (k, op) in &set {
+            self.apply_set(k, op, arg);
+        }
+        if to != self.state {
+            self.elapsed = 0.0;
+        }
+        self.state = to;
+        // pressing the event that loads a resource puts it in flight
+        for (res, spec) in &self.m.resources {
+            if spec.load.as_deref() == Some(event) {
+                self.ctx.insert(res.clone(), "loading".into());
+            }
+        }
+        self.recompute_derived();
+        Ok(())
+    }
+
+    fn step(&mut self, st: &Step) -> Result<(), String> {
+        match st {
+            Step::Press { event, arg } => self.fire(event, arg.as_deref()),
+            Step::Respond {
+                resource,
+                outcome,
+                with,
+            } => {
+                let Some(spec) = self.m.resources.get(resource) else {
+                    return Err(format!("`{resource}` is not a resource of this machine"));
+                };
+                if self.ctx.get(resource).map(String::as_str) != Some("loading") {
+                    return Err(format!(
+                        "`{resource}` answers {outcome}, but no request is in flight (it is `{}`)",
+                        self.ctx.get(resource).cloned().unwrap_or_default()
+                    ));
+                }
+                if matches!(outcome.as_str(), "idle" | "loading")
+                    || !spec.states().contains(outcome)
+                {
+                    return Err(format!(
+                        "`{outcome}` is not an answer of `{resource}` (one of: {})",
+                        spec.states()
+                            .into_iter()
+                            .filter(|s| s != "idle" && s != "loading")
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                }
+                self.ctx.insert(resource.clone(), outcome.clone());
+                for (k, v) in with {
+                    self.apply_set(k, &format!("={v}"), None);
+                }
+                self.recompute_derived();
+                Ok(())
+            }
+            Step::Tick(ms) => {
+                self.elapsed += ms;
+                if let Some((after, _)) = self.m.states[&self.state].after.clone() {
+                    if self.elapsed >= after {
+                        return self.fire("$after", None);
+                    }
+                }
+                Ok(())
+            }
+            Step::Expect(e) => self.expect(e),
+        }
+    }
+
+    fn visible_ids(&self) -> BTreeSet<String> {
+        let view = &self.m.states[&self.state].view;
+        let mut atoms = BTreeSet::new();
+        crate::machine_check::collect_when_atoms(view, &mut atoms);
+        let assign: BTreeMap<String, bool> = atoms
+            .iter()
+            .map(|n| (n.clone(), Atom::parse(n).holds(&self.ctx)))
+            .collect();
+        let mut out = BTreeSet::new();
+        crate::machine_check::visible_node_ids(view, &assign, &mut out);
+        out
+    }
+
+    fn expect(&self, e: &Expect) -> Result<(), String> {
+        if let Some(s) = &e.state {
+            if *s != self.state {
+                return Err(format!("expected state `{s}`, but it is `{}`", self.state));
+            }
+        }
+        for (k, v) in &e.ctx {
+            let got = self.ctx.get(k).map_or("", String::as_str);
+            if got != v {
+                return Err(format!("expected `{k}` to be `{v}`, but it is `{got}`"));
+            }
+        }
+        let vis = self.visible_ids();
+        for id in &e.visible {
+            if !vis.contains(id) {
+                return Err(format!(
+                    "expected `{id}` to be shown in state `{}`, but it is hidden",
+                    self.state
+                ));
+            }
+        }
+        for id in &e.hidden {
+            if vis.contains(id) {
+                return Err(format!(
+                    "expected `{id}` to be hidden in state `{}`, but it is shown",
+                    self.state
+                ));
+            }
+        }
+        Ok(())
+    }
+}
+
+/// The final state and context of a run (for tests and tools).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Outcome {
+    pub state: String,
+    pub ctx: BTreeMap<String, String>,
+}
+
+/// Run one scenario from the machine's initial state. `Ok` carries the final state; `Err` the first failure.
+pub fn run(m: &Machine, session: Option<&Session>, sc: &Scenario) -> Result<Outcome, Failure> {
+    let mut sim = Sim {
+        m,
+        session,
+        state: m.initial.clone(),
+        ctx: m.context.clone().into_iter().collect(),
+        elapsed: 0.0,
+    };
+    for k in m.resources.keys() {
+        sim.ctx.insert(k.clone(), "idle".into());
+    }
+    sim.recompute_derived();
+    let mut trace = Vec::new();
+    for (i, st) in sc.steps.iter().enumerate() {
+        trace.push(describe(st));
+        if let Err(message) = sim.step(st) {
+            return Err(Failure {
+                scenario: sc.name.clone(),
+                step: i + 1,
+                trace,
+                message,
+            });
+        }
+    }
+    Ok(Outcome {
+        state: sim.state,
+        ctx: sim.ctx,
+    })
+}
+
+/// Parse `scenarios` of a machine from the IR value tree.
+pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::value::Unsupported> {
+    use crate::value::{unsupported, Value};
+    let Value::Arr(items) = v else {
+        return unsupported(at, "`scenarios` must be an array of { name, steps }");
+    };
+    let text = |v: &Value| -> Option<String> {
+        match v {
+            Value::Str(s) => Some(s.clone()),
+            Value::Num(n) => Some(format!("{n}")),
+            Value::Bool(b) => Some(b.to_string()),
+            _ => None,
+        }
+    };
+    let mut out = Vec::new();
+    for it in items {
+        let Value::Obj(_, o) = it else {
+            return unsupported(at, "a scenario is { name, steps: [...] }");
+        };
+        let name = o.get("name").and_then(text).unwrap_or_default();
+        let Some(Value::Arr(steps)) = o.get("steps") else {
+            return unsupported(at, "a scenario needs `steps: [...]`");
+        };
+        let mut parsed = Vec::new();
+        for s in steps {
+            let Value::Obj(_, so) = s else {
+                return unsupported(
+                    at,
+                    "a step is { press } | { respond } | { tick } | { expect }",
+                );
+            };
+            let step = if let Some(e) = so.get("press") {
+                Step::Press {
+                    event: text(e).unwrap_or_default(),
+                    arg: so.get("arg").and_then(text),
+                }
+            } else if let Some(r) = so.get("respond") {
+                let mut with = BTreeMap::new();
+                if let Some(Value::Obj(_, w)) = so.get("with") {
+                    for (k, v) in w {
+                        if let Some(t) = text(v) {
+                            with.insert(k.clone(), t);
+                        }
+                    }
+                }
+                Step::Respond {
+                    resource: text(r).unwrap_or_default(),
+                    outcome: so.get("as").and_then(text).unwrap_or_else(|| "ok".into()),
+                    with,
+                }
+            } else if let Some(t) = so.get("tick") {
+                match t {
+                    Value::Num(n) if *n >= 0.0 => Step::Tick(*n),
+                    _ => return unsupported(at, "`tick` is a number of milliseconds"),
+                }
+            } else if let Some(Value::Obj(_, e)) = so.get("expect") {
+                let list = |k: &str| -> Vec<String> {
+                    match e.get(k) {
+                        Some(Value::Arr(xs)) => xs.iter().filter_map(text).collect(),
+                        _ => vec![],
+                    }
+                };
+                let mut ctx = BTreeMap::new();
+                if let Some(Value::Obj(_, c)) = e.get("ctx") {
+                    for (k, v) in c {
+                        if let Some(t) = text(v) {
+                            ctx.insert(k.clone(), t);
+                        }
+                    }
+                }
+                Step::Expect(Expect {
+                    state: e.get("state").and_then(text),
+                    ctx,
+                    visible: list("visible"),
+                    hidden: list("hidden"),
+                })
+            } else {
+                return unsupported(
+                    at,
+                    "a step is { press } | { respond } | { tick } | { expect }",
+                );
+            };
+            parsed.push(step);
+        }
+        out.push(Scenario {
+            name,
+            steps: parsed,
+        });
+    }
+    Ok(out)
+}

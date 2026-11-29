@@ -2363,3 +2363,86 @@ fn a_load_button_shown_while_loading_needs_a_concurrency_policy() {
         run_ex(&bad)
     );
 }
+
+#[test]
+fn scenarios_run_against_the_machine_and_report_the_failing_step() {
+    // SUI-SPEC-M-SCENARIO
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a wrong expectation names the step
+    let wrong = src.replace(
+        "hidden: [\"todo-3\", \"loading\", \"empty\"]",
+        "hidden: [\"todo-2\"]",
+    );
+    let d = run_ex(&wrong);
+    let f = d.iter().find(|x| x.code == "SUI0140").expect("SUI0140");
+    assert!(
+        f.message.contains("three todos arrive") && f.message.contains("step 4"),
+        "{}",
+        f.message
+    );
+    assert_eq!(
+        f.repro_path,
+        vec!["press load", "expect", "todos answers ok", "expect"]
+    );
+    // an answer with no request in flight
+    let orphan = src.replace(
+        "        { press: \"load\" },\n        { respond: \"todos\", as: \"empty\", with: { count: 0 } },",
+        "        { respond: \"todos\", as: \"empty\", with: { count: 0 } },",
+    );
+    assert!(
+        run_ex(&orphan)
+            .iter()
+            .any(|x| x.code == "SUI0140" && x.message.contains("no request is in flight")),
+        "{:?}",
+        run_ex(&orphan)
+    );
+    // a press the state does not handle
+    let dead = src.replace("{ press: \"login\" },", "{ press: \"logout\" },");
+    assert!(
+        run_ex(&dead)
+            .iter()
+            .any(|x| x.code == "SUI0140" && x.message.contains("not handled")),
+        "{:?}",
+        run_ex(&dead)
+    );
+    // an outcome the resource does not have
+    let unknown = src.replace("as: \"error.unauthorized\"", "as: \"error.gone\"");
+    assert!(
+        run_ex(&unknown)
+            .iter()
+            .any(|x| x.code == "SUI0140" && x.message.contains("not an answer")),
+        "{:?}",
+        run_ex(&unknown)
+    );
+}
+
+#[test]
+fn scenarios_drive_time_and_derived_values() {
+    // SUI-SPEC-M-SCENARIO
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = r#"const f = fn((c: { n: number }) => (c.n >= 2 ? "full" : "some"));
+machine({ id: "m", initial: "a",
+  context: { n: t.int({ value: 0, min: 0, max: 3 }) },
+  derived: { fill: t.derive({ from: ["n"], options: ["some", "full"], fn: f }) },
+  scenarios: [{ name: "fills up then times out", steps: [
+    { expect: { ctx: { fill: "some" } } },
+    { press: "add" }, { press: "add" },
+    { expect: { ctx: { n: "2", fill: "full" } } },
+    { tick: 400 }, { expect: { state: "a" } },
+    { tick: 700 }, { expect: { state: "b", visible: ["done"] } },
+  ] }],
+  states: {
+    a: { view: stack({ id: "root", gap: space(1), children: [text({ id: "t", content: "x", cols: 2, when: { key: "fill", is: "equals", value: "some" } }), text({ id: "t2", content: "y", cols: 2, when: { key: "fill", is: "equals", value: "full" } }), button({ id: "b", label: "Add", onPress: "add" })] }),
+      on: { add: { to: "a", set: { n: "+1" } } }, after: { ms: 1000, to: "b" } },
+    b: { view: stack({ id: "root", gap: space(1), children: [text({ id: "done", content: "Done", cols: 4 })] }), on: {} },
+  } });"#;
+    let d = check_source("m.ts", src, &rules);
+    assert!(d.is_empty(), "{d:?}");
+    let early = src.replace("{ tick: 700 }", "{ tick: 500 }");
+    assert!(check_source("m.ts", &early, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0140" && x.message.contains("expected state `b`")));
+}
