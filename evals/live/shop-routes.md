@@ -1,0 +1,1 @@
+A small shop with URLs: "/" is the home page, "/items/:id" shows item 1 to 12 with a Back button, "/about" is an About page. Unknown addresses show a "Page not found" screen. Every page has a title, and "/home" must redirect to "/".
