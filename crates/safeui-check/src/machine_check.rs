@@ -459,7 +459,7 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
 }
 
 /// The condition under which branch `i` is taken: its own `if` and the negation of every earlier one.
-fn branch_cond(bs: &[crate::model::Branch], i: usize) -> Option<crate::model::WhenExpr> {
+pub(crate) fn branch_cond(bs: &[crate::model::Branch], i: usize) -> Option<crate::model::WhenExpr> {
     use crate::model::WhenExpr;
     let mut conds: Vec<WhenExpr> = Vec::new();
     if let Some(c) = &bs[i].cond {
@@ -474,7 +474,7 @@ fn branch_cond(bs: &[crate::model::Branch], i: usize) -> Option<crate::model::Wh
 }
 
 /// Keep only the sender args a guard on `$arg` lets through (top-level `all` of `equals` / `atLeast`).
-fn narrow_args(c: &crate::model::WhenExpr, args: &mut Vec<String>) {
+pub(crate) fn narrow_args(c: &crate::model::WhenExpr, args: &mut Vec<String>) {
     use crate::model::{Atom, WhenExpr};
     match c {
         WhenExpr::Atom(a, want) => match Atom::parse(a) {
@@ -495,7 +495,7 @@ fn narrow_args(c: &crate::model::WhenExpr, args: &mut Vec<String>) {
 }
 
 /// Narrow the interval of int `key` by the top-level `key >= n` (or its negation) conditions of a guard.
-fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
+pub(crate) fn narrow(c: &crate::model::WhenExpr, key: &str, lo: &mut f64, hi: &mut f64) {
     use crate::model::{Atom, WhenExpr};
     match c {
         WhenExpr::Atom(a, want) => {

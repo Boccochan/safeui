@@ -1851,3 +1851,22 @@ fn function_reducers_are_run_over_the_declared_domain() {
     assert_eq!(codes(&big), vec!["SUI0132"], "{big:?}");
     assert_eq!(big[0].severity, Severity::NeedsReview);
 }
+
+#[test]
+fn a_guard_narrows_the_inputs_of_a_set_function() {
+    // SUI-SPEC-M-FN-SET
+    let src = r#"const f = fn((cur: number) => cur + 1);
+machine({ id: "m", initial: "a", context: { n: t.int({ value: 0, min: 0, max: 9 }) }, states: { a: {
+  view: stack({ id: "root", gap: space(1), children: [button({ id: "b", label: "Go", onPress: "go" })] }),
+  on: { go: [ { if: { key: "n", is: "atLeast", n: 9 }, to: "a" }, { to: "a", set: { n: f } } ] } } } });"#;
+    let d = run(src);
+    assert!(
+        d.is_empty(),
+        "the guard keeps cur below 9, so cur + 1 stays in range: {d:?}"
+    );
+    let unguarded = src.replace(
+        "{ if: { key: \"n\", is: \"atLeast\", n: 9 }, to: \"a\" }, ",
+        "",
+    );
+    assert_eq!(codes(&run(&unguarded)), vec!["SUI0131"]);
+}
