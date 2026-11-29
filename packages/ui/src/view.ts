@@ -50,6 +50,9 @@ export type StackView = {
   readonly fillHeight?: boolean;
   /** A fixed-height viewport (px) onto taller content: children are clipped to it and scroll inside it (SUI-SPEC-M-SCROLL). */
   readonly scroll?: number;
+  /** Set by `list`: the int key that is the length, and the maximum number of items (SUI-SPEC-M-LIST). */
+  readonly listCount?: string;
+  readonly listMax?: number;
   /** Vertical distribution of children in a `fillHeight` stack (default start). */
   readonly justify?: "start" | "center" | "end" | "between";
   readonly gap: SpaceToken;
@@ -249,7 +252,7 @@ export const list = (
   const kids: View[] = [];
   for (let i = 0; i < max; i++) kids.push(gate(item(i), { key: count, is: "atLeast", n: i + 1 }));
   if (empty) kids.push(gate(empty, { key: count, is: "atMost", n: 0 }));
-  return { kind: "stack", ...rest, children: kids };
+  return { kind: "stack", ...rest, listCount: count, listMax: max, children: kids };
 };
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });

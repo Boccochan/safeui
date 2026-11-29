@@ -2194,3 +2194,27 @@ fn a_list_is_checked_for_every_length_up_to_its_maximum() {
         run_ex(&big)
     );
 }
+
+#[test]
+fn a_list_count_must_fit_the_lists_maximum() {
+    // SUI-SPEC-M-LIST
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/paged-table.ts");
+    let run_ex = |s: &str| check_source("paged-table.ts", s, &rules);
+    let too_big = src.replace("max: 8 }) },", "max: 20 }) },");
+    assert!(
+        run_ex(&too_big)
+            .iter()
+            .any(|d| d.code == "SUI0138" && d.message.contains("at most 8")),
+        "{:?}",
+        run_ex(&too_big)
+    );
+    let negative = src.replace("value: 3, min: 0, max: 8", "value: 3, min: -1, max: 8");
+    assert!(
+        run_ex(&negative)
+            .iter()
+            .any(|d| d.code == "SUI0138" && d.message.contains("negative")),
+        "{:?}",
+        run_ex(&negative)
+    );
+}

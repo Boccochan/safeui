@@ -203,6 +203,7 @@ var list = function (p, at) {
   for (var i = 0; i < max; i++) kids.push(gate(p.item(i), { key: p.count, is: "atLeast", n: i + 1 }));
   if (p.empty) kids.push(gate(p.empty, { key: p.count, is: "atMost", n: 0 }));
   var r = Object.assign({ kind: "stack" }, p, { children: kids });
+  r.listCount = p.count; r.listMax = max;
   delete r.item; delete r.empty; delete r.count; delete r.max;
   if (at !== undefined) r._at = at;
   return r;
