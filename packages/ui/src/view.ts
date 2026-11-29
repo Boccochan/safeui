@@ -241,7 +241,9 @@ export type ShapeView = {
   readonly kind: "shape";
   readonly id: string;
   readonly when?: When;
-  readonly form?: "rect" | "ellipse" | "label";
+  readonly form?: "rect" | "ellipse" | "label" | "group";
+  /** Shapes inside a group: their x and y are relative to the group, and they are clipped to it. */
+  readonly children?: readonly ShapeView[];
   readonly x: Dim;
   readonly y: Dim;
   readonly w: Dim;
@@ -250,15 +252,17 @@ export type ShapeView = {
   readonly fill?: ColorToken;
   /** A choice key whose value is the palette token to fill with. */
   readonly fillBy?: { readonly key: string };
-  /** Text drawn in the shape (also its accessible name). */
-  readonly label?: string;
+  /** Text drawn in the shape (also its accessible name): a string, or parts that follow the context like a text's content. */
+  readonly label?: string | readonly (string | ValExpr)[];
   /** Event sent when the shape is pressed (with `arg`); the state must handle it. */
   readonly onPress?: string;
   readonly arg?: string | number;
   /** The pointer drags it: x and y must be int keys, which the runtime clamps to their range. */
-  readonly draggable?: boolean;
+  readonly draggable?: boolean | { readonly x?: string; readonly y?: string; /** pixels per step of the int keys (snap to a grid); default 1 */ readonly unit?: number };
   /** Event sent when a drag ends. */
   readonly onMoved?: string;
+  /** Event sent when a drag starts (with `arg`): the place to record what undo should restore. */
+  readonly onGrab?: string;
 };
 /** A fixed box in which shapes sit at explicit positions; what leaves it is clipped (SUI-SPEC-M-CANVAS). */
 export type CanvasView = {
@@ -268,6 +272,13 @@ export type CanvasView = {
   readonly width: number;
   readonly height: number;
   readonly label?: string;
+  /** The size of the content the shapes live in (default: the window's size); `width`/`height` are the window onto it. */
+  readonly contentWidth?: number;
+  readonly contentHeight?: number;
+  /** Int keys: zoom in percent, and the content point shown at the window's top-left corner (SUI-SPEC-M-CANVAS-VIEW). */
+  readonly zoom?: { readonly key: string };
+  readonly panX?: { readonly key: string };
+  readonly panY?: { readonly key: string };
   readonly children: readonly ShapeView[];
 };
 /** An existing component trusted through a declared contract (SUI-SPEC-M-ISLAND): a fixed box the host fills. */
@@ -325,6 +336,21 @@ export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "but
 export const island = (p: Omit<IslandView, "kind">): IslandView => ({ kind: "island", ...p });
 export const canvas = (p: Omit<CanvasView, "kind">): CanvasView => ({ kind: "canvas", ...p });
 export const shape = (p: Omit<ShapeView, "kind">): ShapeView => ({ kind: "shape", ...p });
+/**
+ * A dynamic collection: `item(i)` for every index up to `max`, shown while `count` is at least i+1 (and, with a `resource`,
+ * while it is ok). Unlike `list` it returns the nodes themselves, so it works wherever children go, a canvas included.
+ */
+export function each<V extends View>(p: { readonly count: string; readonly max: number; readonly item: (i: number) => V; readonly resource?: string }): V[] {
+  if (!Number.isInteger(p.max) || p.max < 1 || p.max > 200) throw new Error("each: max must be an integer in 1..=200");
+  const out: V[] = [];
+  for (let i = 0; i < p.max; i++) {
+    const node = p.item(i);
+    const more: When = { key: p.count, is: "atLeast", n: i + 1 };
+    const cond: When = p.resource === undefined ? more : { all: [{ key: p.resource, is: "equals", value: "ok" }, more] };
+    out.push({ ...node, when: node.when ? { all: [node.when, cond] } : cond, listCount: p.count, listMax: p.max } as V);
+  }
+  return out;
+}
 export const image = (p: Omit<ImageView, "kind">): ImageView => ({ kind: "image", ...p });
 export const icon = (p: Omit<IconView, "kind">): IconView => ({ kind: "icon", ...p });
 export const progress = (p: Omit<ProgressView, "kind">): ProgressView => ({ kind: "progress", ...p });

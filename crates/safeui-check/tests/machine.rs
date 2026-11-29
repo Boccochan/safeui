@@ -228,10 +228,8 @@ fn scrim_and_may_cover_all_cover_everything_on_purpose() {
             .any(|x| x.code == "SUI0100" && x.message.contains("delete-1")),
         "{d:?}"
     );
-    let with_all = no_scrim.replace(
-        "padding: space(4),",
-        "padding: space(4), mayCover: \"all\",",
-    );
+    // `mayCover` belongs to the layer: on a stack it is now (rightly) an unknown property
+    let with_all = no_scrim.replace("layer: \"modal\",", "layer: \"modal\", mayCover: \"all\",");
     assert!(check_source("c.ts", &with_all, &rules_with_layers()).is_empty());
 }
 
@@ -3023,15 +3021,12 @@ fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
     let run_ex = |s: &str| check_source("designer.ts", s, &rules);
     assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
     // an int that can be dragged or typed past the edge: proved from the range alone
-    let wide = src.replace(
-        "ax: t.int({ value: 20, min: 0, max: 160 })",
-        "ax: t.int({ value: 20, min: 0, max: 200 })",
-    );
+    let wide = src.replace("[\"ax\", 0, 26, 2]", "[\"ax\", 0, 31, 2]");
     let d = run_ex(&wide);
     assert!(
         d.iter().any(|x| x.code == "SUI0160"
             && x.message.contains("shape-a")
-            && x.message.contains("can leave the canvas")),
+            && x.message.contains("can leave")),
         "{d:?}"
     );
     assert!(
@@ -3040,26 +3035,11 @@ fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
         "the help names the range to declare"
     );
     // a resizable shape: its largest size counts too
-    let tall = src.replace(
-        "ah: t.int({ value: 70, min: 20, max: 100 })",
-        "ah: t.int({ value: 70, min: 20, max: 140 })",
-    );
+    let tall = src.replace("[\"ah\", 2, 8, 7]", "[\"ah\", 2, 12, 7]");
     assert!(
         run_ex(&tall).iter().any(|x| x.code == "SUI0160"),
         "{:?}",
         run_ex(&tall)
-    );
-    // draggable needs int keys
-    let fixed = src.replace(
-        "x: key(s.x), y: key(s.y), w: dim(s.w), h: dim(s.h),\n    ...(s.fillKey",
-        "x: 20, y: 20, w: dim(s.w), h: dim(s.h),\n    ...(s.fillKey",
-    );
-    assert!(
-        run_ex(&fixed)
-            .iter()
-            .any(|x| x.code == "SUI0160" && x.message.contains("draggable")),
-        "{:?}",
-        run_ex(&fixed)
     );
     // a fill that is not a palette token
     let colour = src.replace(
@@ -3074,7 +3054,11 @@ fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
         run_ex(&colour)
     );
     // events the shapes send must be handled
-    let dead = src.replace("        moved: \"edit\",\n", "");
+    let dead = src.replace(
+        "        moved: \"edit\",
+",
+        "",
+    );
     assert!(
         run_ex(&dead)
             .iter()
@@ -3082,7 +3066,7 @@ fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
         "{:?}",
         run_ex(&dead)
     );
-    // layout: the canvas is a fixed box and its shapes are laid out inside it
+    // layout: the canvas window is a fixed box and the card sits where its derived pixels say
     let l = safeui_check::machine_layouts("designer.ts", &src, &rules);
     let st = l
         .iter()
@@ -3264,4 +3248,120 @@ fn keyboard_shortcuts_are_normalised_checked_and_scriptable() {
     assert!(check_source("m.ts", &unbound, &rules)
         .iter()
         .any(|d| d.code == "SUI0140" && d.message.contains("no shortcut")));
+}
+
+#[test]
+fn unknown_properties_are_reported_with_a_suggestion() {
+    // SUI-SPEC-M-PROPS
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = |props: &str| {
+        format!("machine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [button({{ id: \"b\", label: \"Go\", onPress: \"go\"{props} }})] }}), on: {{ go: \"a\" }} }} }} }});")
+    };
+    assert!(check_source("m.ts", &src(", size: \"compact\""), &rules).is_empty());
+    let d = check_source("m.ts", &src(", compact: true"), &rules);
+    assert!(
+        d.iter().any(
+            |x| x.message.contains("`compact` is not a property of button")
+                && x.message.contains("did you mean `size`")
+        ),
+        "{d:?}"
+    );
+    let typo = check_source("m.ts", &src(", onPres: \"go\""), &rules);
+    assert!(
+        typo.iter()
+            .any(|x| x.message.contains("did you mean `onPress`")),
+        "{typo:?}"
+    );
+    // the lists are generated from the TypeScript types: every property of every view type is accepted
+    let ts = include_str!("../../../packages/ui/src/view.ts");
+    for (kind, allowed) in safeui_check::model::ALLOWED_PROPS {
+        for p in *allowed {
+            assert!(
+                ts.contains(&format!("readonly {p}")),
+                "{kind}: `{p}` is not in view.ts"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_canvas_can_zoom_nest_and_repeat_and_still_proves_every_shape_inside() {
+    // SUI-SPEC-M-CANVAS-VIEW
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/designer.ts");
+    let run_ex = |s: &str| check_source("designer.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // the proof is against the content (400 wide), however it is zoomed: a wider range leaves it
+    let wide = src.replace("[\"ax\", 0, 26, 2]", "[\"ax\", 0, 31, 2]");
+    assert!(
+        run_ex(&wide)
+            .iter()
+            .any(|x| x.code == "SUI0160" && x.message.contains("shape-a")),
+        "{:?}",
+        run_ex(&wide)
+    );
+    // a group's children must fit the group's smallest size
+    let child = src.replace("x: 40, y: 16, w: 12, h: 12", "x: 56, y: 16, w: 12, h: 12");
+    assert!(
+        run_ex(&child)
+            .iter()
+            .any(|x| x.code == "SUI0160" && x.message.contains("badge-dot")),
+        "{:?}",
+        run_ex(&child)
+    );
+    // zoom must be a percentage int, pan must stay in the content
+    let bad_zoom = src.replace(
+        "zoom: t.int({ value: 100, min: 25, max: 200 })",
+        "zoom: t.int({ value: 100, min: 0, max: 200 })",
+    );
+    assert!(
+        run_ex(&bad_zoom).iter().any(|x| x.code == "SUI0165"),
+        "{:?}",
+        run_ex(&bad_zoom)
+    );
+    let bad_pan = src.replace(
+        "panx: t.int({ value: 0, min: 0, max: CW })",
+        "panx: t.int({ value: 0, min: 0, max: 900 })",
+    );
+    assert!(
+        run_ex(&bad_pan).iter().any(|x| x.code == "SUI0165"),
+        "{:?}",
+        run_ex(&bad_pan)
+    );
+    // dragging something that is computed (or not an int) is refused
+    let drag_derived = src.replace(
+        "draggable: { x: \"aw\", y: \"ah\", unit: G }",
+        "draggable: { x: \"hx\", y: \"hy\", unit: G }",
+    );
+    assert!(
+        run_ex(&drag_derived)
+            .iter()
+            .any(|x| x.code == "SUI0160" && x.message.contains("hx")),
+        "{:?}",
+        run_ex(&drag_derived)
+    );
+    // `each` makes a dynamic number of shapes: its count must fit the maximum
+    let many = src.replace(
+        "stars: t.int({ value: 2, min: 0, max: 4 })",
+        "stars: t.int({ value: 2, min: 0, max: 9 })",
+    );
+    assert!(
+        run_ex(&many).iter().any(|x| x.code == "SUI0138"),
+        "{:?}",
+        run_ex(&many)
+    );
+    // the layout starts at the initial zoom and pan: the card is where its derived pixels say
+    let l = safeui_check::machine_layouts("designer.ts", &src, &rules);
+    let st = l
+        .iter()
+        .find(|s| s.nodes.iter().any(|(i, _)| i == "shape-a"))
+        .expect("a layout with the card");
+    let get = |id: &str| st.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(
+        (
+            get("shape-a").x - get("canvas").x,
+            get("shape-a").y - get("canvas").y
+        ),
+        (20.0, 20.0)
+    );
 }

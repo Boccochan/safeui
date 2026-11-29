@@ -145,7 +145,12 @@ export function renderToHtml(
     }
     case "canvas": {
       const css = `display:block;position:relative;box-sizing:border-box;width:${v.width}px;height:${v.height}px;overflow:hidden;background:${col("surface")};touch-action:none;anchor-name:${dashed(v.id)}`;
-      return `<div ${id} role="group" aria-label="${esc(v.label ?? v.id)}" style="${css}">${v.children.map((c) => render(c)).join("")}</div>`;
+      const zoom = v.zoom ? Number(ctx[v.zoom.key] ?? 100) / 100 : 1;
+      const px = v.panX ? Number(ctx[v.panX.key] ?? 0) : 0;
+      const py = v.panY ? Number(ctx[v.panY.key] ?? 0) : 0;
+      const content = `position:absolute;left:0;top:0;width:${v.contentWidth ?? v.width}px;height:${v.contentHeight ?? v.height}px;transform-origin:0 0;transform:translate(${-px * zoom}px,${-py * zoom}px) scale(${zoom})`;
+      const view = v.zoom ? ` data-safeui-zoom="${esc(v.zoom.key)}"` : "";
+      return `<div ${id} data-safeui-scroll${view} role="group" aria-label="${esc(v.label ?? v.id)}" style="${css}"><div data-safeui-content style="${content}">${v.children.map((c) => render(c)).join("")}</div></div>`;
     }
     case "shape": {
       const dim = (d: number | { readonly key: string }): number => (typeof d === "number" ? d : Number(ctx[d.key] ?? 0));
@@ -153,9 +158,12 @@ export function renderToHtml(
       const round = v.form === "ellipse" ? ";border-radius:50%" : "";
       const css = `position:absolute;box-sizing:border-box;left:${dim(v.x)}px;top:${dim(v.y)}px;width:${dim(v.w)}px;height:${dim(v.h)}px;background:${fill}${round};overflow:hidden;display:flex;align-items:center;justify-content:center;${FONT};color:${col("white")};white-space:nowrap${v.draggable ? ";cursor:grab;touch-action:none" : ""};anchor-name:${dashed(v.id)}`;
       const press = v.onPress ? ` role="button" tabindex="0" data-safeui-on-press="${esc(v.onPress)}"${v.arg !== undefined ? ` data-safeui-arg="${esc(String(v.arg))}"` : ""}` : "";
-      const drag = v.draggable && typeof v.x === "object" && typeof v.y === "object" ? ` data-safeui-drag data-safeui-x="${esc(v.x.key)}" data-safeui-y="${esc(v.y.key)}"${v.onMoved ? ` data-safeui-on-moved="${esc(v.onMoved)}"` : ""}` : "";
-      const name = v.label ? ` aria-label="${esc(v.label)}"` : "";
-      return `<div ${id}${press}${drag}${name} style="${css}">${v.label ? esc(v.label) : ""}</div>`;
+      const dragKeys = v.draggable === undefined || v.draggable === false ? undefined : v.draggable === true ? { x: typeof v.x === "object" ? v.x.key : undefined, y: typeof v.y === "object" ? v.y.key : undefined } : v.draggable;
+      const drag = dragKeys && (dragKeys.x !== undefined || dragKeys.y !== undefined) ? ` data-safeui-drag${dragKeys.x !== undefined ? ` data-safeui-x="${esc(dragKeys.x)}"` : ""}${dragKeys.y !== undefined ? ` data-safeui-y="${esc(dragKeys.y)}"` : ""}${v.onMoved ? ` data-safeui-on-moved="${esc(v.onMoved)}"` : ""}${v.onGrab ? ` data-safeui-on-grab="${esc(v.onGrab)}"` : ""}${typeof v.draggable === "object" && v.draggable.unit ? ` data-safeui-unit="${v.draggable.unit}"` : ""}` : "";
+      const shown = v.label === undefined ? "" : resolveText(v.label, ctx);
+      const name = shown ? ` aria-label="${esc(shown)}"` : "";
+      const inner = v.children === undefined ? "" : v.children.map((c) => render(c)).join("");
+      return `<div ${id}${press}${drag}${name} style="${css}">${esc(shown)}${inner}</div>`;
     }
     case "island": {
       const css = `display:block;box-sizing:border-box;width:${v.width}px;height:${v.height}px;overflow:hidden;background:${col("surface")};anchor-name:${dashed(v.id)}`;

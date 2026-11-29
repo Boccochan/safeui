@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0165",
+        title: "a canvas zoom or pan key is not usable",
+        why: "A canvas zoom is an int in percent (min 10 or more) and its pan keys are ints inside the content size, so every value the user can reach shows a sensible part of the content.",
+        bad: "zoom: { key: \"z\" } with z: t.int({ min: 0, max: 200 })",
+        good: "zoom: t.int({ value: 100, min: 25, max: 200 })",
+    },
+    Explanation {
         code: "SUI0163",
         title: "an invalid or dangerous keyboard shortcut",
         why: "A shortcut is a chord: optional modifiers (ctrl, shift, alt, meta) and one key (a character, or Enter, Escape, Delete, Backspace, Tab, Space, the arrows, Home, End, PageUp, PageDown). A bare printable key in a state that has an input would fire while the user types.",
@@ -499,10 +506,10 @@ mod tests {
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
             "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
-            "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0165", "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
