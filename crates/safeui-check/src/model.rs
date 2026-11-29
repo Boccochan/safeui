@@ -645,6 +645,8 @@ pub struct Node {
     pub fill_height: bool,
     /// A stack that is a fixed-height viewport onto taller content (SUI-SPEC-M-SCROLL).
     pub scroll: bool,
+    /// Set by `list(...)`: the int key that is the length and the maximum number of items (SUI-SPEC-M-LIST).
+    pub list: Option<(String, f64)>,
     /// Row main-axis distribution: start (default), center, end or between.
     pub justify: String,
     /// Event an input sends when edited.
@@ -743,6 +745,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         fill: false,
         fill_height: false,
         scroll: false,
+        list: None,
         justify: "start".into(),
         on_input: None,
         bind: None,
@@ -773,6 +776,11 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`fillHeight` is for stacks");
                 }
                 n.fill_height = *b;
+            }
+            if let (Some(Value::Str(k)), Some(Value::Num(mx))) =
+                (m.get("listCount"), m.get("listMax"))
+            {
+                n.list = Some((k.clone(), *mx));
             }
             if let Some(v) = m.get("scroll") {
                 if kind != Kind::Stack {

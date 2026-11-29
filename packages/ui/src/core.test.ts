@@ -525,3 +525,10 @@ test("SUI-SPEC-M-LIST: list expands the template and gates each item on count", 
   assert.deepEqual(v.children[3]?.when, { key: "n", is: "atMost", n: 0 });
   assert.throws(() => list({ id: "l", count: "n", max: 0, gap: space(1), item: () => text({ id: "x", content: "" }) }));
 });
+
+test("SUI-SPEC-M-LIST: list records its count key and maximum for the checker", async () => {
+  const { list } = await import("./index.ts");
+  const v = list({ id: "l", count: "n", max: 2, gap: space(1), item: (i) => text({ id: `i${i}`, content: "x" }) });
+  assert.equal(v.listCount, "n");
+  assert.equal(v.listMax, 2);
+});

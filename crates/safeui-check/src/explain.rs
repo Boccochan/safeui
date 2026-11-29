@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0138",
+        title: "a list's length does not fit its maximum",
+        why: "A list shows at most `max` items and its length is an int in context. If that int can be negative, or can be larger than `max`, the screen can claim more items than the list can draw.",
+        bad: "list({ count: \"rows\", max: 8, ... }) with rows: t.int({ value: 0, min: 0, max: 20 })",
+        good: "rows: t.int({ value: 0, min: 0, max: 8 })",
+    },
+    Explanation {
         code: "SUI0135",
         title: "a resource is never started",
         why: "A resource starts when its `load` event fires. Without a `load` event, or when no state handles it, the request is never made and the screen stays idle.",
@@ -328,10 +335,10 @@ mod tests {
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
-            "SUI0135", "SUI0136", "SUI0137", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

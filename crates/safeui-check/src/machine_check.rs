@@ -1117,6 +1117,33 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0138: a list's length is an int that cannot exceed the number of items the list has (SUI-SPEC-M-LIST).
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all {
+            let Some((key, max)) = &n.list else { continue };
+            let problem = match m.ints.get(key) {
+                None => Some(format!("`{key}` is not an int declared in `context`")),
+                Some(i) if i.min < 0.0 => Some(format!("`{key}` can be negative (min {})", i.min)),
+                Some(i) if i.max > *max => Some(format!(
+                    "`{key}` can be {} but the list has at most {max} items, so the extra items would never be shown",
+                    i.max
+                )),
+                Some(_) => None,
+            };
+            if let Some(p) = problem {
+                emit(
+                    "SUI0138",
+                    Severity::Error,
+                    n.offset,
+                    format!("list `{}` in state `{name}`: {p}", n.id),
+                    format!("declare `{key}: t.int({{ value, min: 0, max: {max} }})` (or raise the list's max)"),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0125: `fillHeight` only on the root stack, and the content must fit the viewport height.
     for (name, s) in &m.states {
         let mut all = Vec::new();
