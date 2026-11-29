@@ -45,4 +45,4 @@ See [ADR 0006](adr/0006-verifiable-application-language.md) and the
 - [ ] M6 real text metrics, multi-viewport, themes, animation, i18n, accessibility rules — slice 1 (`viewports` in rules.yaml: every screen checked at every size, SUI-SPEC-M-VIEWPORTS) done; slice 2 themes (contrast per theme, SUI-SPEC-M-THEMES) done; slice 3 accessible names (SUI0150/0151, SUI-SPEC-M-A11Y) done
 - [ ] M7 islands (contracts) and the trust report — slice 1 (`island` contract, SUI0152-0154, `safeui trust`, SUI-SPEC-M-ISLAND) done; left: browser contract-test harness
 - [ ] M8 equivalence harness, mutation testing, performance budgets — slice 1 (screen-level mutation score, SUI-SPEC-M-MUTATE) done; slice 2 mount-cost budget `max_nodes` (SUI-SPEC-M-BUDGET) done
-- [ ] M9 reference apps written by fresh AI agents; live eval at application level
+- [ ] M9 reference apps written by fresh AI agents; live eval at application level — `examples/apps3/showcase.ts` uses every feature and passes every gate (SUI-SPEC-M-SHOWCASE); live eval run 5 = 23/23

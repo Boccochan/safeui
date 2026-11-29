@@ -570,8 +570,8 @@ async function machinesOf(file: string): Promise<Machine<string, string>[]> {
 
 test("SUI-SPEC-M-SCENARIO: every scenario in examples/ passes the run-time engine too", async () => {
   const { runScenario } = await import("./index.ts");
-  const dir = fileURLToPath(new URL("../../../examples/screens/", import.meta.url));
   let ran = 0;
+  for (const dir of ["screens", "apps3"].map((d) => fileURLToPath(new URL(`../../../examples/${d}/`, import.meta.url)))) {
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts"))) {
     for (const m of await machinesOf(dir + f)) {
       for (const sc of m.scenarios ?? []) {
@@ -581,7 +581,8 @@ test("SUI-SPEC-M-SCENARIO: every scenario in examples/ passes the run-time engin
       }
     }
   }
-  assert.ok(ran >= 3, `ran ${ran} scenarios`);
+  }
+  assert.ok(ran >= 7, `ran ${ran} scenarios`);
 });
 
 test("SUI-SPEC-M-SCENARIO: runScenario reports the failing step", async () => {
@@ -759,8 +760,8 @@ function fakeTimers(): { ports: import("./index.ts").Ports; advance(ms: number):
 
 test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runScenario", async () => {
   const { createApp, runScenario } = await import("./index.ts");
-  const dir = fileURLToPath(new URL("../../../examples/screens/", import.meta.url));
   let ran = 0;
+  for (const dir of ["screens", "apps3"].map((d) => fileURLToPath(new URL(`../../../examples/${d}/`, import.meta.url)))) {
   for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts"))) {
     for (const m of await machinesOf(dir + f)) {
       for (const sc of m.scenarios ?? []) {
@@ -782,7 +783,8 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
       }
     }
   }
-  assert.ok(ran >= 3);
+  }
+  assert.ok(ran >= 7);
 });
 
 test("SUI-SPEC-M-APP: requests, timers, URL sync and incremental updates go through ports", async () => {

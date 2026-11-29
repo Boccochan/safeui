@@ -1,0 +1,6 @@
+[
+  { "request": "GET /api/products", "status": 200, "body": { "items": ["Tea", "Chai"] } },
+  { "request": "GET /api/products", "status": 200, "body": { "items": [] } },
+  { "request": "GET /api/products", "status": 401, "body": { "error": "session expired" } },
+  { "request": "GET /api/products", "status": 503, "body": { "error": "unavailable", "retryAfter": 30 } }
+]
