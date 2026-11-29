@@ -4,6 +4,20 @@ Legend: **now** = works in the prototype (vocabulary v0) · **M#** = milestone i
 declared contract, internals trusted · **no** = deliberately never (non-goal).
 "Verified by" is the property CI checks; it is what makes the feature admissible.
 
+## Status (2026-11-29)
+
+Delivered and gated in CI: staged IR (M1); typed bounded store, pure `fn` reducers and derived keys verified by
+execution, runtime boundary (M2); resources with every state rendered, failure kinds with recoveries, bounded retry,
+concurrency policy, scenarios run by the checker and the run time, environment keys (M3); fixed scroll viewports,
+bounded lists bound to resources, data text at its worst case with a declared overflow policy (M4); typed routes with
+URL <-> state proven, the compiler to plain JS (when/text/binds, deterministic, oracle-verified), the app run time with
+injected ports and a browser e2e (M5); several viewports, themes, accessible names (M6); islands with contracts and
+`safeui trust` (M7); screen mutation score and a checking-time budget (M8); computed-style baseline and the review
+ledger (visual gates, #114). Still open: nested routes/layouts/guards/redirects and `setTitle` (M5), real font metrics
+(M6, needs a dependency decision), OpenAPI/JSON Schema import and the MSW adapter (M3, needs a dependency decision),
+record/replay, ordering exploration, pixel snapshots, reference apps written by fresh agents and the application-level
+live eval (M9).
+
 | Capability (framework) | SafeUI way | Verified by | When |
 |---|---|---|---|
 | Components, props, slots, composition (all) | Staged functions produce IR components with typed params; slots are typed child lists | IR schema, id uniqueness, params total | now (helpers) / M1 |
