@@ -773,6 +773,7 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
           if ("press" in s) app.dispatch(s.press, s.arg);
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
           else if ("tick" in s) tm.advance(s.tick);
+          else if ("environment" in s) for (const [k, v] of Object.entries(s.environment)) app.environment(k, v);
         }
         assert.equal(app.state(), want.state, `${f} / ${sc.name}`);
         const keys = Object.keys(want.ctx);

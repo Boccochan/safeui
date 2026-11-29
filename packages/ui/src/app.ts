@@ -35,6 +35,8 @@ export type App = {
   toggle(key: string): void;
   /** The environment answers the request in flight. */
   respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>): void;
+  /** The environment changed `key` (the network dropped, the role changed). */
+  environment(key: string, value: string): void;
   /** The browser went to `url` (back/forward, a link, the first load). */
   go(url: string): void;
   stop(): void;
@@ -101,6 +103,11 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       let next: Context = { ...ctx, [resource]: outcome };
       for (const [k, v] of Object.entries(values)) next = { ...next, [k]: String(v) };
       apply({ state, ctx: withDerived(m, next) });
+    },
+    environment(key, value) {
+      const spec = m.environment?.[key];
+      if (spec === undefined || !spec.options.includes(value)) return;
+      apply({ state, ctx: withDerived(m, { ...ctx, [key]: value }) });
     },
     go(target) {
       const hit = matchRoute(m, target);

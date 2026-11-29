@@ -9,6 +9,7 @@ const todoResource = machine({
   id: "todo-resource",
   initial: "list",
   context: { count: t.int({ value: 0, min: 0, max: 5 }) },
+  environment: { online: choice({ value: "online", options: ["online", "offline"] }) },
   resources: {
     todos: resource({
       load: "load",
@@ -24,6 +25,18 @@ const todoResource = machine({
         { expect: { state: "list", ctx: { todos: "loading" }, visible: ["loading"], hidden: ["todo-0", "empty"] } },
         { respond: "todos", as: "ok", with: { count: 3 } },
         { expect: { ctx: { todos: "ok", count: "3" }, visible: ["todo-0", "todo-2"], hidden: ["todo-3", "loading", "empty"] } },
+      ],
+    },
+    {
+      name: "the network drops while a list is shown",
+      steps: [
+        { press: "load" },
+        { respond: "todos", as: "ok", with: { count: 2 } },
+        { expect: { visible: ["todo-1"], hidden: ["offline"] } },
+        { environment: { online: "offline" } },
+        { expect: { visible: ["offline", "todo-1"] } },
+        { environment: { online: "online" } },
+        { expect: { hidden: ["offline"] } },
       ],
     },
     {
@@ -53,6 +66,7 @@ const todoResource = machine({
         id: "root", padding: space(4), gap: space(2),
         children: [
           text({ id: "title", content: "Todos", variant: "heading" }),
+          text({ id: "offline", content: "You are offline", cols: 16, color: color("warning"), when: { key: "online", is: "equals", value: "offline" } }),
           note("loading", "Loading...", "loading"),
           list({
             id: "items", resource: "todos", count: "count", max: 5, gap: space(1),
