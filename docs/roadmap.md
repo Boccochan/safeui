@@ -37,7 +37,7 @@ produce the IR; run-time logic is pure TS verified by executing it over declared
 effects are data; client runtime is Svelte-style compiled (no SSR, no hydration, no virtual DOM).
 See [ADR 0006](adr/0006-verifiable-application-language.md) and the
 [capability matrix](capability-matrix.md). Estimate: 140-220 PRs, 3-5 months (2-3 with parallel agents).
-- [ ] M1 IR + deterministic staging (replaces the static evaluator, SUI0105 category disappears)
+- [ ] M1 IR + deterministic staging (replaces the static evaluator, SUI0105 category disappears) — step 1 done: `stage.rs` + differential gate; remaining: wire `check` to staging, banned-API diagnostics, source mapping, retire `eval.rs`
 - [ ] M2 typed bounded store; pure-TS reducers/guards verified by execution over declared domains
 - [ ] M3 effects as data: commands, subscriptions, resources (4 states), protocol checks
 - [ ] M4 bounded lists, scroll containers, text policies
