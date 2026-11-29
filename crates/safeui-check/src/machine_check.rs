@@ -1431,6 +1431,52 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0134 / SUI0123: a resource is owned by the environment, and every state that shows it renders
+    // every state of it (SUI-SPEC-M-RESOURCE).
+    for (name, s) in &m.states {
+        for set in s
+            .sets
+            .values()
+            .chain(s.guards.values().flatten().map(|b| &b.set))
+        {
+            for key in set.keys().filter(|k| m.resources.contains(*k)) {
+                emit(
+                    "SUI0123",
+                    Severity::Error,
+                    s.offset,
+                    format!("`set` in state `{name}` assigns the resource `{key}`, whose value belongs to the environment"),
+                    "remove it; a request is declared on the resource, and its result arrives as the resource's state".into(),
+                    vec![],
+                );
+            }
+        }
+        let mut atoms = BTreeSet::new();
+        collect_when_keys(&s.view, &mut atoms);
+        for res in &m.resources {
+            let shown: Vec<String> = atoms
+                .iter()
+                .filter_map(|a| match crate::model::Atom::parse(a) {
+                    crate::model::Atom::Equals(k, v) if &k == res => Some(v),
+                    _ => None,
+                })
+                .collect();
+            if shown.is_empty() {
+                continue;
+            }
+            for need in crate::model::RESOURCE_RENDERED {
+                if !shown.iter().any(|v| v == need) {
+                    emit(
+                        "SUI0134",
+                        Severity::Error,
+                        s.view.offset,
+                        format!("state `{name}` shows the resource `{res}` but renders nothing when it is `{need}`"),
+                        format!("add a node with `when: {{ key: \"{res}\", is: \"equals\", value: \"{need}\" }}` (a spinner for loading, a message for empty, error and timeout)"),
+                        vec![format!("state: {name}"), format!("{res}: {need}")],
+                    );
+                }
+            }
+        }
+    }
     // SUI0122: a progress bar needs max > 0 and either a literal 0 <= value <= max or a bound int within 0..max.
     for (name, s) in &m.states {
         let mut all = Vec::new();

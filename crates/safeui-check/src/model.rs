@@ -306,6 +306,11 @@ fn widen_texts(
 }
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
+/// The closed set of values of a `resource` key (SUI-SPEC-M-RESOURCE).
+pub const RESOURCE_STATES: [&str; 6] = ["idle", "loading", "empty", "ok", "error", "timeout"];
+/// The values a view must render for every resource it shows (`idle` may be blank).
+pub const RESOURCE_RENDERED: [&str; 5] = ["loading", "empty", "ok", "error", "timeout"];
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct DerivedSpec {
     /// Context keys the function reads.
@@ -479,6 +484,8 @@ pub struct Machine {
     pub strings: BTreeMap<String, StringSpec>,
     /// Values computed by a pure function from other keys (`derived`); also in `choices` and `context`.
     pub derived: BTreeMap<String, DerivedSpec>,
+    /// Resource keys (SUI-SPEC-M-RESOURCE): choices over RESOURCE_STATES that the environment owns.
+    pub resources: std::collections::BTreeSet<String>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1114,6 +1121,24 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             derived.insert(k.clone(), spec);
         }
     }
+    let mut resources = std::collections::BTreeSet::new();
+    match m.get("resources") {
+        Some(Value::Obj(_, r)) => {
+            for k in r.keys() {
+                context.insert(k.clone(), "idle".into());
+                choices.insert(
+                    k.clone(),
+                    ChoiceSpec {
+                        initial: "idle".into(),
+                        options: RESOURCE_STATES.iter().map(|s| s.to_string()).collect(),
+                    },
+                );
+                resources.insert(k.clone());
+            }
+        }
+        Some(_) => return unsupported(at, "`resources` must be an object of resource({ ... })"),
+        None => {}
+    }
     for st in out.values_mut() {
         widen_texts(&mut st.view, &ints, &choices);
     }
@@ -1126,6 +1151,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         choices,
         strings,
         derived,
+        resources,
         states: out,
     })
 }
