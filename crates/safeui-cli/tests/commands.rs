@@ -399,3 +399,53 @@ fn a_ledger_entry_turns_a_needs_review_finding_into_a_reviewed_warning() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn contract_test_compares_a_recording_with_the_declared_responses() {
+    // SUI-SPEC-M-CONTRACT
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let screen = format!("{root}examples/screens/todo-resource.ts");
+    let good = format!("{root}examples/contracts/todos.recorded.json");
+    let run = |rec: &str| {
+        std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+            .args(["contract-test", rec, &screen])
+            .output()
+            .unwrap()
+    };
+    let ok = run(&good);
+    assert_eq!(
+        ok.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&ok.stdout)
+    );
+    // the service drifted: `items` became an object, a key vanished, a status is new, a request is unknown
+    let dir = std::env::temp_dir().join(format!("safeui-contract-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let bad = dir.join("bad.json");
+    std::fs::write(
+        &bad,
+        r#"[
+          { "request": "GET /api/todos", "status": 200, "body": { "items": { "a": 1 } } },
+          { "request": "GET /api/todos", "status": 401, "body": { "message": "expired" } },
+          { "request": "GET /api/todos", "status": 418, "body": {} },
+          { "request": "GET /api/other", "status": 200, "body": {} }
+        ]"#,
+    )
+    .unwrap();
+    let r = run(bad.to_str().unwrap());
+    assert_eq!(r.status.code(), Some(1));
+    let v: serde_json::Value = serde_json::from_slice(&r.stdout).unwrap();
+    let text = v["findings"].to_string();
+    assert!(
+        text.contains("body.items is an object but the contract says an array"),
+        "{text}"
+    );
+    assert!(text.contains("body.error is missing"), "{text}");
+    assert!(
+        text.contains("declares no response with this status"),
+        "{text}"
+    );
+    assert!(text.contains("no resource declares this request"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}

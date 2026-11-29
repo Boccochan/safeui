@@ -1,0 +1,6 @@
+[
+  { "request": "GET /api/todos", "status": 200, "body": { "items": ["Water plants", "Pay rent"], "next": null } },
+  { "request": "GET /api/todos", "status": 200, "body": { "items": [] } },
+  { "request": "GET /api/todos", "status": 401, "body": { "error": "session expired", "code": 401 } },
+  { "request": "GET /api/todos", "status": 503, "body": { "error": "maintenance" } }
+]
