@@ -8,7 +8,7 @@
 //! inside the int's range and inside the target state's `with` for that key.
 
 use crate::locate;
-use crate::machine_check::collect_all_nodes;
+use crate::machine_check::{branch_cond, collect_all_nodes, narrow, narrow_args};
 use crate::model::{Inv, Kind, Machine};
 use crate::stage::{Assurance, Session};
 use safeui_diag::{Diagnostic, Severity};
@@ -26,33 +26,43 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all_nodes(&s.view, &mut all);
-        // (event, target, set)
-        let mut edges: Vec<(String, String, &std::collections::BTreeMap<String, String>)> =
-            Vec::new();
+        // (event, target, set, guard): a guard narrows the inputs a function can see
+        type Edge<'a> = (
+            String,
+            String,
+            &'a std::collections::BTreeMap<String, String>,
+            Option<crate::model::WhenExpr>,
+        );
+        let mut edges: Vec<Edge<'_>> = Vec::new();
         for (event, to) in &s.on {
             match s.guards.get(event) {
-                Some(bs) => edges.extend(bs.iter().map(|b| (event.clone(), b.to.clone(), &b.set))),
+                Some(bs) => {
+                    for (i, b) in bs.iter().enumerate() {
+                        edges.push((event.clone(), b.to.clone(), &b.set, branch_cond(bs, i)));
+                    }
+                }
                 None => {
                     if let Some(set) = s.sets.get(event) {
-                        edges.push((event.clone(), to.clone(), set));
+                        edges.push((event.clone(), to.clone(), set, None));
                     }
                 }
             }
         }
         if let Some((_, to)) = &s.after {
             match s.guards.get("$after") {
-                Some(bs) => edges.extend(
-                    bs.iter()
-                        .map(|b| ("$after".to_string(), b.to.clone(), &b.set)),
-                ),
+                Some(bs) => {
+                    for (i, b) in bs.iter().enumerate() {
+                        edges.push(("$after".into(), b.to.clone(), &b.set, branch_cond(bs, i)));
+                    }
+                }
                 None => {
                     if let Some(set) = s.sets.get("$after") {
-                        edges.push(("$after".to_string(), to.clone(), set));
+                        edges.push(("$after".into(), to.clone(), set, None));
                     }
                 }
             }
         }
-        for (event, to, set) in edges {
+        for (event, to, set, cond) in edges {
             for (key, op) in set {
                 let Some(id) = fn_id(op) else { continue };
                 let loc = locate(file, source, s.offset);
@@ -83,6 +93,9 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
                     lo = lo.max(*a);
                     hi = hi.min(*b);
                 }
+                if let Some(c) = &cond {
+                    narrow(c, key, &mut lo, &mut hi);
+                }
                 // the values the target accepts
                 let (mut tlo, mut thi) = (int.min, int.max);
                 if let Some(Inv::Range(a, b)) =
@@ -91,11 +104,22 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
                     tlo = tlo.max(*a);
                     thi = thi.min(*b);
                 }
-                let args: Vec<String> = {
-                    let a: Vec<String> = all
-                        .iter()
-                        .filter(|n| n.kind == Kind::Button && n.on_press == event)
-                        .filter_map(|n| n.arg.clone())
+                let mut raw: Vec<String> = all
+                    .iter()
+                    .filter(|n| n.kind == Kind::Button && n.on_press == event)
+                    .filter_map(|n| n.arg.clone())
+                    .collect();
+                let had_senders = !raw.is_empty();
+                if let Some(c) = &cond {
+                    narrow_args(c, &mut raw);
+                }
+                if had_senders && raw.is_empty() {
+                    continue; // no sender can take this branch
+                }
+                let args: Vec<String> = if raw.is_empty() {
+                    vec!["null".into()]
+                } else {
+                    raw.into_iter()
                         .map(|a| {
                             if a.parse::<f64>().is_ok() {
                                 a
@@ -103,12 +127,7 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
                                 format!("{a:?}")
                             }
                         })
-                        .collect();
-                    if a.is_empty() {
-                        vec!["null".into()]
-                    } else {
-                        a
-                    }
+                        .collect()
                 };
                 let (lo_i, hi_i) = (lo.ceil() as i64, hi.floor() as i64);
                 let span = (hi_i - lo_i + 1).max(0) as usize;
