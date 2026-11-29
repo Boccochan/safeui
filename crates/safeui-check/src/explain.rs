@@ -101,6 +101,20 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0145",
+        title: "the request contract of a resource is incomplete",
+        why: "A resource that declares `request` must also declare what the server answers for every outcome (ok, empty and each failure kind; timeout and idle have no answer). The same declaration is what the MSW handlers and the contract tests are generated from.",
+        bad: "resource({ load: \"l\", request: { method: \"GET\", path: \"/api/todos\" } }) with no `responses`",
+        good: "responses: { ok: { status: 200, body: [...] }, empty: { status: 200, body: [] }, error: { status: 500, body: {} } }",
+    },
+    Explanation {
+        code: "SUI0146",
+        title: "a response status does not fit its outcome",
+        why: "ok and empty answer 2xx; error outcomes answer 4xx or 5xx. A mismatch means the mock (and the contract) tells the screen something the real server would not.",
+        bad: "ok: { status: 500, ... }",
+        good: "ok: { status: 200, ... }",
+    },
+    Explanation {
         code: "SUI0144",
         title: "a page title is missing or out of bounds",
         why: "Every page (route) has a title of 1 to 60 characters once any route has one: it is what the browser tab, history and screen readers announce when the route changes.",
@@ -413,11 +427,11 @@ mod tests {
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
-            "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113",
+            "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
+            "SUI0146", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
