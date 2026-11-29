@@ -1,0 +1,53 @@
+[package]
+name = "engine-spike"
+version = "0.0.0"
+edition = "2021"
+
+[dependencies]
+rquickjs = { version = "0.9", optional = true }
+boa_engine = { version = "0.20", optional = true }
+
+[features]
+quickjs = ["dep:rquickjs"]
+boa = ["dep:boa_engine"]
+ts = ["dep:oxc_allocator","dep:oxc_parser","dep:oxc_span","dep:oxc_semantic","dep:oxc_transformer","dep:oxc_codegen","dep:oxc_ast"]
+
+[[bin]]
+name = "quickjs"
+path = "src/quickjs.rs"
+required-features = ["quickjs"]
+
+[[bin]]
+name = "boa"
+path = "src/boa.rs"
+required-features = ["boa"]
+
+[dependencies.oxc_allocator]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_parser]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_span]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_semantic]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_transformer]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_codegen]
+version = "=0.152.0"
+optional = true
+[dependencies.oxc_ast]
+version = "=0.152.0"
+optional = true
+
+
+[[bin]]
+name = "tsstrip"
+path = "src/tsstrip.rs"
+required-features = ["ts"]
+
+[workspace]
