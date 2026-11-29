@@ -268,6 +268,27 @@ impl Checker<'_, '_> {
                         .map(|x| (x.code.clone(), x.message.clone()))
                         .collect();
                     self.out.extend(d);
+                    // every theme: the contrast rules must hold with its colours (SUI-SPEC-M-THEMES)
+                    for (name, th) in &self.rules.themes {
+                        let mut r = self.rules.clone();
+                        r.colors.extend(th.colors.clone());
+                        r.themes.clear();
+                        let page = th.page.as_deref().unwrap_or(contrast::PAGE_BACKGROUND);
+                        let text = th.text.as_deref().unwrap_or(contrast::DEFAULT_TEXT);
+                        let known: std::collections::BTreeSet<(String, String)> =
+                            machine_check::check_contrast(self.file, self.source, self.rules, &m)
+                                .iter()
+                                .map(|x| (x.code.clone(), x.message.clone()))
+                                .collect();
+                        for mut x in machine_check::check_contrast_on(self.file, self.source, &r, &m, page, text) {
+                            if known.contains(&(x.code.clone(), x.message.clone())) {
+                                continue;
+                            }
+                            x.message = format!("[theme {name}] {}", x.message);
+                            x.repro_path.insert(0, format!("theme: {name}"));
+                            self.out.push(x);
+                        }
+                    }
                     for vp in &self.rules.viewports {
                         let mut r = self.rules.clone();
                         r.viewport = *vp;

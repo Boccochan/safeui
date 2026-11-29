@@ -26,6 +26,9 @@ pub struct Rules {
     /// More screen sizes every screen must also fit (SUI-SPEC-M-VIEWPORTS); `viewport` stays the primary one.
     #[serde(default)]
     pub viewports: Vec<Viewport>,
+    /// Alternative colour sets (dark mode, high contrast); every contrast rule must hold in each (SUI-SPEC-M-THEMES).
+    #[serde(default)]
+    pub themes: std::collections::BTreeMap<String, ThemeRules>,
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
@@ -46,6 +49,18 @@ fn default_min_contrast() -> f64 {
 
 fn default_radius_steps() -> Vec<u32> {
     vec![0, 1, 2, 3, 4]
+}
+
+/// One theme: colours that override `colors`, the page background and the default text colour.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ThemeRules {
+    #[serde(default)]
+    pub colors: std::collections::BTreeMap<String, String>,
+    /// Page background (default #ffffff).
+    pub page: Option<String>,
+    /// Colour of text that names none (default #000000).
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]

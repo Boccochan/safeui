@@ -2531,3 +2531,32 @@ fn every_declared_viewport_is_checked_and_new_problems_name_the_size() {
         .iter()
         .any(|p| p.contains("viewports")));
 }
+
+#[test]
+fn contrast_is_checked_in_every_theme() {
+    // SUI-SPEC-M-THEMES
+    let src = "machine({ id: \"m\", initial: \"a\", states: { a: { view: stack({ id: \"root\", gap: space(1), children: [text({ id: \"t\", content: \"Hello\", color: color(\"text\") })] }), on: {} } } });";
+    let base = "version: 1\npalette: [text, primary]\nspace_steps: [1]\nforbidden_apis: []\nforbidden_props: []\ncolors: { text: \"#202124\", primary: \"#1967d2\" }\n";
+    let light = safeui_rules::parse(base).unwrap();
+    assert!(check_source("m.ts", src, &light).is_empty());
+    // dark page with the same dark text colour: unreadable in that theme only
+    let themed =
+        safeui_rules::parse(&format!("{base}themes:\n  dark: {{ page: \"#202124\" }}\n")).unwrap();
+    let d = check_source("m.ts", src, &themed);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0111" && x.message.starts_with("[theme dark]")),
+        "{d:?}"
+    );
+    assert_eq!(d[0].repro_path[0], "theme: dark");
+    // the dark theme remaps the text colour: readable again
+    let fixed = safeui_rules::parse(&format!(
+        "{base}themes:\n  dark: {{ page: \"#202124\", colors: {{ text: \"#e8eaed\" }} }}\n"
+    ))
+    .unwrap();
+    assert!(
+        check_source("m.ts", src, &fixed).is_empty(),
+        "{:?}",
+        check_source("m.ts", src, &fixed)
+    );
+}
