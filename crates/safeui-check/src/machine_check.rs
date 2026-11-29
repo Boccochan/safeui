@@ -202,7 +202,11 @@ fn size(n: &Node) -> (f64, f64) {
         ),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
-        Kind::Image | Kind::Island => (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0)),
+        Kind::Image | Kind::Island | Kind::Canvas => {
+            (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0))
+        }
+        // a shape is sized by its own `w` and `h` at their initial values
+        Kind::Shape => n.shape_rect.map_or((0.0, 0.0), |r| (r.2, r.3)),
         Kind::Icon => (ICON_SIZE, ICON_SIZE),
         Kind::Progress => (8.0 * n.cols.unwrap_or(DEFAULT_PROGRESS_COLS), PROGRESS_H),
         Kind::Select => (
@@ -352,6 +356,30 @@ fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String,
                 cx += cw + n.gap + extra;
             }
         }
+        Kind::Canvas => {
+            // shapes sit at explicit positions inside the box; what leaves the box is clipped away
+            for c in n.children.iter().filter(|c| c.kind == Kind::Shape) {
+                let (sx, sy, sw, sh) = c.shape_rect.unwrap_or((0.0, 0.0, 0.0, 0.0));
+                let (x0, y0) = ((x + sx).max(x), (y + sy).max(y));
+                let (x1, y1) = ((x + sx + sw).min(x + w), (y + sy + sh).min(y + h));
+                let r = if x1 > x0 && y1 > y0 {
+                    Rect {
+                        x: x0,
+                        y: y0,
+                        w: x1 - x0,
+                        h: y1 - y0,
+                    }
+                } else {
+                    Rect {
+                        x: x0.min(x + w),
+                        y: y0.min(y + h),
+                        w: 0.0,
+                        h: 0.0,
+                    }
+                };
+                out.push((c.id.clone(), c.kind.clone(), r));
+            }
+        }
         _ => {}
     }
 }
@@ -454,6 +482,8 @@ fn kind_name(k: &Kind) -> &'static str {
         Kind::Progress => "progress",
         Kind::Image => "image",
         Kind::Island => "island",
+        Kind::Canvas => "canvas",
+        Kind::Shape => "shape",
         Kind::Icon => "icon",
         Kind::Text => "text",
         Kind::Stack => "stack",
@@ -1218,6 +1248,137 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     "split the screen into states, use a smaller list `max` or a scroll viewport, or raise `max_nodes` deliberately".into(),
                     vec![],
                 );
+            }
+        }
+    }
+    // SUI0160 / SUI0161 / SUI0162: shapes stay inside their canvas for every value of the ints they are bound to
+    // (an interval proof, not an enumeration), are draggable only through int keys, fill with palette tokens, and
+    // send events their state handles (SUI-SPEC-M-CANVAS).
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        let in_canvas: BTreeSet<&str> = all
+            .iter()
+            .filter(|n| n.kind == Kind::Canvas)
+            .flat_map(|n| n.children.iter().map(|c| c.id.as_str()))
+            .collect();
+        for n in &all {
+            if n.kind == Kind::Shape && !in_canvas.contains(n.id.as_str()) {
+                emit(
+                    "SUI0162",
+                    Severity::Error,
+                    n.offset,
+                    format!("shape `{}` in state `{name}` is not a direct child of a canvas", n.id),
+                    "put the shape in canvas({ ..., children: [shape(...)] }); shapes have no flow position of their own".into(),
+                    vec![],
+                );
+            }
+            let Some(sp) = &n.shape else { continue };
+            for ev in [
+                Some(&n.on_press).filter(|e| !e.is_empty()),
+                sp.on_moved.as_ref(),
+            ]
+            .into_iter()
+            .flatten()
+            {
+                if !s.on.contains_key(ev) {
+                    emit(
+                        "SUI0107",
+                        Severity::Error,
+                        n.offset,
+                        format!("shape `{}` sends `{ev}`, which state `{name}` does not handle", n.id),
+                        format!("add `{ev}: \"<next state>\"` to `on` of state `{name}` (use the state itself for a no-op)"),
+                        vec![],
+                    );
+                }
+            }
+            if let Some(key) = &sp.fill_by {
+                match m.choices.get(key) {
+                    None => emit(
+                        "SUI0161",
+                        Severity::Error,
+                        n.offset,
+                        format!(
+                            "shape `{}` fills by `{key}`, which is not a choice in `context`",
+                            n.id
+                        ),
+                        "declare it as choice({ value, options: [palette names] })".into(),
+                        vec![],
+                    ),
+                    Some(c) => {
+                        for o in c.options.iter().filter(|o| !rules.palette.contains(o)) {
+                            emit(
+                                "SUI0161",
+                                Severity::Error,
+                                n.offset,
+                                format!("shape `{}` fills by `{key}`, but its option `{o}` is not a palette colour", n.id),
+                                format!("use palette names only: {}", rules.palette.join(", ")),
+                                vec![],
+                            );
+                        }
+                    }
+                }
+            }
+            if sp.draggable
+                && !(matches!(sp.x, crate::model::Dim::Key(_))
+                    && matches!(sp.y, crate::model::Dim::Key(_)))
+            {
+                emit(
+                    "SUI0160",
+                    Severity::Error,
+                    n.offset,
+                    format!("shape `{}` is draggable, but its x and y are not both int keys, so there is nothing to move", n.id),
+                    "write x: { key: \"ax\" }, y: { key: \"ay\" } with ints declared in `context`".into(),
+                    vec![],
+                );
+            }
+        }
+        for cv in all.iter().filter(|n| n.kind == Kind::Canvas) {
+            let (cw, ch) = (cv.width.unwrap_or(0.0), cv.height.unwrap_or(0.0));
+            for c in cv.children.iter().filter(|c| c.kind == Kind::Shape) {
+                let Some(sp) = &c.shape else { continue };
+                let mut range = |d: &crate::model::Dim, what: &str| -> Option<(f64, f64)> {
+                    match d {
+                        crate::model::Dim::Const(v) => Some((*v, *v)),
+                        crate::model::Dim::Key(k) => match m.ints.get(k) {
+                            Some(i) => Some((i.min, i.max)),
+                            None => {
+                                emit(
+                                    "SUI0160",
+                                    Severity::Error,
+                                    c.offset,
+                                    format!("shape `{}`: `{what}` is bound to `{k}`, which is not an int in `context`", c.id),
+                                    format!("declare {k}: t.int({{ value, min, max }})"),
+                                    vec![],
+                                );
+                                None
+                            }
+                        },
+                    }
+                };
+                let (Some(x), Some(y), Some(w), Some(h)) = (
+                    range(&sp.x, "x"),
+                    range(&sp.y, "y"),
+                    range(&sp.w, "w"),
+                    range(&sp.h, "h"),
+                ) else {
+                    continue;
+                };
+                for (axis, (lo, hi), (sl, sh), limit) in [("x", x, w, cw), ("y", y, h, ch)] {
+                    if lo < 0.0 || hi + sh > limit || sl < 0.0 {
+                        emit(
+                            "SUI0160",
+                            Severity::Error,
+                            c.offset,
+                            format!(
+                                "shape `{}` in canvas `{}` (state `{name}`) can leave the canvas: {axis} is {lo}..{hi} and its size up to {sh}, but the canvas is {limit} wide in {axis}",
+                                c.id, cv.id
+                            ),
+                            format!("narrow the int range of the {axis} key to 0..{} (canvas size minus the shape's size), or shrink the shape", limit - sh),
+                            vec![],
+                        );
+                    }
+                }
             }
         }
     }
@@ -2841,6 +3002,8 @@ impl ContrastCtx<'_> {
             | Kind::Progress
             | Kind::Image
             | Kind::Island
+            | Kind::Canvas
+            | Kind::Shape
             | Kind::Icon => {}
         }
     }

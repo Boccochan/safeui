@@ -3014,3 +3014,86 @@ fn the_showcase_app_uses_every_feature_and_passes_every_gate() {
     let no_policy = src.replace(", overflow: \"ellipsis\"", "");
     assert!(run(&rules, &no_policy).iter().any(|d| d.code == "SUI0109"));
 }
+
+#[test]
+fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
+    // SUI-SPEC-M-CANVAS
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/designer.ts");
+    let run_ex = |s: &str| check_source("designer.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // an int that can be dragged or typed past the edge: proved from the range alone
+    let wide = src.replace(
+        "ax: t.int({ value: 20, min: 0, max: 160 })",
+        "ax: t.int({ value: 20, min: 0, max: 200 })",
+    );
+    let d = run_ex(&wide);
+    assert!(
+        d.iter().any(|x| x.code == "SUI0160"
+            && x.message.contains("shape-a")
+            && x.message.contains("can leave the canvas")),
+        "{d:?}"
+    );
+    assert!(
+        d.iter()
+            .any(|x| x.help.as_deref().unwrap_or("").contains("0..")),
+        "the help names the range to declare"
+    );
+    // a resizable shape: its largest size counts too
+    let tall = src.replace(
+        "ah: t.int({ value: 70, min: 20, max: 100 })",
+        "ah: t.int({ value: 70, min: 20, max: 140 })",
+    );
+    assert!(
+        run_ex(&tall).iter().any(|x| x.code == "SUI0160"),
+        "{:?}",
+        run_ex(&tall)
+    );
+    // draggable needs int keys
+    let fixed = src.replace(
+        "x: key(s.x), y: key(s.y), w: dim(s.w), h: dim(s.h),\n    ...(s.fillKey",
+        "x: 20, y: 20, w: dim(s.w), h: dim(s.h),\n    ...(s.fillKey",
+    );
+    assert!(
+        run_ex(&fixed)
+            .iter()
+            .any(|x| x.code == "SUI0160" && x.message.contains("draggable")),
+        "{:?}",
+        run_ex(&fixed)
+    );
+    // a fill that is not a palette token
+    let colour = src.replace(
+        "ca: t.choice({ value: \"primary\", options: [\"primary\", \"danger\", \"success\"] })",
+        "ca: t.choice({ value: \"primary\", options: [\"primary\", \"hotpink\"] })",
+    );
+    assert!(
+        run_ex(&colour)
+            .iter()
+            .any(|x| x.code == "SUI0161" && x.message.contains("hotpink")),
+        "{:?}",
+        run_ex(&colour)
+    );
+    // events the shapes send must be handled
+    let dead = src.replace("        moved: \"edit\",\n", "");
+    assert!(
+        run_ex(&dead)
+            .iter()
+            .any(|x| x.code == "SUI0107" && x.message.contains("moved")),
+        "{:?}",
+        run_ex(&dead)
+    );
+    // layout: the canvas is a fixed box and its shapes are laid out inside it
+    let l = safeui_check::machine_layouts("designer.ts", &src, &rules);
+    let st = l
+        .iter()
+        .find(|s| s.nodes.iter().any(|(i, _)| i == "shape-a"))
+        .expect("a layout with the card");
+    let get = |id: &str| st.nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!((get("canvas").w, get("canvas").h), (280.0, 260.0));
+    let card = get("shape-a");
+    assert_eq!((card.w, card.h), (100.0, 70.0));
+    assert_eq!(
+        (card.x - get("canvas").x, card.y - get("canvas").y),
+        (20.0, 20.0)
+    );
+}

@@ -234,6 +234,42 @@ export type IconView = {
   readonly name: IconName;
   readonly label: string;
 };
+/** A shape's position or size: a number, or an int key of the context that moves with the context (SUI-SPEC-M-CANVAS). */
+export type Dim = number | { readonly key: string };
+/** A rectangle, ellipse or label at an explicit position inside a canvas; draggable shapes move their x and y int keys. */
+export type ShapeView = {
+  readonly kind: "shape";
+  readonly id: string;
+  readonly when?: When;
+  readonly form?: "rect" | "ellipse" | "label";
+  readonly x: Dim;
+  readonly y: Dim;
+  readonly w: Dim;
+  readonly h: Dim;
+  /** Palette token of a fixed fill. */
+  readonly fill?: ColorToken;
+  /** A choice key whose value is the palette token to fill with. */
+  readonly fillBy?: { readonly key: string };
+  /** Text drawn in the shape (also its accessible name). */
+  readonly label?: string;
+  /** Event sent when the shape is pressed (with `arg`); the state must handle it. */
+  readonly onPress?: string;
+  readonly arg?: string | number;
+  /** The pointer drags it: x and y must be int keys, which the runtime clamps to their range. */
+  readonly draggable?: boolean;
+  /** Event sent when a drag ends. */
+  readonly onMoved?: string;
+};
+/** A fixed box in which shapes sit at explicit positions; what leaves it is clipped (SUI-SPEC-M-CANVAS). */
+export type CanvasView = {
+  readonly kind: "canvas";
+  readonly id: string;
+  readonly when?: When;
+  readonly width: number;
+  readonly height: number;
+  readonly label?: string;
+  readonly children: readonly ShapeView[];
+};
 /** An existing component trusted through a declared contract (SUI-SPEC-M-ISLAND): a fixed box the host fills. */
 export type IslandView = {
   readonly kind: "island";
@@ -252,7 +288,7 @@ export type IslandView = {
   /** Path of the browser contract test; without it the island is only trusted. */
   readonly tested?: string;
 };
-export type View = IslandView | StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
+export type View = CanvasView | ShapeView | IslandView | StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 /**
@@ -287,6 +323,8 @@ export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p }
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
 export const island = (p: Omit<IslandView, "kind">): IslandView => ({ kind: "island", ...p });
+export const canvas = (p: Omit<CanvasView, "kind">): CanvasView => ({ kind: "canvas", ...p });
+export const shape = (p: Omit<ShapeView, "kind">): ShapeView => ({ kind: "shape", ...p });
 export const image = (p: Omit<ImageView, "kind">): ImageView => ({ kind: "image", ...p });
 export const icon = (p: Omit<IconView, "kind">): IconView => ({ kind: "icon", ...p });
 export const progress = (p: Omit<ProgressView, "kind">): ProgressView => ({ kind: "progress", ...p });
