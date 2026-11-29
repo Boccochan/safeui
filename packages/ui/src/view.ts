@@ -246,14 +246,21 @@ export const list = (
     readonly max: number;
     readonly item: (i: number) => View;
     readonly empty?: View;
+    /** A resource that supplies the data: items show while it is `ok`, `empty` while it is `empty` (SUI-SPEC-M-LIST-RESOURCE). */
+    readonly resource?: string;
   },
 ): StackView => {
   if (!Number.isInteger(p.max) || p.max < 1 || p.max > 200) throw new Error("list: max must be an integer in 1..=200");
-  const { count, max, item, empty, ...rest } = p;
+  const { count, max, item, empty, resource, ...rest } = p;
   const gate = (v: View, cond: When): View => ({ ...v, when: v.when ? { all: [v.when, cond] } : cond }) as View;
   const kids: View[] = [];
-  for (let i = 0; i < max; i++) kids.push(gate(item(i), { key: count, is: "atLeast", n: i + 1 }));
-  if (empty) kids.push(gate(empty, { key: count, is: "atMost", n: 0 }));
+  const ok: When | undefined = resource === undefined ? undefined : { key: resource, is: "equals", value: "ok" };
+  const none: When = resource === undefined ? { key: count, is: "atMost", n: 0 } : { key: resource, is: "equals", value: "empty" };
+  for (let i = 0; i < max; i++) {
+    const more: When = { key: count, is: "atLeast", n: i + 1 };
+    kids.push(gate(item(i), ok === undefined ? more : { all: [ok, more] }));
+  }
+  if (empty) kids.push(gate(empty, none));
   return { kind: "stack", ...rest, listCount: count, listMax: max, children: kids };
 };
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });

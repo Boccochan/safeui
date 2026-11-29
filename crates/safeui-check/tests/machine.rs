@@ -2252,3 +2252,67 @@ fn data_driven_text_is_laid_out_at_its_worst_case_and_overflow_is_a_declared_pol
         run_ex(&bad)
     );
 }
+
+#[test]
+fn a_list_from_a_resource_is_checked_in_every_state_of_the_resource() {
+    // SUI-SPEC-M-LIST-RESOURCE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // the list supplies ok and empty renderings; forgetting the auth failure is reported by name
+    let no_auth = src
+        .replace(
+            "          note(\"err-auth\", \"Please sign in again\", \"error.unauthorized\"),\n",
+            "",
+        )
+        .replace(
+            "          retry(\"login\", \"Sign in\", \"login\", \"error.unauthorized\"),\n",
+            "",
+        );
+    assert!(
+        run_ex(&no_auth)
+            .iter()
+            .any(|d| d.code == "SUI0134" && d.message.contains("error.unauthorized")),
+        "{:?}",
+        run_ex(&no_auth)
+    );
+    // an empty state that is never drawn
+    let no_empty = src.replace("            empty: text({ id: \"empty\", content: \"Nothing to do\", cols: 14, color: color(\"text\") }),\n", "");
+    assert!(
+        run_ex(&no_empty)
+            .iter()
+            .any(|d| d.code == "SUI0134" && d.message.contains("`empty`")),
+        "{:?}",
+        run_ex(&no_empty)
+    );
+    // a sign-in failure with no sign-in button
+    let no_login = src.replace(
+        "          retry(\"login\", \"Sign in\", \"login\", \"error.unauthorized\"),\n",
+        "",
+    );
+    assert!(
+        run_ex(&no_login)
+            .iter()
+            .any(|d| d.code == "SUI0136" && d.message.contains("login")),
+        "{:?}",
+        run_ex(&no_login)
+    );
+    // the list rows only appear while the resource is ok
+    let l = safeui_check::machine_layouts("todo-resource.ts", &src, &rules);
+    let has = |s: &safeui_check::machine_check::StateLayout, id: &str| {
+        s.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(
+        l.iter().any(|s| has(s, "todo-4")),
+        "the full list is laid out"
+    );
+    assert!(
+        l.iter().any(|s| has(s, "loading") && !has(s, "todo-0")),
+        "loading shows no rows"
+    );
+    assert!(
+        l.iter().any(|s| has(s, "empty") && !has(s, "todo-0")),
+        "empty shows the message only"
+    );
+}

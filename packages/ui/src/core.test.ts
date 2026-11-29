@@ -545,3 +545,10 @@ test("SUI-SPEC-M-TEXT-POLICY: narrow text rejects wide characters; ellipsis is r
   assert.equal(applyInput(c0, "name", "ab全cd", m).name, "abcd", "wide characters are dropped, then cut to maxLen");
   assert.match(renderToHtml(text({ id: "x", content: "hello", cols: 3, overflow: "ellipsis" })), /text-overflow:ellipsis/);
 });
+
+test("SUI-SPEC-M-LIST-RESOURCE: a list with a resource shows items only while it is ok", async () => {
+  const { list } = await import("./index.ts");
+  const v = list({ id: "l", resource: "todos", count: "n", max: 2, gap: space(1), item: (i) => text({ id: `i${i}`, content: "x" }), empty: text({ id: "e", content: "none" }) });
+  assert.deepEqual(v.children[0]?.when, { all: [{ key: "todos", is: "equals", value: "ok" }, { key: "n", is: "atLeast", n: 1 }] });
+  assert.deepEqual(v.children[2]?.when, { key: "todos", is: "equals", value: "empty" });
+});
