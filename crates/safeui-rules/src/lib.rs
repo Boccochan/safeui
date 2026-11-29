@@ -23,6 +23,9 @@ pub struct Rules {
     /// Viewport used by layout checks (SUI-SPEC-RULES-VIEWPORT).
     #[serde(default)]
     pub viewport: Viewport,
+    /// More screen sizes every screen must also fit (SUI-SPEC-M-VIEWPORTS); `viewport` stays the primary one.
+    #[serde(default)]
+    pub viewports: Vec<Viewport>,
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,
@@ -202,6 +205,9 @@ pub fn lint(r: &Rules) -> Vec<String> {
     }
     if r.viewport.width == 0 || r.viewport.height == 0 {
         out.push("viewport must be non-zero".into());
+    }
+    if r.viewports.iter().any(|v| v.width == 0 || v.height == 0) {
+        out.push("viewports must be non-zero".into());
     }
     out.sort();
     out
