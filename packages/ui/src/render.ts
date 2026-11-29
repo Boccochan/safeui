@@ -143,6 +143,11 @@ export function renderToHtml(
       const css = `display:block;position:relative;box-sizing:border-box;width:${w}px;height:12px;background:${col("surface")};overflow:hidden;anchor-name:${dashed(v.id)}`;
       return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
     }
+    case "island": {
+      const css = `display:block;box-sizing:border-box;width:${v.width}px;height:${v.height}px;overflow:hidden;background:${col("surface")};anchor-name:${dashed(v.id)}`;
+      const events = v.events && v.events.length > 0 ? ` data-safeui-island-events="${esc(v.events.join(" "))}"` : "";
+      return `<div ${id} role="${esc(v.role ?? "application")}" aria-label="${esc(v.label)}" data-safeui-island="${esc(v.component)}"${events} style="${css}"></div>`;
+    }
     case "image": {
       const url = theme["asset:" + v.asset];
       const box = `display:block;box-sizing:border-box;width:${v.width}px;height:${v.height}px;anchor-name:${dashed(v.id)}`;

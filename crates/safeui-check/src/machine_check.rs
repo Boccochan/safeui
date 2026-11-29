@@ -202,7 +202,7 @@ fn size(n: &Node) -> (f64, f64) {
         ),
         Kind::Input => (8.0 * n.cols.unwrap_or(DEFAULT_INPUT_COLS) + 16.0, INPUT_H),
         Kind::Toggle => (TOGGLE_BOX + TOGGLE_GAP + 8.0 * cells(&n.label), BUTTON_H),
-        Kind::Image => (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0)),
+        Kind::Image | Kind::Island => (n.width.unwrap_or(0.0), n.height.unwrap_or(0.0)),
         Kind::Icon => (ICON_SIZE, ICON_SIZE),
         Kind::Progress => (8.0 * n.cols.unwrap_or(DEFAULT_PROGRESS_COLS), PROGRESS_H),
         Kind::Select => (
@@ -453,6 +453,7 @@ fn kind_name(k: &Kind) -> &'static str {
         Kind::Select => "select",
         Kind::Progress => "progress",
         Kind::Image => "image",
+        Kind::Island => "island",
         Kind::Icon => "icon",
         Kind::Text => "text",
         Kind::Stack => "stack",
@@ -1156,6 +1157,50 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 ),
                 _ => {}
             }
+        }
+    }
+    // SUI0152 / SUI0153 / SUI0154: islands are trusted through a contract (SUI-SPEC-M-ISLAND).
+    let mut island_count = 0usize;
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all {
+            let Some(isl) = &n.island else { continue };
+            island_count += 1;
+            for ev in &isl.events {
+                if !s.on.contains_key(ev) {
+                    emit(
+                        "SUI0152",
+                        Severity::Error,
+                        n.offset,
+                        format!("island `{}` sends the event `{ev}`, which state `{name}` does not handle", n.id),
+                        format!("add `{ev}: \"<state>\"` to `on` of `{name}`, or remove it from the island's `events`"),
+                        vec![],
+                    );
+                }
+            }
+            if isl.tested.is_none() {
+                emit(
+                    "SUI0153",
+                    Severity::NeedsReview,
+                    n.offset,
+                    format!("island `{}` ({}) is trusted without a contract test", n.id, isl.component),
+                    format!("add `tested: \"<path of the browser contract test>\"` to the island, or have a human review `{}`", n.id),
+                    vec![],
+                );
+            }
+        }
+    }
+    if let Some(max) = rules.max_islands {
+        if island_count > max as usize {
+            emit(
+                "SUI0154",
+                Severity::Error,
+                m.offset,
+                format!("{island_count} islands, but rules.yaml `max_islands` is {max}"),
+                "replace an island with SafeUI nodes, or raise `max_islands` in rules.yaml (a human decision: every island is unchecked code)".into(),
+                vec![],
+            );
         }
     }
     // SUI0138: a list's length is an int that cannot exceed the number of items the list has (SUI-SPEC-M-LIST).
@@ -2675,6 +2720,7 @@ impl ContrastCtx<'_> {
             | Kind::Select
             | Kind::Progress
             | Kind::Image
+            | Kind::Island
             | Kind::Icon => {}
         }
     }

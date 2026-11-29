@@ -136,6 +136,27 @@ pub const ALL: &[Explanation] = &[
         good: "input({ id: \"email\", label: \"Email\", bind: \"email\", onInput: \"edit\" })",
     },
     Explanation {
+        code: "SUI0152",
+        title: "an island sends an event nobody handles",
+        why: "An island is an existing component the checker cannot look inside. Its contract names the events it may send; each must be handled by the state that shows it, or the component's output is silently dropped.",
+        bad: "island({ ..., events: [\"pick\"] }) in a state whose `on` has no `pick`",
+        good: "on: { pick: \"detail\" }",
+    },
+    Explanation {
+        code: "SUI0153",
+        title: "needs review: island without a contract test",
+        why: "An island is code the checker trusts. A contract test (run in a browser, outside the deterministic gate) is what keeps that trust honest; without one the island is trusted on faith.",
+        bad: "island({ id: \"map\", component: \"map\", ... }) with no `tested`",
+        good: "island({ ..., tested: \"tests/map.contract.ts\" }) or a recorded human review",
+    },
+    Explanation {
+        code: "SUI0154",
+        title: "too many islands",
+        why: "Every island is an unchecked area of the screen. rules.yaml `max_islands` bounds how much of the app is trusted rather than verified.",
+        bad: "max_islands: 1 with two islands",
+        good: "express one of them with SafeUI nodes, or raise the limit deliberately",
+    },
+    Explanation {
         code: "SUI0140",
         title: "a scenario fails",
         why: "A scenario is a deterministic script of presses, answers from the environment and elapsed time, with expectations on the state, the context and which nodes are shown. The simulator applies the same rules as the run time; the message names the failing step and the repro path lists the steps so far.",
@@ -384,11 +405,11 @@ mod tests {
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
-            "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0150", "SUI0151",
-            "SUI0141", "SUI0142", "SUI0143", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
+            "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

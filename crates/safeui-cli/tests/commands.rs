@@ -295,3 +295,23 @@ fn renderer_scripts_strip_typescript_annotations() {
         );
     }
 }
+
+#[test]
+fn trust_lists_the_islands_of_the_app() {
+    // SUI-SPEC-M-ISLAND
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+        .args([
+            "trust",
+            concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../examples/screens/map-island.ts"
+            ),
+        ])
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["summary"]["islands"], 1);
+    assert_eq!(v["summary"]["with_contract_test"], 1);
+    assert_eq!(v["islands"][0]["component"], "map");
+}

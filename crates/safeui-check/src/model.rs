@@ -343,6 +343,18 @@ fn widen_texts(
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
 #[derive(Debug, Clone, PartialEq)]
+pub struct IslandSpec {
+    /// What kind of component it is ("map", "chart", ...): free text for the trust report.
+    pub component: String,
+    /// ARIA role announced for the island.
+    pub role: String,
+    /// Events the island sends to the machine; each must be handled by the state that shows it.
+    pub events: Vec<String>,
+    /// The contract test that exercises the island in a browser, if any.
+    pub tested: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RouteDecl {
     pub path: String,
     pub state: String,
@@ -619,6 +631,8 @@ pub enum Kind {
     Image,
     Icon,
     Layer,
+    /// An existing component trusted through a declared contract (SUI-SPEC-M-ISLAND).
+    Island,
 }
 
 /// Part of a text whose content depends on an int (SUI-SPEC-M-INT-TEXT).
@@ -697,6 +711,8 @@ pub struct Node {
     pub fill_height: bool,
     /// A stack that is a fixed-height viewport onto taller content (SUI-SPEC-M-SCROLL).
     pub scroll: bool,
+    /// The contract of an island.
+    pub island: Option<IslandSpec>,
     /// What a text does when data is wider than its `cols`: "clip" or "ellipsis" (SUI-SPEC-M-TEXT-POLICY).
     pub overflow: Option<String>,
     /// The text shows a bounded `t.text` value, laid out at its worst case.
@@ -770,6 +786,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "progress" => Kind::Progress,
         "image" => Kind::Image,
         "icon" => Kind::Icon,
+        "island" => Kind::Island,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -801,6 +818,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         fill: false,
         fill_height: false,
         scroll: false,
+        island: None,
         overflow: None,
         data_text: false,
         list: None,
@@ -872,6 +890,30 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.label = string(field(m, "alt", at)?, at)?;
             n.width = Some(number(field(m, "width", at)?, at)?);
             n.height = Some(number(field(m, "height", at)?, at)?);
+        }
+        Kind::Island => {
+            n.width = Some(number(field(m, "width", at)?, at)?);
+            n.height = Some(number(field(m, "height", at)?, at)?);
+            n.label = string(field(m, "label", at)?, at)?;
+            let events = match m.get("events") {
+                Some(Value::Arr(xs)) => xs
+                    .iter()
+                    .map(|x| string(x, at))
+                    .collect::<Result<Vec<_>, _>>()?,
+                _ => Vec::new(),
+            };
+            n.island = Some(IslandSpec {
+                component: string(field(m, "component", at)?, at)?,
+                role: match m.get("role") {
+                    Some(v) => string(v, at)?,
+                    None => "application".into(),
+                },
+                events,
+                tested: match m.get("tested") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                },
+            });
         }
         Kind::Icon => {
             n.asset = Some(string(field(m, "name", at)?, at)?);
