@@ -213,6 +213,12 @@ var list = function (p, at) {
   if (at !== undefined) r._at = at;
   return r;
 };
+var nest = function (prefix, routes, shared) {
+  return routes.map(function (r) {
+    var path = r.path === "/" ? prefix : prefix + r.path;
+    return Object.assign({}, shared, r, { path: path });
+  });
+};
 var derive = function (p) { return Object.assign({ kind: "derive" }, p); };
 var t = { derive: derive, int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };
 var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };

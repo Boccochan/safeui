@@ -65,3 +65,11 @@ export function matchRoute(
   }
   return m.notFound === undefined ? undefined : { state: m.notFound, ctx: {} };
 }
+
+/**
+ * Nested routes (SUI-SPEC-M-ROUTE-NEST): routes under `prefix` that share settings such as a guard. Returns flat routes,
+ * so the checker proves URL <-> state for the whole tree; a child's own settings win over the shared ones.
+ */
+export function nest<R extends Route>(prefix: string, routes: readonly R[], shared: Partial<Route> = {}): R[] {
+  return routes.map((r) => ({ ...shared, ...r, path: r.path === "/" ? prefix : prefix + r.path }) as R);
+}

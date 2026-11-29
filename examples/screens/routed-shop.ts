@@ -15,10 +15,14 @@ const routedShop = machine({
     { path: "/shop/:tab", state: "tabs", title: "Shop tabs" },
     { path: "/about", state: "about", title: "About us" },
     { path: "/login", state: "login", title: "Sign in" },
-    {
-      path: "/admin", state: "admin", title: "Admin",
-      guard: { reads: ["role"], fn: fn((c) => c.role === "admin"), else: "/login" },
-    },
+    ...nest(
+      "/admin",
+      [
+        { path: "/", state: "admin", title: "Admin" },
+        { path: "/users", state: "users", title: "Users" },
+      ],
+      { guard: { reads: ["role"], fn: fn((c) => c.role === "admin"), else: "/login" } },
+    ),
   ],
   notFound: "missing",
   states: {
@@ -49,6 +53,10 @@ const routedShop = machine({
     },
     login: {
       view: stack({ id: "root", padding: space(4), gap: space(2), children: [text({ id: "t", content: "Please sign in", cols: 14 })] }),
+      on: {},
+    },
+    users: {
+      view: stack({ id: "root", padding: space(4), gap: space(2), children: [text({ id: "t", content: "All users", cols: 9 })] }),
       on: {},
     },
     admin: {
