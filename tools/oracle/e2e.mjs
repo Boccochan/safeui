@@ -63,10 +63,58 @@ await page.locator('#app [data-safeui-id="retry-net"]').click();
 check((await page.evaluate(() => window.__app.ctx().todos)) === "loading", "clicking Retry in the DOM sends load");
 check(await shown("loading"), "and the loading note is shown again");
 
+// the showcase shop: real clicks through load, list, cart, checkout, a guarded route and the island
+const shopBody = strip(readFileSync(resolve("examples/apps3/showcase.ts"), "utf8"));
+await page.evaluate(async (body) => {
+  const ui = await import("/index.ts");
+  const registry = [];
+  const env = { ...ui, machine: (m) => (registry.push(m), m) };
+  const names = Object.keys(env);
+  new Function(...names, `(function () {
+${body}
+})();`)(...names.map((n) => env[n]));
+  const root = document.getElementById("app");
+  root.innerHTML = "";
+  let app;
+  const driver = ui.domDriver(registry[0], root, () => app);
+  window.__titles = [];
+  window.__urls = [];
+  app = ui.createApp(registry[0], driver, { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h), navigate: (u) => window.__urls.push(u), setTitle: (t) => window.__titles.push(t), request: () => {} });
+  window.__shop = app;
+}, shopBody);
+const click = (id) => page.locator(`#app [data-safeui-id="${id}"]`).click();
+const text = (id) => page.locator(`#app [data-safeui-id="${id}"]`).first().innerText();
+check(await shown("load-first"), "shop: the idle catalog offers Load products");
+await click("load-first");
+check(await shown("loading"), "shop: loading is shown after the click");
+await page.evaluate(() => window.__shop.respond("catalog", "ok", { products: 3 }));
+check((await shown("p-2")) && !(await shown("p-3")) && !(await shown("loading")), "shop: three products are listed");
+await click("add");
+await click("add");
+await click("go-cart");
+check((await text("total")).includes("Items: 2") && (await text("total")).includes("$24"), "shop: the cart total follows the items");
+await click("checkout");
+check((await shown("name")) && !(await shown("pay")), "shop: checkout hides Pay until the form is valid");
+await page.locator('#app [data-safeui-id="name"]').fill("Ann");
+await click("agree");
+check(await shown("pay"), "shop: name + agreement make Pay appear (derived order is ok)");
+await page.evaluate(() => window.__shop.environment("online", "offline"));
+check(await shown("offline"), "shop: going offline shows the banner");
+check((await page.evaluate(() => window.__urls.join(","))) === "/cart,/checkout", "shop: the URL follows the state");
+check((await page.evaluate(() => window.__titles.join(","))) === "Cart,Checkout", "shop: the title follows the state");
+await page.evaluate(() => window.__shop.go("/admin"));
+check((await page.evaluate(() => window.__shop.state())) === "login", "shop: a guest is sent to sign in from /admin");
+await page.evaluate(() => { window.__shop.environment("role", "admin"); window.__shop.go("/admin/orders"); });
+check((await page.evaluate(() => window.__shop.state())) === "orders", "shop: an admin reaches /admin/orders");
+await page.evaluate(() => window.__shop.go("/nowhere"));
+check((await page.evaluate(() => window.__shop.state())) === "missing", "shop: an unknown address shows the not-found page");
+await page.evaluate(() => window.__shop.go("/about"));
+check((await page.locator('#app [data-safeui-island="map"]').count()) === 1, "shop: the about page carries the map island");
+
 await browser.close();
 if (failures.length) {
   console.error(`e2e: ${failures.length} failure(s)`);
   for (const f of failures) console.error("  - " + f);
   process.exit(1);
 }
-console.log("e2e: OK (compiled app in a real browser: events, requests, incremental updates)");
+console.log("e2e: OK (compiled apps in a real browser: events, requests, incremental updates, routes, guards, islands)");

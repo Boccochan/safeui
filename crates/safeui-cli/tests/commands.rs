@@ -469,3 +469,23 @@ fn contract_test_validates_recorded_bodies_against_the_declared_json_schema() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_showcase_recording_matches_its_contract() {
+    // SUI-SPEC-M-SHOWCASE
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+        .args([
+            "contract-test",
+            &format!("{root}examples/contracts/products.recorded.json"),
+            &format!("{root}examples/apps3/showcase.ts"),
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(
+        out.status.code(),
+        Some(0),
+        "{}",
+        String::from_utf8_lossy(&out.stdout)
+    );
+}

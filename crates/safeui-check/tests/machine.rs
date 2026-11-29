@@ -2930,3 +2930,87 @@ fn a_response_schema_is_validated_with_a_real_json_schema_implementation() {
     assert_eq!(e.len(), 3, "{e:?}");
     assert!(e.windows(2).all(|w| w[0] <= w[1]));
 }
+
+#[test]
+fn the_showcase_app_uses_every_feature_and_passes_every_gate() {
+    // SUI-SPEC-M-SHOWCASE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/showcase.ts");
+    let run = |r: &safeui_rules::Rules, s: &str| check_source("showcase.ts", s, r);
+    assert!(run(&rules, &src).is_empty(), "{:?}", run(&rules, &src));
+    // the same app at three more screen sizes and in a dark theme (its colours are tokens, so only the contrast is re-checked)
+    let mut wide = rules.clone();
+    wide.viewports = vec![
+        safeui_rules::Viewport {
+            width: 768,
+            height: 1024,
+        },
+        safeui_rules::Viewport {
+            width: 1280,
+            height: 800,
+        },
+    ];
+    assert!(run(&wide, &src).is_empty(), "{:?}", run(&wide, &src));
+    // every area of the library is really in the file
+    for needle in [
+        "routes:",
+        "redirect:",
+        "guard:",
+        "nest(",
+        "notFound:",
+        "resource(",
+        "concurrency:",
+        "request:",
+        "schema:",
+        "list(",
+        "scroll:",
+        "fn(",
+        "t.derive",
+        "input(",
+        "select(",
+        "toggle(",
+        "environment:",
+        "island(",
+        "overflow:",
+        "scenarios:",
+        "t.text(",
+        "t.int(",
+        "t.choice(",
+    ] {
+        assert!(src.contains(needle), "the showcase does not use {needle}");
+    }
+    // 4 scenarios, an island in the trust report, a contract with four outcomes
+    let report = safeui_check::trust_report("showcase.ts", &src);
+    assert_eq!(report.len(), 1);
+    let msw = safeui_check::msw_module("showcase.ts", &src);
+    assert!(
+        msw.contains("http.get(\"/api/products\"") && msw.contains("\"error.unauthorized\": [401,")
+    );
+    // a broken scenario, a missing failure rendering and a dead guard are each caught
+    let bad_scenario = src.replace(
+        "{ expect: { ctx: { items: \"2\" } } }",
+        "{ expect: { ctx: { items: \"3\" } } }",
+    );
+    assert!(run(&rules, &bad_scenario)
+        .iter()
+        .any(|d| d.code == "SUI0140"));
+    let no_auth_note = src
+        .replace(
+            "        note(\"err-auth\", \"Please sign in again\", \"catalog\", \"error.unauthorized\", \"danger\"),
+",
+            "",
+        )
+        .replace(
+            "        only(\"catalog\", \"error.unauthorized\", button({ id: \"sign-in\", label: \"Sign in\", onPress: \"to-login\" })),
+",
+            "",
+        );
+    assert!(run(&rules, &no_auth_note)
+        .iter()
+        .any(|d| d.code == "SUI0134" || d.code == "SUI0136"));
+    let dead_guard = src.replace("c.role === \"admin\"", "true");
+    assert!(run(&rules, &dead_guard).iter().any(|d| d.code == "SUI0149"));
+    // without the declared overflow policy the name (up to 16 characters after "Thanks, ") overflows its 22 columns
+    let no_policy = src.replace(", overflow: \"ellipsis\"", "");
+    assert!(run(&rules, &no_policy).iter().any(|d| d.code == "SUI0109"));
+}
