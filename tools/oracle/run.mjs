@@ -136,7 +136,7 @@ if (process.env.SAFEUI_UPDATE_STYLE_BASELINE === "1") {
 }
 
 // image baseline (SUI-SPEC-M-VISUAL-IMAGE): what every state looks like, as the screenshot reduced to an 8x8 grid of
-// brightness (one hex digit, 16 levels, per cell). Anti-aliasing and font fallbacks move a cell by less than two levels;
+// brightness (one hex digit, 16 levels, per cell), with the text hidden so fonts do not matter. Anti-aliasing moves a cell by less than two levels;
 // a missing, moved or recoloured block moves several cells by more. A state fails when more than IMAGE_TOLERANCE cells
 // differ by two levels or more. The baseline changes only with a human decision, like the style baseline.
 const IMAGE_TOLERANCE = 3;
@@ -145,6 +145,9 @@ const imageHashes = {};
 for (const st of layout.states) {
   const m = cache.get(st.file).find((x) => x.id === st.machine);
   await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
+  // text is hidden: glyph shapes differ between operating systems and fonts (the boxes are fixed, so rectangles and
+  // computed styles already cover text); what is compared is blocks, backgrounds, borders, shadows and images
+  await page.addStyleTag({ content: "*{color:transparent!important;text-shadow:none!important}::placeholder{color:transparent!important}" });
   const png = (await page.screenshot()).toString("base64");
   imageHashes[`${st.file}|${st.machine}|${st.state}|${JSON.stringify(st.context ?? {})}`] = await page.evaluate(async (b64) => {
     const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
