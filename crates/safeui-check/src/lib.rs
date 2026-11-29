@@ -261,6 +261,7 @@ impl Checker<'_, '_> {
         for v in &values {
             match model::machine_from_value(v) {
                 Ok(mut m) => {
+                    fn_check::apply_derived_initials(&mut m, &session);
                     self.out.extend(fn_check::check_derived(self.file, self.source, &mut m, &session));
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
                     // every extra screen size (SUI-SPEC-M-VIEWPORTS): what is new there is reported with the size
@@ -306,6 +307,7 @@ impl Checker<'_, '_> {
                     self.out.extend(self.run_scenarios(&m, &session));
                     self.out.extend(route::check_routes(self.file, self.source, &m));
                     self.out.extend(schema::check_schemas(self.file, self.source, &m));
+                    self.out.extend(fn_check::check_updates(self.file, self.source, &m, &session));
                     self.out.extend(fn_check::check_route_guards(self.file, self.source, &m, &session));
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));
                 }
@@ -422,14 +424,16 @@ pub fn trust_report(file: &str, source: &str) -> Vec<IslandInfo> {
 
 /// Machines declared by running `source` in the staging sandbox (SUI-SPEC-STAGE).
 pub fn staged_machines(file: &str, source: &str) -> Result<Vec<model::Machine>, stage::StageError> {
-    let values = stage::stage(file, source)?;
+    let (values, session) = stage::stage_session(file, source)?;
     values
         .iter()
         .map(|v| {
-            model::machine_from_value(v).map_err(|u| stage::StageError {
+            let mut m = model::machine_from_value(v).map_err(|u| stage::StageError {
                 message: u.what,
                 offset: u.offset,
-            })
+            })?;
+            fn_check::apply_derived_initials(&mut m, &session);
+            Ok(m)
         })
         .collect()
 }

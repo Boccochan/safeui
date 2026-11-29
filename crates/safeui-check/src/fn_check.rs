@@ -311,6 +311,13 @@ pub fn check_derived(
             }
         };
         let accept = |_: &str, o: &str| -> Option<String> {
+            if let Some((lo, hi)) = spec.range {
+                return match o.parse::<f64>() {
+                    Ok(n) if n.fract() == 0.0 && n >= lo && n <= hi => None,
+                    Ok(n) => Some(format!("{n} is outside the declared range {lo}..{hi}")),
+                    Err(_) => Some("a derived int returns a number".to_string()),
+                };
+            }
             let v: Option<String> = o
                 .strip_prefix('"')
                 .and_then(|x| x.strip_suffix('"'))
@@ -334,6 +341,22 @@ pub fn check_derived(
                 ),
                 "make the function total and return only values listed in `options`".into(),
             );
+            continue;
+        }
+        if spec.range.is_some() {
+            // a derived int has no list of options to cover; sampling is reported like for any function
+            if !exhaustive {
+                diag(
+                    "SUI0132",
+                    Severity::NeedsReview,
+                    format!(
+                        "derived `{k}` was checked on {} inputs, not the whole domain of {}, so its range is not proven",
+                        report.inputs_run,
+                        spec.from.join(", ")
+                    ),
+                    "read smaller ranges, or record a review".into(),
+                );
+            }
             continue;
         }
         let mut seen = std::collections::BTreeSet::new();
@@ -366,25 +389,6 @@ pub fn check_derived(
                 ),
                 "read only ints/choices (exhaustive), bound the text (t.text maxLen) and keep the function simple, or record a review".into(),
             );
-        }
-        // the initial value: the function applied to the initial context
-        let mut parts = Vec::new();
-        for from in &spec.from {
-            let v = if m.ints.contains_key(from) {
-                m.context.get(from).cloned().unwrap_or_default()
-            } else {
-                json_str(m.context.get(from).map_or("", String::as_str))
-            };
-            parts.push(format!("{}:{v}", json_str(from)));
-        }
-        if let Ok(o) = session.call(spec.fn_id, &format!("[{{{}}}]", parts.join(","))) {
-            let v = o.trim_matches('"').to_string();
-            if spec.options.contains(&v) {
-                m.context.insert(k.clone(), v.clone());
-                if let Some(c) = m.choices.get_mut(&k) {
-                    c.initial = v;
-                }
-            }
         }
     }
     // a derived key is computed, never set
@@ -508,4 +512,211 @@ pub fn check_route_guards(
         }
     }
     out
+}
+
+/// Is `v` a legal value for the context key `key`? `None` when it is, else why not (the checker's and the run
+/// time's one definition of "inside the declared domain").
+fn value_problem(m: &Machine, key: &str, v: &serde_json::Value) -> Option<String> {
+    if let Some(i) = m.ints.get(key) {
+        return match v.as_f64() {
+            Some(n) if n.fract() == 0.0 && n >= i.min && n <= i.max => None,
+            Some(n) => Some(format!("{n} is outside {}..{}", i.min, i.max)),
+            None => Some("an int needs a number".into()),
+        };
+    }
+    if let Some(c) = m.choices.get(key) {
+        return match v.as_str() {
+            Some(s) if c.options.iter().any(|o| o == s) => None,
+            _ => Some(format!("not one of: {}", c.options.join(", "))),
+        };
+    }
+    match v.as_str() {
+        Some(s) => match m.strings.get(key) {
+            Some(sp) if s.chars().count() as f64 > sp.max_len => {
+                Some(format!("longer than maxLen {}", sp.max_len))
+            }
+            _ => None,
+        },
+        None => Some("a text key needs a string".into()),
+    }
+}
+
+/// SUI0131 / SUI0132 / SUI0123: whole-store reducers (`update: { reads, writes, fn }`, SUI-SPEC-M-UPDATE) are run over
+/// the domain of the keys they read (and the args of the senders of the event); the patch they return may only name
+/// keys they declare as `writes`, with values inside those keys' declared domains.
+pub fn check_updates(file: &str, source: &str, m: &Machine, session: &Session) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all_nodes(&s.view, &mut all);
+        let mut items: Vec<(String, crate::model::UpdateSpec)> = s
+            .updates
+            .iter()
+            .map(|(e, u)| (e.clone(), u.clone()))
+            .collect();
+        for (e, bs) in &s.guards {
+            for b in bs {
+                if let Some(u) = &b.update {
+                    if !items.iter().any(|(ie, iu)| ie == e && iu.fn_id == u.fn_id) {
+                        items.push((e.clone(), u.clone()));
+                    }
+                }
+            }
+        }
+        for (event, u) in items {
+            let loc = locate(file, source, s.offset);
+            let mut diag = |code: &str, severity: Severity, message: String, help: String| {
+                out.push(Diagnostic {
+                    code: code.into(),
+                    severity,
+                    message,
+                    location: loc.clone(),
+                    expected: None,
+                    found: None,
+                    help: Some(help),
+                    repro_path: vec![format!("state: {name}"), format!("event: {event}")],
+                });
+            };
+            let mut bad_decl = false;
+            for k in &u.writes {
+                if m.derived.contains_key(k)
+                    || m.resources.contains_key(k)
+                    || m.environment.contains(k)
+                {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the update of `{event}` in state `{name}` writes `{k}`, which is computed or owned by the environment"),
+                        "write the keys it is computed from instead".into(),
+                    );
+                    bad_decl = true;
+                } else if !(m.context.contains_key(k) || m.ints.contains_key(k)) {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the update of `{event}` in state `{name}` writes `{k}`, which is not declared in `context`"),
+                        "declare the key (t.int, t.choice, t.text) or remove it from `writes`".into(),
+                    );
+                    bad_decl = true;
+                }
+            }
+            if bad_decl {
+                continue;
+            }
+            let (base, mut exhaustive) = match domain_inputs(m, &u.reads) {
+                Ok(x) => x,
+                Err(k) => {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the update of `{event}` in state `{name}` reads `{k}`, which is not declared in `context`"),
+                        "declare the key or remove it from `reads`".into(),
+                    );
+                    continue;
+                }
+            };
+            let mut args: Vec<String> = all
+                .iter()
+                .filter(|n| matches!(n.kind, Kind::Button | Kind::Shape) && n.on_press == event)
+                .filter_map(|n| n.arg.clone())
+                .map(|a| {
+                    if a.parse::<f64>().is_ok() {
+                        a
+                    } else {
+                        format!("{a:?}")
+                    }
+                })
+                .collect();
+            if args.is_empty() {
+                args.push("null".into());
+            }
+            let mut inputs: Vec<String> = base
+                .iter()
+                .flat_map(|b| {
+                    let head = b.strip_suffix(']').unwrap_or(b).to_string();
+                    args.iter().map(move |a| format!("{head},{a}]"))
+                })
+                .collect();
+            if inputs.len() > MAX_INPUTS {
+                exhaustive = false;
+                let stride = inputs.len().div_ceil(MAX_INPUTS);
+                inputs = inputs.into_iter().step_by(stride).collect();
+            }
+            let accept = |_: &str, o: &str| -> Option<String> {
+                let v: serde_json::Value = serde_json::from_str(o).ok()?;
+                let Some(patch) = v.as_object() else {
+                    return Some("an update returns an object of new values".into());
+                };
+                for (k, val) in patch {
+                    if !u.writes.contains(k) {
+                        return Some(format!("it returned `{k}`, which is not in `writes`"));
+                    }
+                    if let Some(why) = value_problem(m, k, val) {
+                        return Some(format!("`{k}`: {why}"));
+                    }
+                }
+                None
+            };
+            let report = session.check_fn(u.fn_id, &inputs, exhaustive, &accept);
+            match report.violation {
+                Some(v) => diag(
+                    "SUI0131",
+                    Severity::Error,
+                    format!("the update of `{event}` in state `{name}` fails on input {}: {}", v.input, v.what),
+                    "return only keys listed in `writes`, with values inside their declared ranges; when the input does not apply return {} (a reducer must be total)".into(),
+                ),
+                None if report.assurance == Assurance::Sampled => diag(
+                    "SUI0132",
+                    Severity::NeedsReview,
+                    format!("the update of `{event}` in state `{name}` was checked on {} sampled inputs, not the whole domain of {}", report.inputs_run, u.reads.join(", ")),
+                    "narrow what it reads (fewer or smaller keys), or record a review".into(),
+                ),
+                None => {}
+            }
+        }
+    }
+    out
+}
+
+/// The initial value of every derived key: its function applied to the initial context (derived keys that read
+/// other derived keys settle in a few passes). Also refreshes the shape rectangles that depend on derived ints.
+pub fn apply_derived_initials(m: &mut Machine, session: &Session) {
+    let keys: Vec<String> = m.derived.keys().cloned().collect();
+    for _ in 0..3 {
+        for k in &keys {
+            let spec = m.derived[k].clone();
+            let mut parts = Vec::new();
+            for from in &spec.from {
+                let v = if let Some(i) = m.ints.get(from) {
+                    format!("{}", i.initial)
+                } else if let Some(c) = m.choices.get(from) {
+                    json_str(&c.initial)
+                } else {
+                    json_str(m.context.get(from).map_or("", String::as_str))
+                };
+                parts.push(format!("{}:{v}", json_str(from)));
+            }
+            let Ok(o) = session.call(spec.fn_id, &format!("[{{{}}}]", parts.join(","))) else {
+                continue;
+            };
+            if let Some((lo, hi)) = spec.range {
+                if let Ok(n) = o.parse::<f64>() {
+                    if n.fract() == 0.0 && n >= lo && n <= hi {
+                        if let Some(i) = m.ints.get_mut(k) {
+                            i.initial = n;
+                        }
+                    }
+                }
+            } else {
+                let v = o.trim_matches('"').to_string();
+                if spec.options.contains(&v) {
+                    m.context.insert(k.clone(), v.clone());
+                    if let Some(c) = m.choices.get_mut(k) {
+                        c.initial = v;
+                    }
+                }
+            }
+        }
+    }
+    crate::model::refresh_shapes(m);
 }

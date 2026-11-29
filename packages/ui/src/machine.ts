@@ -18,8 +18,12 @@ export const fn = <A extends readonly unknown[], R>(run: (...args: A) => R): Fn<
 export type DeriveSpec = {
   readonly kind: "derive";
   readonly from: readonly string[];
-  readonly options: readonly string[];
-  readonly fn: Fn<[Readonly<Record<string, string | number>>], string>;
+  /** A derived choice: the closed set of values the function may return. */
+  readonly options?: readonly string[];
+  /** A derived int (SUI-SPEC-M-DERIVED-INT): the declared range the function stays inside; use it like any int (shape size, list length, text). */
+  readonly min?: number;
+  readonly max?: number;
+  readonly fn: Fn<[Readonly<Record<string, string | number>>], string | number>;
 };
 export const derive = (p: Omit<DeriveSpec, "kind">): DeriveSpec => ({ kind: "derive", ...p });
 /** A value owned by the environment: idle | loading | empty | ok | error | timeout (SUI-SPEC-M-RESOURCE). */
@@ -43,9 +47,19 @@ export const t = {
   text: (p: Omit<StringSpec, "kind">): StringSpec => ({ kind: "string", ...p }),
 };
 /** A transition that also updates ints: "+n" / "-n" add, a number assigns, "$arg" stores the pressed button's `arg` (all clamped to min..max). */
+/**
+ * A whole-store reducer (SUI-SPEC-M-UPDATE): a pure function of the keys it `reads` (numbers for ints) and the pressed
+ * button's arg that returns new values for some of the keys it `writes`. The checker runs it over the declared domain.
+ */
+export type Update = {
+  readonly reads: readonly string[];
+  readonly writes: readonly string[];
+  readonly fn: Fn<[Readonly<Record<string, string | number>>, string | number | undefined], Readonly<Record<string, string | number>>>;
+};
 export type Transition<S extends string> = {
   readonly to: S;
   readonly set?: Readonly<Record<string, string | number | Fn<[number, string | undefined], number>>>;
+  readonly update?: Update;
 };
 
 /** One branch of a guarded transition: the first whose `if` holds wins; the last has no `if` (SUI-SPEC-M-GUARDS). */
@@ -53,6 +67,7 @@ export type Branch<S extends string> = {
   readonly if?: When;
   readonly to: S;
   readonly set?: Readonly<Record<string, string | number | Fn<[number, string | undefined], number>>>;
+  readonly update?: Update;
 };
 
 export type StateDef<E extends string, S extends string> = {
@@ -145,7 +160,7 @@ function resolve<S extends string>(t: TransitionValue<S>, ctx: Readonly<Record<s
   if (Array.isArray(t)) {
     const branches = t as readonly Branch<S>[];
     const hit = (branches.find((b) => b.if === undefined || whenHolds(b.if, ctx)) ?? branches[branches.length - 1]) as Branch<S>;
-    return hit.set === undefined ? { to: hit.to } : { to: hit.to, set: hit.set };
+    return { to: hit.to, ...(hit.set !== undefined ? { set: hit.set } : {}), ...(hit.update !== undefined ? { update: hit.update } : {}) };
   }
   return t as Transition<S>;
 }
@@ -166,9 +181,9 @@ export function applyEvent<S extends string, E extends string>(
   if (raw0 === undefined) return { state, ctx };
   // a guard may test the pressed button's arg through the reserved key `$arg` (SUI-SPEC-M-GUARD-ARG)
   const t = resolve(raw0, arg === undefined ? ctx : { ...ctx, $arg: String(arg) });
-  if (t.set === undefined) return { state: t.to, ctx: withDerived(m, ctx) };
+  if (t.set === undefined && t.update === undefined) return { state: t.to, ctx: withDerived(m, ctx) };
   const next: Record<string, string> = { ...ctx };
-  for (const [key, op] of Object.entries(t.set)) {
+  for (const [key, op] of Object.entries(t.set ?? {})) {
     const spec = m.context?.[key];
     if (spec === undefined) continue;
     if (typeof spec === "string" || spec.kind === "choice" || spec.kind === "string") {
@@ -196,6 +211,27 @@ export function applyEvent<S extends string, E extends string>(
             ? cur + Number(op)
             : Number(op);
     next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
+  }
+  if (t.update !== undefined) {
+    // the reducer reads the context from before the transition; values outside a key's declared domain are rejected
+    const read = Object.fromEntries(
+      t.update.reads.map((k) => {
+        const s = m.context?.[k];
+        const v = ctx[k] ?? "";
+        return [k, typeof s === "object" && s.kind === "int" ? Number(v) : v] as const;
+      }),
+    );
+    const patch = t.update.fn.run(read, arg);
+    for (const [k, v] of Object.entries(patch)) {
+      if (!t.update.writes.includes(k)) continue;
+      const value = typeof v === "number" ? String(v) : v;
+      const spec = m.context?.[k];
+      if (spec === undefined || (m.derived !== undefined && k in m.derived) || (m.resources !== undefined && k in m.resources) || (m.environment !== undefined && k in m.environment)) continue;
+      if (typeof spec === "object" && spec.kind === "int" && !(Number.isInteger(Number(value)) && Number(value) >= spec.min && Number(value) <= spec.max)) continue;
+      if (typeof spec === "object" && spec.kind === "string" && [...value].length > spec.maxLen) continue; // rejected, not cut
+      const accepted = typeof spec === "object" && spec.kind === "int" ? value : acceptValue(m, k, value);
+      if (accepted !== undefined) next[k] = accepted;
+    }
   }
   return { state: t.to, ctx: withDerived(m, next) };
 }
@@ -238,7 +274,11 @@ export function withDerived(
       }),
     );
     const r = d.fn.run(args);
-    if (d.options.includes(r)) next[key] = r;
+    if (d.options !== undefined) {
+      if (typeof r === "string" && d.options.includes(r)) next[key] = r;
+    } else if (typeof r === "number" && Number.isInteger(r) && r >= (d.min ?? -Infinity) && r <= (d.max ?? Infinity)) {
+      next[key] = String(r);
+    }
   }
   return next;
 }
@@ -255,7 +295,7 @@ export const initialContext = (m: {
     Object.fromEntries([
       ...Object.keys(m.resources ?? {}).map((k) => [k, "idle"] as const),
       ...Object.entries(m.environment ?? {}).map(([k, v]) => [k, v.value] as const),
-      ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options[0] ?? ""] as const),
+      ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options !== undefined ? (d.options[0] ?? "") : String(d.min ?? 0)] as const),
       ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),
     ]),
   );
