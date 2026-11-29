@@ -33,6 +33,28 @@ ${stripTypes(readFileSync(file, "utf8"))}
   return registry;
 }
 
+// the browser rectangle of a node, clipped to scroll viewports like the prediction (SUI-SPEC-M-SCROLL)
+async function clippedBox(loc) {
+  const box = await loc.boundingBox();
+  if (!box) return null;
+  const clip = await loc.evaluate((el) => {
+    let r = null;
+    for (let p = el.parentElement; p; p = p.parentElement) {
+      if (!p.hasAttribute("data-safeui-scroll")) continue;
+      const b = p.getBoundingClientRect();
+      const cs = getComputedStyle(p);
+      const pad = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+      const c = { x0: b.left + pad("padding-left"), y0: b.top + pad("padding-top"), x1: b.right - pad("padding-right"), y1: b.bottom - pad("padding-bottom") };
+      r = r ? { x0: Math.max(r.x0, c.x0), y0: Math.max(r.y0, c.y0), x1: Math.min(r.x1, c.x1), y1: Math.min(r.y1, c.y1) } : c;
+    }
+    return r;
+  });
+  if (!clip) return box;
+  const x0 = Math.max(box.x, clip.x0), y0 = Math.max(box.y, clip.y0);
+  const x1 = Math.min(box.x + box.width, clip.x1), y1 = Math.min(box.y + box.height, clip.y1);
+  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : { x: Math.min(x0, clip.x1), y: Math.min(y0, clip.y1), width: 0, height: 0 };
+}
+
 const browser = await chromium.launch({ channel: process.env.SAFEUI_BROWSER ?? "msedge" });
 const page = await browser.newPage({ viewport: layout.viewport });
 let checked = 0;
@@ -73,6 +95,39 @@ for (const st of layout.states) {
     }
   }
 }
+// the compiled client must produce the same rectangles as the reference renderer (SUI-SPEC-M-COMPILE)
+let compiled = 0;
+for (const st of layout.states) {
+  const m = cache.get(st.file).find((x) => x.id === st.machine);
+  const view = m.states[st.state.split("[")[0]].view;
+  let out;
+  try {
+    out = ui.compileView(view, theme);
+  } catch (e) {
+    if (e instanceof ui.CompileError) continue;
+    throw e;
+  }
+  const ctx = ctxFor(m, st);
+  await page.setContent(`<!doctype html><body style="margin:0"><div id="app"></div></body>`);
+  await page.evaluate(({ js, ctx }) => {
+    const body = js.replace("export const deps", "const deps").replace("export function mount", "function mount");
+    new Function(`${body}
+mount(document.getElementById("app"), ${JSON.stringify(ctx)});`)();
+  }, { js: out.js, ctx });
+  for (const n of st.nodes) {
+    const loc = page.locator(`#app [data-safeui-id="${n.id}"]`).first();
+    const box = (await loc.count()) ? await clippedBox(loc) : null;
+    const hidden = box === null;
+    compiled++;
+    if (hidden) {
+      failures.push(`compiled ${st.machine}/${st.state}/${n.id}: not rendered by the compiled client`);
+      continue;
+    }
+    const diffs = [["x", n.x, box.x], ["y", n.y, box.y], ["w", n.w, box.width], ["h", n.h, box.height]].filter(([, want, have]) => !(Math.abs(want - have) <= TOL));
+    if (diffs.length) failures.push(`compiled ${st.machine}/${st.state}/${n.id}: ` + diffs.map(([k, w, h]) => `${k} predicted ${w} browser ${h}`).join(", "));
+  }
+}
+console.log(`oracle: compiled client checked on ${compiled} rectangles`);
 await browser.close();
 if (failures.length) {
   console.error(`oracle: ${failures.length} mismatch(es) in ${checked} rectangles`);

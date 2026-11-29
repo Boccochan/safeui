@@ -609,3 +609,81 @@ test("SUI-SPEC-M-ROUTE: printRoute and matchRoute are inverse over the declared 
   assert.equal(matchRoute(m, "/nope")?.state, "missing");
   assert.deepEqual(matchRoute(m, "/"), { state: "home", ctx: {} });
 });
+
+// --- compiled client (SUI-SPEC-M-COMPILE) ---
+type FakeEl = { style: { display: string }; textContent: string };
+function loadCompiled(js: string): { mount: (root: unknown, ctx: Record<string, string>) => { update: (c: Record<string, string>, changed?: string[]) => void }; deps: Record<string, string[]> } {
+  const body = js.replace("export const deps", "const deps").replace("export function mount", "function mount");
+  return new Function(`${body}\nreturn { mount, deps };`)() as never;
+}
+function fakeRoot(): { root: unknown; els: Map<string, FakeEl> } {
+  const els = new Map<string, FakeEl>();
+  const root = {
+    set innerHTML(h: string) {
+      els.clear();
+      for (const m of h.matchAll(/data-safeui-id="([^"]+)"/g)) els.set(m[1]!, { style: { display: "" }, textContent: "" });
+    },
+    querySelector(sel: string): FakeEl | null {
+      return els.get(/"([^"]+)"/.exec(sel)![1]!) ?? null;
+    },
+  };
+  return { root, els };
+}
+
+test("SUI-SPEC-M-COMPILE: compiling twice gives the same text; whenJs agrees with whenHolds", async () => {
+  const { compileView, compileHash, whenJs, whenHolds, val } = await import("./index.ts");
+  const view = stack({
+    id: "r",
+    gap: space(1),
+    children: [
+      text({ id: "a", content: "A", when: { all: [{ key: "x", is: "nonempty" }, { not: { key: "n", is: "atLeast", n: 3 } }] } }),
+      text({ id: "b", content: ["n=", val({ key: "n" }), " sum ", val({ terms: [{ key: "n", times: 2 }, { key: "m" }], plus: 1 })], cols: 14 }),
+      text({ id: "c", content: "C", when: { any: [{ key: "x", is: "equals", value: "on" }, { key: "m", is: "above", than: "n" }, { key: "x", is: "shorterThan", n: 2 }] } }),
+    ],
+  });
+  const a = compileView(view).js;
+  assert.equal(compileHash(a), compileHash(compileView(view).js));
+  assert.equal(a, compileView(view).js);
+  const conds = [{ key: "x", is: "empty" as const }, { key: "x", is: "same" as const, from: "y" }, { key: "n", is: "atMost" as const, n: 2 }, { key: "n", is: "notAbove" as const, than: "m" }, { key: "x", is: "notEquals" as const, value: "on" }, { key: "x", is: "differs" as const, from: "y" }];
+  const vals = ["", "on", "1", "2", "5", "全"];
+  for (const w of conds) {
+    const f = new Function("c", `return ${whenJs(w)};`) as (c: Record<string, string>) => boolean;
+    for (const x of vals) for (const n of vals) for (const m of vals) {
+      const c = { x, n, m, y: "on" };
+      assert.equal(f(c), whenHolds(w, c), `${JSON.stringify(w)} ${JSON.stringify(c)}`);
+    }
+  }
+});
+
+test("SUI-SPEC-M-COMPILE: an update that names the changed keys equals a full update (no update is missed)", async () => {
+  const { compileView, val } = await import("./index.ts");
+  const view = stack({
+    id: "r",
+    gap: space(1),
+    children: [
+      text({ id: "a", content: "A", when: { all: [{ key: "x", is: "nonempty" }, { not: { key: "n", is: "atLeast", n: 3 } }] } }),
+      text({ id: "b", content: ["n=", val({ key: "n" }), " sum ", val({ terms: [{ key: "n", times: 2 }, { key: "m" }], plus: 1 })], cols: 14 }),
+      text({ id: "c", content: "C", when: { key: "m", is: "above", than: "n" } }),
+    ],
+  });
+  const { mount, deps } = loadCompiled(compileView(view).js);
+  assert.deepEqual(Object.keys(deps), ["m", "n", "x"]);
+  assert.deepEqual(deps.n, ["a", "b", "c"]);
+  const vals = ["", "1", "2", "5"];
+  for (const x0 of vals) for (const n0 of vals) for (const m0 of vals) for (const x1 of vals) for (const n1 of vals) for (const m1 of vals) {
+    const c0 = { x: x0, n: n0, m: m0 };
+    const c1 = { x: x1, n: n1, m: m1 };
+    const changed = Object.keys(c0).filter((k) => c0[k as keyof typeof c0] !== c1[k as keyof typeof c1]);
+    const full = fakeRoot();
+    mount(full.root, c0).update(c1);
+    const inc = fakeRoot();
+    const h = mount(inc.root, c0);
+    h.update(c1, changed);
+    assert.deepEqual([...inc.els], [...full.els], `${JSON.stringify(c0)} -> ${JSON.stringify(c1)}`);
+  }
+});
+
+test("SUI-SPEC-M-COMPILE: bound inputs are reported as unsupported, not silently compiled", async () => {
+  const { compileView, CompileError, input } = await import("./index.ts");
+  assert.throws(() => compileView(stack({ id: "r", gap: space(1), children: [input({ id: "i", bind: "k", onInput: "e", cols: 4 })] })), CompileError);
+});
