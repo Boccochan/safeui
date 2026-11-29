@@ -28,6 +28,8 @@ export type ResourceSpec = {
   readonly kind: "resource";
   readonly load?: string;
   readonly retry?: { readonly max: number };
+  /** What happens to a request started while another is in flight: the newest answer wins, the old one is cancelled, they queue, or the new one is ignored (SUI-SPEC-M-RESOURCE-CONCURRENCY). */
+  readonly concurrency?: "latest" | "cancel" | "queue" | "ignore";
   /** Named failure kinds (SUI-SPEC-M-RESOURCE-ERRORS): the value becomes `error.<kind>`; `recover` is the event that gets out of it (default `load`). */
   readonly errors?: Readonly<Record<string, { readonly recover?: string }>>;
 };

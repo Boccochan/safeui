@@ -348,6 +348,8 @@ pub struct ResourceSpec {
     pub load: Option<String>,
     /// Declared upper bound on automatic retries.
     pub retry_max: Option<f64>,
+    /// What happens to a request that is started while another is in flight (SUI-SPEC-M-RESOURCE-CONCURRENCY).
+    pub concurrency: Option<String>,
     /// Failure kinds the contract names (`errors: { unauthorized: { recover: "login" } }`): kind -> the event
     /// that recovers from it (default: `load`). Empty means one generic `error`.
     pub errors: BTreeMap<String, Option<String>>,
@@ -1256,6 +1258,19 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                     Value::Obj(_, o) => ResourceSpec {
                         load: match o.get("load") {
                             Some(v) => Some(string(v, at)?),
+                            None => None,
+                        },
+                        concurrency: match o.get("concurrency") {
+                            Some(v) => {
+                                let c = string(v, at)?;
+                                if !matches!(c.as_str(), "latest" | "cancel" | "queue" | "ignore") {
+                                    return unsupported(
+                                        at,
+                                        "`concurrency` must be latest, cancel, queue or ignore",
+                                    );
+                                }
+                                Some(c)
+                            }
                             None => None,
                         },
                         errors: match o.get("errors") {

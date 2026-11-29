@@ -2316,3 +2316,50 @@ fn a_list_from_a_resource_is_checked_in_every_state_of_the_resource() {
         "empty shows the message only"
     );
 }
+
+#[test]
+fn a_load_button_shown_while_loading_needs_a_concurrency_policy() {
+    // SUI-SPEC-M-RESOURCE-CONCURRENCY
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    // a refresh button that stays visible while loading
+    let with_button = src.replace(
+        "          retry(\"retry-timeout\", \"Retry\", \"load\", \"timeout\"),\n",
+        "          retry(\"retry-timeout\", \"Retry\", \"load\", \"timeout\"),\n          retry(\"refresh\", \"Refresh\", \"load\", \"loading\"),\n",
+    );
+    let d = run_ex(&with_button);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0139" && x.message.contains("in flight")),
+        "{d:?}"
+    );
+    // declaring a policy accepts it
+    let latest = with_button.replace(
+        "retry: { max: 2 },",
+        "retry: { max: 2 },\n      concurrency: \"latest\",",
+    );
+    assert!(run_ex(&latest).is_empty(), "{:?}", run_ex(&latest));
+    // `ignore` makes the visible button a dead button
+    let ignore = with_button.replace(
+        "retry: { max: 2 },",
+        "retry: { max: 2 },\n      concurrency: \"ignore\",",
+    );
+    assert!(
+        run_ex(&ignore)
+            .iter()
+            .any(|x| x.code == "SUI0139" && x.message.contains("does nothing")),
+        "{:?}",
+        run_ex(&ignore)
+    );
+    // an unknown policy
+    let bad = src.replace(
+        "retry: { max: 2 },",
+        "retry: { max: 2 },\n      concurrency: \"fast\",",
+    );
+    assert!(
+        run_ex(&bad).iter().any(|x| x.code == "SUI0105"),
+        "{:?}",
+        run_ex(&bad)
+    );
+}
