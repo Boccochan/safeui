@@ -2,7 +2,7 @@
 // usage: node --experimental-strip-types run.mjs <layout.json>
 import { stripTypeScriptTypes } from "node:module";
 import { chromium } from "playwright-core";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 import { resolve } from "node:path";
 
@@ -95,6 +95,46 @@ for (const st of layout.states) {
     }
   }
 }
+// computed-style baseline (SUI-SPEC-M-VISUAL-STYLE): the look of every node of every state, as the browser computes
+// it, reduced to one hash per state. A change in any colour, font, border, radius, shadow, display... of any node changes
+// the hash; the baseline file changes only with a human decision (SAFEUI_UPDATE_STYLE_BASELINE=1 writes it).
+const STYLE_PROPS = ["color", "backgroundColor", "fontSize", "fontWeight", "fontFamily", "borderTopWidth", "borderTopColor", "borderTopStyle", "borderTopLeftRadius", "boxShadow", "opacity", "display", "position", "zIndex", "overflowX", "overflowY", "textOverflow", "whiteSpace", "pointerEvents", "textAlign", "justifyContent", "alignItems", "flexDirection", "rowGap", "paddingTop", "paddingLeft"];
+const fnv = (s) => {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(16).padStart(8, "0");
+};
+const baselineFile = resolve("tools/oracle/style-baseline.json");
+const styleHashes = {};
+for (const st of layout.states) {
+  const m = cache.get(st.file).find((x) => x.id === st.machine);
+  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
+  const sig = await page.evaluate(({ ids, props }) => ids.map((id) => {
+    const el = document.querySelector(`[data-safeui-id="${id}"]`);
+    if (!el) return `${id}:missing`;
+    const cs = getComputedStyle(el);
+    return `${id}:` + props.map((p) => cs[p]).join("|");
+  }).join("\n"), { ids: st.nodes.map((n) => n.id), props: STYLE_PROPS });
+  styleHashes[`${st.file}|${st.machine}|${st.state}|${JSON.stringify(st.context ?? {})}`] = fnv(sig);
+}
+if (process.env.SAFEUI_UPDATE_STYLE_BASELINE === "1") {
+  const sorted = Object.fromEntries(Object.entries(styleHashes).sort(([a], [b]) => (a < b ? -1 : 1)));
+  writeFileSync(baselineFile, JSON.stringify(sorted, null, 1) + "\n");
+  console.log(`oracle: style baseline written (${Object.keys(sorted).length} states)`);
+} else if (existsSync(baselineFile)) {
+  const base = JSON.parse(readFileSync(baselineFile, "utf8"));
+  let diffs = 0;
+  for (const [k, h] of Object.entries(styleHashes)) {
+    if (base[k] === undefined) failures.push(`style baseline: new state ${k} (update the baseline after a human review)`);
+    else if (base[k] !== h) (diffs++, failures.push(`style baseline: the look of ${k} changed`));
+  }
+  for (const k of Object.keys(base)) if (styleHashes[k] === undefined) failures.push(`style baseline: ${k} no longer exists`);
+  console.log(`oracle: computed styles of ${Object.keys(styleHashes).length} states compared with the baseline (${diffs} changed)`);
+}
+
 // the compiled client must produce the same rectangles as the reference renderer (SUI-SPEC-M-COMPILE)
 let compiled = 0;
 for (const st of layout.states) {

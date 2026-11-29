@@ -835,3 +835,12 @@ test("SUI-SPEC-M-ISLAND: an island renders a fixed, named box for the host to fi
   assert.match(html, /role="application" aria-label="Map" data-safeui-island="map" data-safeui-island-events="pick"/);
   assert.match(html, /width:280px;height:200px/);
 });
+
+test("SUI-SPEC-M-VISUAL-STYLE: the computed-style baseline is a sorted map of state -> 8 hex digits", () => {
+  const raw = readFileSync(fileURLToPath(new URL("../../../tools/oracle/style-baseline.json", import.meta.url)), "utf8");
+  const b = JSON.parse(raw) as Record<string, string>;
+  const keys = Object.keys(b);
+  assert.ok(keys.length > 100, `${keys.length} states`);
+  assert.deepEqual(keys, [...keys].sort((x, y) => (x < y ? -1 : 1)));
+  for (const h of Object.values(b)) assert.match(h, /^[0-9a-f]{8}$/);
+});
