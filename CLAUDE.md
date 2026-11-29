@@ -42,6 +42,7 @@ Spec changes, snapshot changes, `needs_review` items, new dependencies, security
 
 ## More commands
 - `cargo xtask oracle` — compare predicted layout, the compiled client and computed styles with a real browser, and run the compiled app e2e (needs Edge/Chromium; not part of verify). `SAFEUI_UPDATE_STYLE_BASELINE=1 cargo xtask oracle` rewrites `tools/oracle/style-baseline.json` (a human decision: review the diff)
+- `node --experimental-strip-types tools/demo/serve.mjs [app.ts] [port]` — run an app in your own browser at http://localhost:5173 with a panel that plays the environment (server answers, delay, online/offline, role); default app examples/apps3/showcase.ts
 - `cargo xtask review <before-path> <after-path> --out <dir>` — side-by-side screenshot review page with framed changes
 - `safeui check|explain|rules|rules-check|components|layout|diff|hook|mcp|trust|ledger-template` — see docs/spec/core.yaml for each contract. `safeui check --ledger f.json` applies recorded reviews of `needs_review` findings; `safeui trust <paths>` lists the islands (trusted, unchecked components)
 - `cargo deny check` — dependency policy (CI runs it)

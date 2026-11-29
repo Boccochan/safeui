@@ -275,6 +275,17 @@ fn oracle() -> ExitCode {
         ],
         &mut failures,
     );
+    run_step(
+        &root,
+        "demo server in a browser",
+        "node",
+        &[
+            "--experimental-strip-types",
+            "--no-warnings",
+            "tools/oracle/demo-check.mjs",
+        ],
+        &mut failures,
+    );
     if failures.is_empty() {
         ExitCode::SUCCESS
     } else {

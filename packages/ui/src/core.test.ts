@@ -918,3 +918,10 @@ test("SUI-SPEC-M-ROUTE-NEST: nest prefixes paths and shares settings; children i
   assert.equal(matchRoute(m, "/admin/users", { role: "guest" })?.state, "login");
   assert.equal(matchRoute(m, "/admin/users", { role: "admin" })?.state, "users");
 });
+
+test("SUI-SPEC-M-DEMO: the demo server wires the app to the environment ports", () => {
+  const src = readFileSync(fileURLToPath(new URL("../../../tools/demo/serve.mjs", import.meta.url)), "utf8");
+  for (const needle of ["createApp(", "domDriver(", "request:", "navigate:", "setTitle:", "app.environment(", "popstate", "/lib/", "/app.js"]) {
+    assert.ok(src.includes(needle), `the demo does not use ${needle}`);
+  }
+});
