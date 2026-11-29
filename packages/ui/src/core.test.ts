@@ -990,3 +990,27 @@ test("SUI-SPEC-M-DERIVED-INT: a derived int is recomputed from its sources and k
   c = applyEvent(m, "a", c, "z").ctx;
   assert.equal(c.sx, "10");
 });
+
+test("SUI-SPEC-M-KEYS: chords normalise like the checker's, scenarios and the app run the shortcut", async () => {
+  const { normalizeChord, chordOf, createApp, runScenario, t } = await import("./index.ts");
+  assert.equal(normalizeChord("Ctrl+Z"), "ctrl+z");
+  assert.equal(normalizeChord("shift+ctrl+ArrowLeft"), "ctrl+shift+ArrowLeft");
+  assert.equal(normalizeChord("delete"), "Delete");
+  assert.equal(normalizeChord("ctrl+zz"), undefined);
+  assert.equal(normalizeChord("super+z"), undefined);
+  assert.equal(chordOf({ key: "z", ctrlKey: true }), "ctrl+z");
+  assert.equal(chordOf({ key: " " }), "Space");
+  assert.equal(chordOf({ key: "Control", ctrlKey: true }), undefined);
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { n: t.int({ value: 0, min: 0, max: 5 }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), keys: { "ctrl+z": "undo", Delete: "undo" }, on: { undo: { to: "a", set: { n: "+1" } } } } },
+  }) as unknown as Machine<string, string>;
+  assert.ok(runScenario(m, { name: "k", steps: [{ key: "Ctrl+Z" }, { key: "Delete" }, { expect: { ctx: { n: 2 } } }] }).ok);
+  assert.equal(runScenario(m, { name: "k", steps: [{ key: "ctrl+q" }] }).ok, false);
+  const app = createApp(m, { mount: () => {}, update: () => {} }, { setTimer: () => 0, clearTimer: () => {} });
+  assert.equal(app.key("ctrl+z"), true);
+  assert.equal(app.key("ctrl+q"), false);
+  assert.equal(app.ctx().n, "1");
+});

@@ -101,6 +101,20 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0163",
+        title: "an invalid or dangerous keyboard shortcut",
+        why: "A shortcut is a chord: optional modifiers (ctrl, shift, alt, meta) and one key (a character, or Enter, Escape, Delete, Backspace, Tab, Space, the arrows, Home, End, PageUp, PageDown). A bare printable key in a state that has an input would fire while the user types.",
+        bad: "keys: { \"d\": \"delete\" } in a state with an input",
+        good: "keys: { \"ctrl+d\": \"delete\", Delete: \"delete\" }",
+    },
+    Explanation {
+        code: "SUI0164",
+        title: "a shortcut sends an event nobody handles",
+        why: "Every shortcut names an event, and the state must handle it, or pressing the keys silently does nothing.",
+        bad: "keys: { \"ctrl+z\": \"undo\" } with no `undo` in `on`",
+        good: "on: { undo: \"edit\" }",
+    },
+    Explanation {
         code: "SUI0160",
         title: "a shape can leave its canvas, or cannot be dragged",
         why: "A shape sits at (x, y) with size (w, h) inside a fixed canvas. When x, y, w or h are bound to int keys the checker proves, from the declared ranges, that x >= 0 and x + w <= canvas width (and the same for y): no value the user can drag or type puts a shape outside. A draggable shape needs int keys for x and y.",
@@ -484,11 +498,11 @@ mod tests {
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
-            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0160", "SUI0161",
-            "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113",
+            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
+            "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

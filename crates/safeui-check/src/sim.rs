@@ -33,6 +33,8 @@ pub enum Step {
     },
     /// Time passes (milliseconds).
     Tick(f64),
+    /// The user presses a keyboard shortcut (a chord such as `ctrl+z`).
+    Key(String),
     /// The environment changes (the network drops, the role changes, a flag flips).
     Environment(BTreeMap<String, String>),
     Expect(Expect),
@@ -64,6 +66,7 @@ fn describe(s: &Step) -> String {
             resource, outcome, ..
         } => format!("{resource} answers {outcome}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
+        Step::Key(k) => format!("key {k}"),
         Step::Environment(_) => "environment changes".into(),
         Step::Expect(_) => "expect".into(),
     }
@@ -334,6 +337,23 @@ impl Sim<'_> {
                 self.recompute_derived();
                 Ok(())
             }
+            Step::Key(chord) => {
+                let norm = crate::model::normalize_chord(chord)
+                    .map_err(|why| format!("`{chord}` is not a chord: {why}"))?;
+                let Some(ev) = self.m.states[&self.state].keys.get(&norm).cloned() else {
+                    return Err(format!(
+                        "the state `{}` has no shortcut `{norm}` (it has: {})",
+                        self.state,
+                        self.m.states[&self.state]
+                            .keys
+                            .keys()
+                            .cloned()
+                            .collect::<Vec<_>>()
+                            .join(", ")
+                    ));
+                };
+                self.fire(&ev, None)
+            }
             Step::Tick(ms) => {
                 self.elapsed += ms;
                 if let Some((after, _)) = self.m.states[&self.state].after.clone() {
@@ -495,6 +515,8 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     }
                 }
                 Step::Environment(vals)
+            } else if let Some(k) = so.get("key") {
+                Step::Key(text(k).unwrap_or_default())
             } else if let Some(t) = so.get("tick") {
                 match t {
                     Value::Num(n) if *n >= 0.0 => Step::Tick(*n),

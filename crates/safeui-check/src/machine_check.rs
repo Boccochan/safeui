@@ -1382,6 +1382,47 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0163 / SUI0164: keyboard shortcuts parse, do not fire while typing, and send events the state handles
+    // (SUI-SPEC-M-KEYS).
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        let has_input = all.iter().any(|n| n.kind == Kind::Input);
+        for (chord, ev) in &s.keys {
+            if let Err(why) = crate::model::normalize_chord(chord) {
+                emit(
+                    "SUI0163",
+                    Severity::Error,
+                    s.offset,
+                    format!("shortcut `{chord}` in state `{name}`: {why}"),
+                    "write chords like `ctrl+z`, `shift+ArrowLeft`, `Delete`, `Escape`".into(),
+                    vec![],
+                );
+                continue;
+            }
+            let plain_printable = !chord.contains('+') && chord.chars().count() == 1;
+            if has_input && plain_printable {
+                emit(
+                    "SUI0163",
+                    Severity::Error,
+                    s.offset,
+                    format!("shortcut `{chord}` in state `{name}` would fire while the user types in an input"),
+                    "use a modifier (ctrl+, alt+) or a named key (Escape, Delete), or remove the input from this state".into(),
+                    vec![],
+                );
+            }
+            if !s.on.contains_key(ev) {
+                emit(
+                    "SUI0164",
+                    Severity::Error,
+                    s.offset,
+                    format!("shortcut `{chord}` in state `{name}` sends `{ev}`, which the state does not handle"),
+                    format!("add `{ev}: \"<next state>\"` to `on` of state `{name}`, or change the shortcut"),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0138: a list's length is an int that cannot exceed the number of items the list has (SUI-SPEC-M-LIST).
     for (name, s) in &m.states {
         let mut all = Vec::new();

@@ -76,6 +76,8 @@ export type StateDef<E extends string, S extends string> = {
   readonly on: Readonly<Partial<Record<E, S | Transition<S> | readonly Branch<S>[]>>>;
   /** What is true about the context while in this state: a number, [min, max] for ints, option names for choices (SUI-SPEC-M-STATE-INVARIANTS). */
   readonly with?: Readonly<Record<string, number | readonly [number, number] | string | readonly string[]>>;
+  /** Keyboard shortcuts of this state: chord (`ctrl+z`, `Delete`, `shift+ArrowLeft`) -> event (SUI-SPEC-M-KEYS). */
+  readonly keys?: Readonly<Record<string, E>>;
   /** Declared timeout (SUI-SPEC-M-AFTER): the library has no timers; the host runtime fires this. */
   readonly after?:
     | { readonly ms: number; readonly to: S; readonly set?: Readonly<Record<string, string | number>> }
@@ -86,6 +88,7 @@ export type ScenarioStep =
   | { readonly press: string; readonly arg?: string | number }
   | { readonly respond: string; readonly as?: string; readonly with?: Readonly<Record<string, string | number>> }
   | { readonly tick: number }
+  | { readonly key: string }
   | { readonly environment: Readonly<Record<string, string>> }
   | {
       readonly expect: {

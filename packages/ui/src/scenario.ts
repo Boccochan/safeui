@@ -3,6 +3,7 @@
 // keeps the two engines in agreement.
 import { applyAfter, applyEvent, initialContext, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
 import { whenHolds, type View } from "./view.ts";
+import { normalizeChord } from "./keys.ts";
 
 export type ScenarioResult =
   | { readonly ok: true; readonly state: string; readonly ctx: Context }
@@ -60,6 +61,15 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
         next = r.ctx;
       }
       ctx = withDerived(m, next);
+    } else if ("key" in step) {
+      const norm = normalizeChord(step.key);
+      if (norm === undefined) return fail(n, `\`${step.key}\` is not a chord`);
+      const ev = Object.entries(m.states[state]!.keys ?? {}).find(([c]) => normalizeChord(c) === norm)?.[1];
+      if (ev === undefined) return fail(n, `the state \`${state}\` has no shortcut \`${norm}\``);
+      if (m.states[state]!.on[ev] === undefined) return fail(n, `the event \`${ev}\` is not handled in state \`${state}\``);
+      const r = applyEvent(m, state, ctx, ev);
+      state = r.state;
+      ctx = r.ctx;
     } else if ("environment" in step) {
       for (const [k, v] of Object.entries(step.environment)) {
         const spec = m.environment?.[k];
