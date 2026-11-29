@@ -75,6 +75,20 @@ fn render_parts(
 /// For texts with context-dependent parts: set `label` to the widest rendering over every reachable
 /// combination of int values, choice options and on/off keys (so the usual width checks apply), or
 /// record why that is impossible.
+/// Resolve every shape's rectangle at the initial values of the int keys it is bound to.
+fn resolve_shapes(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
+    if let Some(s) = &n.shape {
+        let at = |d: &Dim| match d {
+            Dim::Const(v) => *v,
+            Dim::Key(k) => ints.get(k).map_or(0.0, |i| i.initial),
+        };
+        n.shape_rect = Some((at(&s.x), at(&s.y), at(&s.w), at(&s.h)));
+    }
+    for c in &mut n.children {
+        resolve_shapes(c, ints);
+    }
+}
+
 fn widen_texts(
     n: &mut Node,
     ints: &BTreeMap<String, IntSpec>,
@@ -342,6 +356,31 @@ fn widen_texts(
 }
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Dim {
+    Const(f64),
+    /// An int key of the context: the value moves with the context (dragging, a property panel).
+    Key(String),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShapeSpec {
+    /// rect | ellipse | label
+    pub form: String,
+    pub x: Dim,
+    pub y: Dim,
+    pub w: Dim,
+    pub h: Dim,
+    /// Palette token of a fixed fill.
+    pub fill: Option<String>,
+    /// A choice key whose value is the palette token to fill with.
+    pub fill_by: Option<String>,
+    /// The user can drag it: x and y are int keys and move with the pointer.
+    pub draggable: bool,
+    /// Event sent when a drag ends.
+    pub on_moved: Option<String>,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct IslandSpec {
     /// What kind of component it is ("map", "chart", ...): free text for the trust report.
@@ -688,6 +727,10 @@ pub enum Kind {
     Layer,
     /// An existing component trusted through a declared contract (SUI-SPEC-M-ISLAND).
     Island,
+    /// A fixed box in which shapes sit at explicit positions (SUI-SPEC-M-CANVAS).
+    Canvas,
+    /// A rectangle, ellipse or label at an explicit position inside a canvas.
+    Shape,
 }
 
 /// Part of a text whose content depends on an int (SUI-SPEC-M-INT-TEXT).
@@ -768,6 +811,10 @@ pub struct Node {
     pub scroll: bool,
     /// The contract of an island.
     pub island: Option<IslandSpec>,
+    /// What a shape is and where it sits.
+    pub shape: Option<ShapeSpec>,
+    /// A shape's (x, y, w, h) at the initial values of the keys it is bound to.
+    pub shape_rect: Option<(f64, f64, f64, f64)>,
     /// What a text does when data is wider than its `cols`: "clip" or "ellipsis" (SUI-SPEC-M-TEXT-POLICY).
     pub overflow: Option<String>,
     /// The text shows a bounded `t.text` value, laid out at its worst case.
@@ -842,6 +889,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "image" => Kind::Image,
         "icon" => Kind::Icon,
         "island" => Kind::Island,
+        "canvas" => Kind::Canvas,
+        "shape" => Kind::Shape,
         _ => Kind::Layer,
     };
     let mut n = Node {
@@ -874,6 +923,8 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         fill_height: false,
         scroll: false,
         island: None,
+        shape: None,
+        shape_rect: None,
         overflow: None,
         data_text: false,
         list: None,
@@ -888,7 +939,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         compact: false,
         asset: None,
     };
-    if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer) {
+    if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer | Kind::Canvas) {
         if let Some(Value::Arr(items)) = m.get("children") {
             n.children = items.iter().map(node).collect::<Result<_, _>>()?;
         }
@@ -945,6 +996,64 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.label = string(field(m, "alt", at)?, at)?;
             n.width = Some(number(field(m, "width", at)?, at)?);
             n.height = Some(number(field(m, "height", at)?, at)?);
+        }
+        Kind::Canvas => {
+            n.width = Some(number(field(m, "width", at)?, at)?);
+            n.height = Some(number(field(m, "height", at)?, at)?);
+            if let Some(v) = m.get("label") {
+                n.label = string(v, at)?;
+            }
+        }
+        Kind::Shape => {
+            let dim = |name: &str| -> Result<Dim, Unsupported> {
+                match field(m, name, at)? {
+                    Value::Num(v) => Ok(Dim::Const(*v)),
+                    Value::Obj(_, o) => Ok(Dim::Key(string(field(o, "key", at)?, at)?)),
+                    _ => unsupported(
+                        at,
+                        "a shape's x, y, w and h are numbers or { key: \"intKey\" }",
+                    ),
+                }
+            };
+            let form = match m.get("form") {
+                Some(v) => string(v, at)?,
+                None => "rect".into(),
+            };
+            if !matches!(form.as_str(), "rect" | "ellipse" | "label") {
+                return unsupported(at, "`form` must be rect, ellipse or label");
+            }
+            if let Some(v) = m.get("label") {
+                n.label = string(v, at)?;
+            }
+            if let Some(v) = m.get("onPress") {
+                n.on_press = string(v, at)?;
+            }
+            if let Some(v) = m.get("arg") {
+                n.arg = Some(match v {
+                    Value::Num(x) => format!("{x}"),
+                    other => string(other, at)?,
+                });
+            }
+            n.shape = Some(ShapeSpec {
+                form,
+                x: dim("x")?,
+                y: dim("y")?,
+                w: dim("w")?,
+                h: dim("h")?,
+                fill: match m.get("fill") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                },
+                fill_by: match m.get("fillBy") {
+                    Some(Value::Obj(_, o)) => Some(string(field(o, "key", at)?, at)?),
+                    _ => None,
+                },
+                draggable: matches!(m.get("draggable"), Some(Value::Bool(true))),
+                on_moved: match m.get("onMoved") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                },
+            });
         }
         Kind::Island => {
             n.width = Some(number(field(m, "width", at)?, at)?);
@@ -1567,6 +1676,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         None => None,
     };
     for st in out.values_mut() {
+        resolve_shapes(&mut st.view, &ints);
         widen_texts(&mut st.view, &ints, &choices, &strings);
     }
     Ok(Machine {

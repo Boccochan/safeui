@@ -101,6 +101,27 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0160",
+        title: "a shape can leave its canvas, or cannot be dragged",
+        why: "A shape sits at (x, y) with size (w, h) inside a fixed canvas. When x, y, w or h are bound to int keys the checker proves, from the declared ranges, that x >= 0 and x + w <= canvas width (and the same for y): no value the user can drag or type puts a shape outside. A draggable shape needs int keys for x and y.",
+        bad: "x: { key: \"ax\" } with ax: t.int({ min: 0, max: 400 }) in a 280px canvas",
+        good: "ax: t.int({ value: 20, min: 0, max: 200 }) for an 80px wide shape in a 280px canvas",
+    },
+    Explanation {
+        code: "SUI0161",
+        title: "a shape fills with something that is not a palette colour",
+        why: "`fillBy` names a choice key whose value is the palette token to fill with; every option must be a palette name, so a dragged-in or typed value can never be an arbitrary colour.",
+        bad: "fillBy: { key: \"tone\" } with options [\"red\"]",
+        good: "tone: choice({ value: \"primary\", options: [\"primary\", \"danger\"] })",
+    },
+    Explanation {
+        code: "SUI0162",
+        title: "a shape outside a canvas",
+        why: "Shapes have no flow position: they are placed by x and y inside a canvas.",
+        bad: "stack({ children: [shape(...)] })",
+        good: "canvas({ id, width, height, children: [shape(...)] })",
+    },
+    Explanation {
         code: "SUI0157",
         title: "a response example breaks its schema",
         why: "A response can carry a JSON Schema for its body. The example body (what scenarios and the generated MSW handlers serve) must satisfy it, and the schema must itself be valid; contract tests then validate recorded traffic against the same schema.",
@@ -463,10 +484,11 @@ mod tests {
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
-            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0160", "SUI0161",
+            "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

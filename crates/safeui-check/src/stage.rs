@@ -27,9 +27,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// Builders whose call site offset is passed as a trailing argument.
-const AT_BUILDERS: [&str; 14] = [
+const AT_BUILDERS: [&str; 16] = [
     "stack", "row", "text", "button", "input", "toggle", "select", "progress", "image", "icon",
-    "layer", "machine", "list", "island",
+    "layer", "machine", "list", "island", "canvas", "shape",
 ];
 /// Maximum interrupt callbacks (QuickJS calls it about every 10k operations): the step budget.
 const STEP_BUDGET: u64 = 20_000;
@@ -181,7 +181,7 @@ var __machines = [];
 var __mk = function (kind) { return function (p, at) { var r = Object.assign({ kind: kind }, p); if (at !== undefined) r._at = at; return r; }; };
 var stack = __mk("stack"), row = __mk("row"), text = __mk("text"), button = __mk("button"), input = __mk("input"),
   toggle = __mk("toggle"), select = __mk("select"), progress = __mk("progress"), image = __mk("image"), icon = __mk("icon"),
-  layer = __mk("layer"), island = __mk("island"), int = __mk("int"), choice = __mk("choice"), val = __mk("val");
+  layer = __mk("layer"), island = __mk("island"), canvas = __mk("canvas"), shape = __mk("shape"), int = __mk("int"), choice = __mk("choice"), val = __mk("val");
 var __fns = [];
 var fn = function (f) { if (typeof f !== "function") throw new Error("fn() takes a function"); __fns.push(f); return { kind: "fn", id: __fns.length - 1 }; };
 var __freeze = function (x) { if (x && typeof x === "object") { Object.freeze(x); Object.values(x).forEach(__freeze); } return x; };

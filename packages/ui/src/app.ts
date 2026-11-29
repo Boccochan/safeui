@@ -178,6 +178,32 @@ export function domDriver(
       app().dispatch(tog.getAttribute("data-safeui-on-toggle")!);
     }
   });
+  // dragging a shape moves its x and y int keys with the pointer (clamped to their declared ranges by the app)
+  let drag: { el: El & { setPointerCapture?(id: number): void }; xKey: string; yKey: string; x0: number; y0: number; px: number; py: number } | undefined;
+  root.addEventListener("pointerdown", (e) => {
+    const el = hit(e, "[data-safeui-drag]");
+    if (!el) return;
+    const ev = e as { clientX: number; clientY: number; pointerId?: number };
+    const xKey = el.getAttribute("data-safeui-x")!;
+    const yKey = el.getAttribute("data-safeui-y")!;
+    const c = app().ctx();
+    drag = { el, xKey, yKey, x0: Number(c[xKey] ?? 0), y0: Number(c[yKey] ?? 0), px: ev.clientX, py: ev.clientY };
+    (el as { setPointerCapture?(id: number): void }).setPointerCapture?.(ev.pointerId ?? 0);
+  });
+  root.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const ev = e as { clientX: number; clientY: number };
+    app().input(drag.xKey, String(Math.round(drag.x0 + ev.clientX - drag.px)));
+    app().input(drag.yKey, String(Math.round(drag.y0 + ev.clientY - drag.py)));
+  });
+  const endDrag = (): void => {
+    if (!drag) return;
+    const moved = drag.el.getAttribute("data-safeui-on-moved");
+    drag = undefined;
+    if (moved) app().dispatch(moved);
+  };
+  root.addEventListener("pointerup", endDrag);
+  root.addEventListener("pointercancel", endDrag);
   root.addEventListener("input", (e) => {
     const inp = hit(e, "[data-safeui-bind]");
     if (inp && inp.value !== undefined) {

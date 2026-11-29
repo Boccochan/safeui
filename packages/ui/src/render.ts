@@ -143,6 +143,20 @@ export function renderToHtml(
       const css = `display:block;position:relative;box-sizing:border-box;width:${w}px;height:12px;background:${col("surface")};overflow:hidden;anchor-name:${dashed(v.id)}`;
       return `<div ${id} role="progressbar" aria-valuemin="0" aria-valuemax="${v.max}" aria-valuenow="${value}" style="${css}"><div style="width:${fill}px;height:12px;background:${col("primary")}"></div></div>`;
     }
+    case "canvas": {
+      const css = `display:block;position:relative;box-sizing:border-box;width:${v.width}px;height:${v.height}px;overflow:hidden;background:${col("surface")};touch-action:none;anchor-name:${dashed(v.id)}`;
+      return `<div ${id} role="group" aria-label="${esc(v.label ?? v.id)}" style="${css}">${v.children.map((c) => render(c)).join("")}</div>`;
+    }
+    case "shape": {
+      const dim = (d: number | { readonly key: string }): number => (typeof d === "number" ? d : Number(ctx[d.key] ?? 0));
+      const fill = v.fillBy !== undefined ? col(ctx[v.fillBy.key] ?? "") : v.fill !== undefined ? col(v.fill) : "transparent";
+      const round = v.form === "ellipse" ? ";border-radius:50%" : "";
+      const css = `position:absolute;box-sizing:border-box;left:${dim(v.x)}px;top:${dim(v.y)}px;width:${dim(v.w)}px;height:${dim(v.h)}px;background:${fill}${round};overflow:hidden;display:flex;align-items:center;justify-content:center;${FONT};color:${col("white")};white-space:nowrap${v.draggable ? ";cursor:grab;touch-action:none" : ""};anchor-name:${dashed(v.id)}`;
+      const press = v.onPress ? ` role="button" tabindex="0" data-safeui-on-press="${esc(v.onPress)}"${v.arg !== undefined ? ` data-safeui-arg="${esc(String(v.arg))}"` : ""}` : "";
+      const drag = v.draggable && typeof v.x === "object" && typeof v.y === "object" ? ` data-safeui-drag data-safeui-x="${esc(v.x.key)}" data-safeui-y="${esc(v.y.key)}"${v.onMoved ? ` data-safeui-on-moved="${esc(v.onMoved)}"` : ""}` : "";
+      const name = v.label ? ` aria-label="${esc(v.label)}"` : "";
+      return `<div ${id}${press}${drag}${name} style="${css}">${v.label ? esc(v.label) : ""}</div>`;
+    }
     case "island": {
       const css = `display:block;box-sizing:border-box;width:${v.width}px;height:${v.height}px;overflow:hidden;background:${col("surface")};anchor-name:${dashed(v.id)}`;
       const events = v.events && v.events.length > 0 ? ` data-safeui-island-events="${esc(v.events.join(" "))}"` : "";

@@ -925,3 +925,26 @@ test("SUI-SPEC-M-DEMO: the demo server wires the app to the environment ports", 
     assert.ok(src.includes(needle), `the demo does not use ${needle}`);
   }
 });
+
+test("SUI-SPEC-M-CANVAS: shapes are placed absolutely from their keys, and the compiled client moves them in place", async () => {
+  const { canvas, shape, compileView, t, applyInput, initialContext } = await import("./index.ts");
+  const view = canvas({
+    id: "c", width: 200, height: 100,
+    children: [shape({ id: "s", x: { key: "sx" }, y: 10, w: 40, h: 20, fillBy: { key: "tone" }, label: "A", onPress: "pick", arg: "s", draggable: false })],
+  });
+  const html = renderToHtml(view, undefined, { sx: "30", tone: "danger" });
+  assert.match(html, /position:relative;[^"]*width:200px;height:100px/);
+  assert.match(html, /left:30px;top:10px;width:40px;height:20px;background:#c5221f/);
+  assert.match(html, /data-safeui-on-press="pick" data-safeui-arg="s"/);
+  const { mount } = loadCompiled(compileView(view).js);
+  const f = fakeRoot();
+  const h = mount(f.root, { sx: "30", tone: "danger" });
+  h.update({ sx: "90", tone: "primary" }, ["sx", "tone"]);
+  const el = f.els.get("s")!;
+  assert.equal(el.style.left, "90px");
+  assert.equal(el.style.background, "#1967d2");
+  // the drag path writes an int key through the bounded input: it can never leave the declared range
+  const m = machine({ id: "m", initial: "a", context: { sx: t.int({ value: 0, min: 0, max: 160 }) }, states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } } });
+  assert.equal(applyInput(initialContext(m), "sx", "400", m).sx, "160");
+  assert.equal(applyInput(initialContext(m), "sx", "-30", m).sx, "0");
+});

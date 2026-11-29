@@ -111,6 +111,51 @@ check((await page.evaluate(() => window.__shop.state())) === "missing", "shop: a
 await page.evaluate(() => window.__shop.go("/about"));
 check((await page.locator('#app [data-safeui-island="map"]').count()) === 1, "shop: the about page carries the map island");
 
+// the design tool: real pointer drags, clamped by the declared ranges, selection and recolouring
+const designBody = strip(readFileSync(resolve("examples/apps3/designer.ts"), "utf8"));
+await page.evaluate(async (body) => {
+  const ui = await import("/index.ts");
+  const registry = [];
+  const env = { ...ui, machine: (m) => (registry.push(m), m) };
+  const names = Object.keys(env);
+  new Function(...names, `(function () {
+${body}
+})();`)(...names.map((n) => env[n]));
+  const root = document.getElementById("app");
+  root.innerHTML = "";
+  let app;
+  const driver = ui.domDriver(registry[0], root, () => app);
+  app = ui.createApp(registry[0], driver, { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h) });
+  window.__design = app;
+}, designBody);
+const ctxOf = () => page.evaluate(() => window.__design.ctx());
+const center = async (id) => {
+  const b = await page.locator(`#app [data-safeui-id="${id}"]`).boundingBox();
+  return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
+};
+let c0 = await center("shape-a");
+await page.mouse.move(c0.x, c0.y);
+await page.mouse.down();
+await page.mouse.move(c0.x + 30, c0.y + 20, { steps: 4 });
+await page.mouse.up();
+let cx = await ctxOf();
+check(cx.ax === "50" && cx.ay === "40", `design: dragging the card by (30, 20) moves it to (50, 40), got (${cx.ax}, ${cx.ay})`);
+check(cx.selected === "a" && (await shown("handle-a")), "design: the dragged shape is selected and shows its handle");
+c0 = await center("shape-a");
+await page.mouse.move(c0.x, c0.y);
+await page.mouse.down();
+await page.mouse.move(c0.x + 900, c0.y + 900, { steps: 6 });
+await page.mouse.up();
+cx = await ctxOf();
+check(cx.ax === "160" && cx.ay === "160", `design: a drag far outside is clamped to the declared range, got (${cx.ax}, ${cx.ay})`);
+const card = await page.locator('#app [data-safeui-id="shape-a"]').boundingBox();
+const cv = await page.locator('#app [data-safeui-id="canvas"]').boundingBox();
+check(card.x >= cv.x - 0.5 && card.y >= cv.y - 0.5 && card.x + card.width <= cv.x + cv.width + 0.5 && card.y + card.height <= cv.y + cv.height + 0.5, "design: the card is still inside the canvas in the browser");
+await page.locator('#app [data-safeui-id="layer-b"]').click();
+check((await ctxOf()).selected === "b" && (await shown("row-bx")), "design: the layers list selects the dot and shows its properties");
+await page.locator('#app [data-safeui-id="in-bx"]').fill("999");
+check((await ctxOf()).bx === "240", "design: typing 999 into X is clamped to 240");
+
 await browser.close();
 if (failures.length) {
   console.error(`e2e: ${failures.length} failure(s)`);
