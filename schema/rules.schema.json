@@ -14,6 +14,11 @@
     "min_contrast": { "type": "number", "minimum": 1, "maximum": 21, "default": 4.5, "description": "Minimum WCAG contrast ratio for text and button labels." },
     "radius_steps": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "default": [0, 1, 2, 3, 4], "description": "Allowed steps for radius(n); one step = 4px." },
     "colors": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" }, "description": "Palette name -> CSS hex colour used by renderers." },
+    "viewports": {
+      "type": "array",
+      "description": "More screen sizes every screen must also fit; each is checked like `viewport`.",
+      "items": { "type": "object", "additionalProperties": false, "required": ["width", "height"], "properties": { "width": { "type": "integer", "minimum": 1 }, "height": { "type": "integer", "minimum": 1 } } }
+    },
     "viewport": {
       "type": "object",
       "additionalProperties": false,

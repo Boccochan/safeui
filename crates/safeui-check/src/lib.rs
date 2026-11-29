@@ -262,7 +262,25 @@ impl Checker<'_, '_> {
                 Ok(mut m) => {
                     self.out.extend(fn_check::check_derived(self.file, self.source, &mut m, &session));
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
+                    // every extra screen size (SUI-SPEC-M-VIEWPORTS): what is new there is reported with the size
+                    let known: std::collections::BTreeSet<(String, String)> = d
+                        .iter()
+                        .map(|x| (x.code.clone(), x.message.clone()))
+                        .collect();
                     self.out.extend(d);
+                    for vp in &self.rules.viewports {
+                        let mut r = self.rules.clone();
+                        r.viewport = *vp;
+                        r.viewports.clear();
+                        for mut x in machine_check::check_machine(self.file, self.source, &r, &m) {
+                            if known.contains(&(x.code.clone(), x.message.clone())) {
+                                continue;
+                            }
+                            x.message = format!("[{}x{}] {}", vp.width, vp.height, x.message);
+                            x.repro_path.insert(0, format!("viewport: {}x{}", vp.width, vp.height));
+                            self.out.push(x);
+                        }
+                    }
                     self.out.extend(self.run_scenarios(&m, &session));
                     self.out.extend(route::check_routes(self.file, self.source, &m));
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));

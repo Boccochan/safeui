@@ -2501,3 +2501,33 @@ fn routes_are_proven_to_correspond_to_states() {
     // a routed state is reachable by URL (no SUI0101 for `tabs`, which no button leads to)
     assert!(!run_ex(&src).iter().any(|x| x.code == "SUI0101"));
 }
+
+#[test]
+fn every_declared_viewport_is_checked_and_new_problems_name_the_size() {
+    // SUI-SPEC-M-VIEWPORTS
+    let src = "machine({ id: \"m\", initial: \"a\", states: { a: { view: stack({ id: \"root\", fill: true, padding: space(2), gap: space(1), children: [row({ id: \"r\", gap: space(1), children: [text({ id: \"t\", content: \"x\", cols: 40 }), button({ id: \"b\", label: \"Go\", onPress: \"go\" })] })] }), on: { go: \"a\" } } } });";
+    let base = "version: 1\npalette: [primary]\nspace_steps: [0, 1, 2]\nforbidden_apis: []\nforbidden_props: []\n";
+    let wide =
+        safeui_rules::parse(&format!("{base}viewport: {{ width: 800, height: 600 }}\n")).unwrap();
+    assert!(
+        check_source("m.ts", src, &wide).is_empty(),
+        "fits at 800 wide"
+    );
+    let both = safeui_rules::parse(&format!(
+        "{base}viewport: {{ width: 800, height: 600 }}\nviewports: [{{ width: 360, height: 640 }}]\n"
+    ))
+    .unwrap();
+    let d = check_source("m.ts", src, &both);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0118" && x.message.starts_with("[360x640]")),
+        "{d:?}"
+    );
+    assert_eq!(d[0].repro_path[0], "viewport: 360x640");
+    // a zero side is a lint problem
+    let bad =
+        safeui_rules::parse(&format!("{base}viewports: [{{ width: 0, height: 5 }}]\n")).unwrap();
+    assert!(safeui_rules::lint(&bad)
+        .iter()
+        .any(|p| p.contains("viewports")));
+}
