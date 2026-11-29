@@ -2,7 +2,7 @@
 // declared domain (route.rs) and this is the run-time implementation of the same two functions.
 import type { Context, IntSpec, Machine } from "./machine.ts";
 
-export type Route = { readonly path: string; readonly state: string };
+export type Route = { readonly path: string; readonly state?: string; readonly title?: string; readonly redirect?: string };
 
 const encode = (s: string): string => [...new TextEncoder().encode(s)].map((b) => (/[A-Za-z0-9\-._~]/.test(String.fromCharCode(b)) ? String.fromCharCode(b) : `%${b.toString(16).toUpperCase().padStart(2, "0")}`)).join("");
 const decode = (s: string): string | undefined => {
@@ -31,7 +31,11 @@ export function printRoute(r: Route, ctx: Context): string {
 }
 
 /** The state and context values a URL stands for: the first route that accepts it, else `notFound`. */
-export function matchRoute(m: Machine<string, string>, url: string): { readonly state: string; readonly ctx: Context } | undefined {
+export function matchRoute(
+  m: Machine<string, string>,
+  url: string,
+  hops = 0,
+): { readonly state: string; readonly ctx: Context; readonly title?: string } | undefined {
   const path = url.split(/[?#]/)[0] ?? "";
   const parts = path === "/" ? [] : path.startsWith("/") ? path.slice(1).split("/") : undefined;
   if (parts !== undefined) {
@@ -46,7 +50,11 @@ export function matchRoute(m: Machine<string, string>, url: string): { readonly 
         vals[seg.slice(1)] = v;
         return true;
       });
-      if (ok) return { state: r.state, ctx: vals };
+      if (ok) {
+        const route = r as Route;
+        if (route.redirect !== undefined) return hops < 8 ? matchRoute(m, route.redirect, hops + 1) : undefined;
+        return route.title === undefined ? { state: route.state!, ctx: vals } : { state: route.state!, ctx: vals, title: route.title };
+      }
     }
   }
   return m.notFound === undefined ? undefined : { state: m.notFound, ctx: {} };

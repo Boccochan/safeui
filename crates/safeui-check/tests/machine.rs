@@ -2456,8 +2456,8 @@ fn routes_are_proven_to_correspond_to_states() {
     assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
     // a literal that a choice param also accepts is ambiguous, with the URL named
     let amb = src.replace(
-        "{ path: \"/about\", state: \"about\" },",
-        "{ path: \"/about\", state: \"about\" },\n    { path: \"/shop/new\", state: \"about\" },",
+        "{ path: \"/about\", state: \"about\", title: \"About us\" },",
+        "{ path: \"/about\", state: \"about\", title: \"About us\" },\n    { path: \"/shop/new\", state: \"about\", title: \"x\" },",
     );
     let d = run_ex(&amb);
     assert!(
@@ -2467,8 +2467,8 @@ fn routes_are_proven_to_correspond_to_states() {
     );
     // a param that is not declared
     let undeclared = src.replace(
-        "{ path: \"/items/:id\", state: \"detail\" }",
-        "{ path: \"/items/:slug\", state: \"detail\" }",
+        "{ path: \"/items/:id\", state: \"detail\", title: \"Item\" }",
+        "{ path: \"/items/:slug\", state: \"detail\", title: \"Item\" }",
     );
     assert!(
         run_ex(&undeclared)
@@ -2478,7 +2478,10 @@ fn routes_are_proven_to_correspond_to_states() {
         run_ex(&undeclared)
     );
     // an unknown state, a malformed path
-    let ghost = src.replace("state: \"about\" }", "state: \"ghost\" }");
+    let ghost = src.replace(
+        "state: \"about\", title: \"About us\" }",
+        "state: \"ghost\", title: \"About us\" }",
+    );
     assert!(run_ex(&ghost)
         .iter()
         .any(|x| x.code == "SUI0141" && x.message.contains("ghost")));
@@ -2496,7 +2499,7 @@ fn routes_are_proven_to_correspond_to_states() {
     // a bounded text param survives awkward characters
     let slug = src
         .replace("    tab: t.choice", "    slug: t.text({ value: \"a\", maxLen: 8 }),\n    tab: t.choice")
-        .replace("{ path: \"/about\", state: \"about\" },", "{ path: \"/about\", state: \"about\" },\n    { path: \"/p/:slug\", state: \"about\" },");
+        .replace("{ path: \"/about\", state: \"about\", title: \"About us\" },", "{ path: \"/about\", state: \"about\", title: \"About us\" },\n    { path: \"/p/:slug\", state: \"about\", title: \"p\" },");
     assert!(run_ex(&slug).is_empty(), "{:?}", run_ex(&slug));
     // a routed state is reachable by URL (no SUI0101 for `tabs`, which no button leads to)
     assert!(!run_ex(&src).iter().any(|x| x.code == "SUI0101"));
@@ -2672,5 +2675,44 @@ fn environment_keys_are_owned_by_the_environment_and_scripted_by_scenarios() {
             .any(|d| d.code == "SUI0140" && d.message.contains("not an environment key")),
         "{:?}",
         run_ex(&bad_key)
+    );
+}
+
+#[test]
+fn routes_have_bounded_titles_and_redirects_that_end_at_a_page() {
+    // SUI-SPEC-M-ROUTE-EXTRAS
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/routed-shop.ts");
+    let run_ex = |s: &str| check_source("routed-shop.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    let untitled = src.replace(", title: \"About us\"", "");
+    assert!(
+        run_ex(&untitled)
+            .iter()
+            .any(|d| d.code == "SUI0144" && d.message.contains("/about")),
+        "{:?}",
+        run_ex(&untitled)
+    );
+    let long = src.replace(
+        "title: \"Shop tabs\"",
+        &format!("title: \"{}\"", "x".repeat(61)),
+    );
+    assert!(run_ex(&long)
+        .iter()
+        .any(|d| d.code == "SUI0144" && d.message.contains("61")));
+    let dangling = src.replace("redirect: \"/\"", "redirect: \"/gone\"");
+    assert!(run_ex(&dangling)
+        .iter()
+        .any(|d| d.code == "SUI0141" && d.message.contains("/gone")));
+    let looped = src.replace(
+        "{ path: \"/home\", redirect: \"/\" },",
+        "{ path: \"/home\", redirect: \"/old\" },\n    { path: \"/old\", redirect: \"/home\" },",
+    );
+    assert!(
+        run_ex(&looped)
+            .iter()
+            .any(|d| d.code == "SUI0142" && d.message.contains("loops")),
+        "{:?}",
+        run_ex(&looped)
     );
 }

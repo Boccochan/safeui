@@ -94,7 +94,7 @@ export type Machine<S extends string, E extends string> = {
   /** Keys the environment owns (connectivity, role, feature flags): choices nothing in the app sets (SUI-SPEC-M-ENVIRONMENT). */
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
   /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
-  readonly routes?: readonly { readonly path: string; readonly state: string }[];
+  readonly routes?: readonly ({ readonly path: string; readonly state: string; readonly title?: string } | { readonly path: string; readonly redirect: string })[];
   /** The state an unknown URL shows. */
   readonly notFound?: string;
   /** Deterministic scripts the checker runs against this machine (SUI-SPEC-M-SCENARIO). */

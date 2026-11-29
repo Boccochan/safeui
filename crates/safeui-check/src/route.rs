@@ -202,6 +202,64 @@ pub fn check_routes(file: &str, source: &str, m: &Machine) -> Vec<Diagnostic> {
         });
     };
     let mut routes: Vec<Route> = Vec::new();
+    // titles: bounded, and given to every page or to none (SUI-SPEC-M-ROUTE-EXTRAS)
+    let any_title = m.routes.iter().any(|r| r.title.is_some());
+    for r in &m.routes {
+        if let Some(t) = &r.title {
+            let n = t.chars().count();
+            if !(1..=60).contains(&n) {
+                diag(
+                    "SUI0144",
+                    format!("route `{}` has a title of {n} characters", r.path),
+                    "a page title is 1 to 60 characters".into(),
+                );
+            }
+        } else if any_title && r.redirect.is_none() {
+            diag(
+                "SUI0144",
+                format!("route `{}` has no title although other routes do", r.path),
+                "give every page a `title` (the browser tab and history entry show it)".into(),
+            );
+        }
+        if let Some(target) = &r.redirect {
+            if !m.routes.iter().any(|x| &x.path == target) {
+                diag(
+                    "SUI0141",
+                    format!(
+                        "route `{}` redirects to `{target}`, which is not a declared route",
+                        r.path
+                    ),
+                    "redirect to the exact path of another route".into(),
+                );
+            }
+        }
+    }
+    // a redirect chain that comes back to where it started never shows a page
+    for r in m.routes.iter().filter(|r| r.redirect.is_some()) {
+        let mut seen = vec![r.path.clone()];
+        let mut cur = r;
+        while let Some(next) = cur
+            .redirect
+            .as_ref()
+            .and_then(|t| m.routes.iter().find(|x| &x.path == t))
+        {
+            if seen.contains(&next.path) {
+                diag(
+                    "SUI0142",
+                    format!(
+                        "the redirect from `{}` loops: {} -> {}",
+                        r.path,
+                        seen.join(" -> "),
+                        next.path
+                    ),
+                    "end the chain at a route that shows a state".into(),
+                );
+                break;
+            }
+            seen.push(next.path.clone());
+            cur = next;
+        }
+    }
     for r in &m.routes {
         match parse_path(&r.path) {
             Err(e) => diag(
@@ -210,7 +268,9 @@ pub fn check_routes(file: &str, source: &str, m: &Machine) -> Vec<Diagnostic> {
                 "write paths like `/`, `/items`, `/items/:id`".into(),
             ),
             Ok(segs) => {
-                if !m.states.contains_key(&r.state) {
+                if r.redirect.is_some() {
+                    // shows no state of its own
+                } else if !m.states.contains_key(&r.state) {
                     diag(
                         "SUI0141",
                         format!(

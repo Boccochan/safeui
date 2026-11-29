@@ -8,10 +8,11 @@ const routedShop = machine({
     tab: t.choice({ value: "new", options: ["new", "sale", "all"] }),
   },
   routes: [
-    { path: "/", state: "home" },
-    { path: "/items/:id", state: "detail" },
-    { path: "/shop/:tab", state: "tabs" },
-    { path: "/about", state: "about" },
+    { path: "/", state: "home", title: "Shop" },
+    { path: "/home", redirect: "/" },
+    { path: "/items/:id", state: "detail", title: "Item" },
+    { path: "/shop/:tab", state: "tabs", title: "Shop tabs" },
+    { path: "/about", state: "about", title: "About us" },
   ],
   notFound: "missing",
   states: {
