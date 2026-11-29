@@ -23,7 +23,9 @@ export type Ports = {
   /** The page title should now be `title` (SUI-SPEC-M-ROUTE-EXTRAS). */
   setTitle?(title: string): void;
   /** A resource's request started: the host performs it and later calls `respond`. */
-  request?(resource: string, event: string): void;
+  request?(resource: string, event: string, seq?: number): void;
+  /** The request `seq` of `resource` was superseded (policy `cancel`): the host may abort it. */
+  cancel?(resource: string, seq: number): void;
 };
 
 export type App = {
@@ -36,7 +38,7 @@ export type App = {
   /** A toggle bound to `key` was flipped. */
   toggle(key: string): void;
   /** The environment answers the request in flight. */
-  respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>): void;
+  respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>, seq?: number): void;
   /** The environment changed `key` (the network dropped, the role changed). */
   environment(key: string, value: string): void;
   /** The browser went to `url` (back/forward, a link, the first load). */
@@ -50,6 +52,8 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
   let state: string = m.initial;
   let ctx: Context = initialContext(m);
   for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+  // requests per resource: the newest sequence number, and how many started while one was in flight (policy queue)
+  const seqs: Record<string, { current: number; queued: number }> = {};
   let timer: unknown;
   const arm = (): void => {
     if (timer !== undefined) ports.clearTimer(timer);
@@ -93,17 +97,36 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       let next = r.ctx;
       for (const [k, spec] of Object.entries(m.resources ?? {})) {
         if (spec.load === event) {
+          const s = (seqs[k] ??= { current: 0, queued: 0 });
+          const inFlight = ctx[k] === "loading";
+          if (inFlight && spec.concurrency === "ignore") continue; // the second press does nothing
+          if (inFlight && spec.concurrency === "queue") {
+            s.queued++; // starts when the first answer arrives
+            continue;
+          }
+          if (inFlight && spec.concurrency === "cancel") ports.cancel?.(k, s.current);
+          s.current++;
           next = { ...next, [k]: "loading" };
-          ports.request?.(k, event);
+          ports.request?.(k, event, s.current);
         }
       }
       apply({ state: r.state, ctx: withDerived(m, next) });
     },
     input: (key, value) => apply({ state, ctx: applyInput(ctx, key, value, m) }),
     toggle: (key) => apply({ state, ctx: applyToggle(ctx, key, m) }),
-    respond(resource, outcome, values = {}) {
+    respond(resource, outcome, values = {}, seq) {
       const spec = m.resources?.[resource];
       if (spec === undefined || ctx[resource] !== "loading" || outcome === "idle" || outcome === "loading" || !resourceStates(spec).includes(outcome)) return;
+      const s = (seqs[resource] ??= { current: 0, queued: 0 });
+      // an answer to a superseded request must not overwrite the newer one (policies latest and cancel)
+      if (seq !== undefined && seq !== s.current && (spec.concurrency === "latest" || spec.concurrency === "cancel")) return;
+      if (s.queued > 0) {
+        // policy queue: this answer is not shown; the next queued request starts now
+        s.queued--;
+        s.current++;
+        ports.request?.(resource, spec.load ?? "", s.current);
+        return;
+      }
       let next: Context = { ...ctx, [resource]: outcome };
       for (const [k, v] of Object.entries(values)) next = { ...next, [k]: String(v) };
       apply({ state, ctx: withDerived(m, next) });
