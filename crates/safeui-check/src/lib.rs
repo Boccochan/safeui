@@ -46,10 +46,12 @@ pub fn check_source(file: &str, source: &str, rules: &Rules) -> Vec<Diagnostic> 
         file,
         source,
         rules,
-        consts: model::collect_consts(&parsed.program),
+        first_machine: None,
         out,
+        _p: std::marker::PhantomData,
     };
     v.visit_program(&parsed.program);
+    v.check_staged_machines();
     sort_diagnostics(&mut v.out);
     v.out
 }
@@ -71,8 +73,9 @@ struct Checker<'r, 'p> {
     file: &'r str,
     source: &'r str,
     rules: &'r Rules,
-    consts: model::Env<'p, 'p>,
+    first_machine: Option<u32>,
     out: Vec<Diagnostic>,
+    _p: std::marker::PhantomData<&'p ()>,
 }
 
 impl Checker<'_, '_> {
@@ -101,7 +104,7 @@ impl Checker<'_, '_> {
 impl<'a> Visit<'a> for Checker<'_, '_> {
     fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
         if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
-            self.check_machine_call(it);
+            self.first_machine.get_or_insert(it.span.start);
         }
         if let Expression::Identifier(callee) = &it.callee {
             match (callee.name.as_str(), it.arguments.first()) {
@@ -204,25 +207,44 @@ impl<'a> Visit<'a> for Checker<'_, '_> {
 }
 
 impl Checker<'_, '_> {
-    /// SUI-SPEC-M-EXTRACT: evaluate statically or report what could not be evaluated.
-    fn check_machine_call(&mut self, call: &CallExpression<'_>) {
-        let extracted = model::eval_machine_call(call, &self.consts)
-            .and_then(|v| model::machine_from_value(&v));
-        match extracted {
-            Ok(m) => {
-                let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
-                self.out.extend(d);
+    /// SUI-SPEC-STAGE: run the file in the staging sandbox and check every machine it declares.
+    fn check_staged_machines(&mut self) {
+        let Some(first) = self.first_machine else {
+            return;
+        };
+        let values = match stage::stage(self.file, self.source) {
+            Ok(v) => v,
+            Err(e) => {
+                self.out.push(Diagnostic {
+                    code: "SUI0130".into(),
+                    severity: Severity::Error,
+                    message: format!("staging failed: {}", e.message),
+                    location: locate(self.file, self.source, if e.offset == 0 { first } else { e.offset }),
+                    expected: Some("a script that runs deterministically and declares machines with machine({...})".into()),
+                    found: Some(e.message),
+                    help: Some("fix the exception or remove the ambient API (Date, eval, Function, Math.random, Intl, timers are not available while staging); inputs must be declared data".into()),
+                    repro_path: vec![],
+                });
+                return;
             }
-            Err(u) => self.out.push(Diagnostic {
-                code: "SUI0105".into(),
-                severity: Severity::NeedsReview,
-                message: format!("machine could not be analysed statically: {}", u.what),
-                location: locate(self.file, self.source, if u.offset == 0 { call.span.start } else { u.offset }),
-                expected: Some("a literal object using only stack/text/button/layer/space/color".into()),
-                found: Some(u.what),
-                help: Some("inline the declaration as literals so it can be checked, or have a human review this machine".into()),
-                repro_path: vec![],
-            }),
+        };
+        for v in &values {
+            match model::machine_from_value(v) {
+                Ok(m) => {
+                    let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
+                    self.out.extend(d);
+                }
+                Err(u) => self.out.push(Diagnostic {
+                    code: "SUI0105".into(),
+                    severity: Severity::NeedsReview,
+                    message: format!("machine could not be analysed: {}", u.what),
+                    location: locate(self.file, self.source, if u.offset == 0 { first } else { u.offset }),
+                    expected: Some("a machine built from the SafeUI vocabulary".into()),
+                    found: Some(u.what),
+                    help: Some("fix the declaration so it matches the machine schema, or have a human review this machine".into()),
+                    repro_path: vec![],
+                }),
+            }
         }
     }
 }
@@ -255,18 +277,8 @@ impl<'a> Visit<'a> for Collector<'_> {
 
 /// Predicted layout of every statically analysable machine in `source` (SUI-SPEC-ORACLE).
 pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_check::StateLayout> {
-    let allocator = Allocator::default();
-    let source_type = SourceType::from_path(file).unwrap_or_else(|_| SourceType::ts());
-    let parsed = Parser::new(&allocator, source, source_type).parse();
-    if parsed.diagnostics.has_errors() {
-        return vec![];
-    }
-    let mut c = Collector {
-        consts: model::collect_consts(&parsed.program),
-        machines: vec![],
-    };
-    c.visit_program(&parsed.program);
-    c.machines
+    staged_machines(file, source)
+        .unwrap_or_default()
         .iter()
         .flat_map(|m| machine_check::layouts(m, rules))
         .collect()

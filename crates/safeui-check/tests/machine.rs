@@ -73,11 +73,12 @@ fn undeclared_target_missing_initial_and_duplicate_ids() {
 }
 
 #[test]
-fn non_static_machines_are_needs_review_not_guessed() {
-    // SUI-SPEC-M-EXTRACT
+fn a_script_that_throws_is_a_staging_error_not_a_guess() {
+    // SUI-SPEC-M-EXTRACT, SUI-SPEC-STAGE-CHECK
     let d = run("const v = makeView(); machine({ id: \"m\", initial: \"a\", states: { a: { view: v, on: {} } } });");
-    assert_eq!(codes(&d), vec!["SUI0105"]);
-    assert_eq!(d[0].severity, Severity::NeedsReview);
+    assert_eq!(codes(&d), vec!["SUI0130"]);
+    assert_eq!(d[0].severity, Severity::Error);
+    assert!(d[0].message.contains("makeView"), "{d:?}");
 }
 
 #[test]
@@ -102,17 +103,19 @@ fn const_references_are_resolved_and_still_checked() {
 }
 
 #[test]
-fn unresolvable_references_stay_needs_review() {
-    // SUI-SPEC-M-CONST
+fn unresolvable_references_fail_staging_and_let_bindings_work() {
+    // SUI-SPEC-M-CONST, SUI-SPEC-STAGE
+    // a `let` binding is ordinary JavaScript once the file is executed
+    let ok = "let v = text({ id: \"t\", content: \"x\" }); machine({ id: \"m\", initial: \"a\", states: { a: { view: v, on: {} } } });";
+    assert!(run(ok).is_empty(), "{:?}", run(ok));
     let cases = [
-        "let v = text({ id: \"t\", content: \"x\" }); machine({ id: \"m\", initial: \"a\", states: { a: { view: v, on: {} } } });",
         "const a = b; const b = a; machine({ id: \"m\", initial: \"a\", states: { a: { view: a, on: {} } } });",
         "machine({ id: \"m\", initial: \"a\", states: { a: { view: imported, on: {} } } });",
     ];
     for src in cases {
         let d = run(src);
-        assert_eq!(codes(&d), vec!["SUI0105"], "{src}: {d:?}");
-        assert_eq!(d[0].severity, Severity::NeedsReview);
+        assert_eq!(codes(&d), vec!["SUI0130"], "{src}: {d:?}");
+        assert_eq!(d[0].severity, Severity::Error);
     }
 }
 
@@ -161,7 +164,7 @@ fn spreading_a_known_const_array_is_supported() {
     machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...rows] }), on: {} } } });"#;
     assert!(run(src).is_empty());
     let bad = r#"machine({ id: "m", initial: "a", states: { a: { view: stack({ id: "root", gap: space(1), children: [...unknown] }), on: {} } } });"#;
-    assert_eq!(codes(&run(bad)), vec!["SUI0105"]);
+    assert_eq!(codes(&run(bad)), vec!["SUI0130"]);
 }
 
 #[test]
@@ -373,47 +376,52 @@ fn helpers_support_const_locals_arithmetic_conditionals_and_named_map_callbacks(
 }
 
 #[test]
-fn what_helpers_cannot_do_is_reported_not_guessed() {
-    // SUI-SPEC-M-HELPERS
+fn helpers_are_plain_javascript_and_only_real_failures_are_reported() {
+    // SUI-SPEC-M-HELPERS, SUI-SPEC-STAGE
     let rules = rules_with_layers();
     let wrap = |decls: &str, view: &str| {
         format!("{decls}\nmachine({{ id: \"m\", initial: \"a\", states: {{ a: {{ view: {view}, on: {{}} }} }} }});")
     };
-    let cases = [
-        // statements other than const/return
+    // valid JavaScript the old static evaluator refused: statements, operators, array methods
+    let fine = [
         (
             "function f() { if (true) { return text({ id: \"t\", content: \"x\" }); } }",
             "f()",
         ),
-        // recursion without end
-        ("const f = () => f();", "f()"),
-        // exponential blow-up is stopped by the step budget
-        (
-            "const f = (n) => [...f(n - 1), ...f(n - 1)];",
-            "stack({ id: \"r\", gap: space(1), children: f(40) })",
-        ),
-        // methods other than map
-        (
-            "const xs = [1, 2];",
-            "stack({ id: \"r\", gap: space(1), children: xs.filter(1) })",
-        ),
-        // unknown free variable
-        ("const f = () => outside;", "f()"),
-        // a function used as a value
-        ("const f = () => 1;", "f"),
-        // an operator outside the supported set
         (
             "const f = (a) => a ** 2;",
             "text({ id: \"t\", content: \"x\", cols: f(3) })",
         ),
+        (
+            "const xs = [1, 2];",
+            "stack({ id: \"r\", gap: space(1), children: xs.filter((x) => x > 1).map((x) => text({ id: \"t\" + x, content: \"x\" })) })",
+        ),
     ];
-    for (decls, view) in cases {
+    for (decls, view) in fine {
         let d = check_source("m.ts", &wrap(decls, view), &rules);
         assert!(
-            d.iter().any(|x| x.code == "SUI0105"),
+            d.iter().all(|x| x.code != "SUI0105" && x.code != "SUI0130"),
             "{decls} / {view}: {d:?}"
         );
     }
+    // real failures: endless recursion, a free variable, a function used as a view, runaway work
+    let bad = [
+        ("const f = () => f();", "f()"),
+        (
+            "const f = (n) => [...f(n - 1), ...f(n - 1)];",
+            "stack({ id: \"r\", gap: space(1), children: f(40) })",
+        ),
+        ("const f = () => outside;", "f()"),
+    ];
+    for (decls, view) in bad {
+        let d = check_source("m.ts", &wrap(decls, view), &rules);
+        assert!(
+            d.iter().any(|x| x.code == "SUI0130"),
+            "{decls} / {view}: {d:?}"
+        );
+    }
+    let d = check_source("m.ts", &wrap("const f = () => 1;", "f"), &rules);
+    assert!(d.iter().any(|x| x.code == "SUI0105"), "{d:?}");
 }
 
 #[test]
@@ -996,12 +1004,11 @@ fn natural_javascript_is_evaluated_statically() {
         11.0 * "Mon / Wed".len() as f64,
         "filter+join gave `Mon / Wed`"
     );
-    // an operator outside the supported set still asks for review, naming the supported ones
-    let bad = src.replace("sel === n", "sel ** n");
-    let d = check_source("c.ts", &bad, &rules);
+    // every JavaScript operator works now that the file is executed
+    let other = src.replace("sel === n", "sel ** n");
+    let d = check_source("c.ts", &other, &rules);
     assert!(
-        d.iter()
-            .any(|x| x.code == "SUI0105" && x.message.contains("supported operators")),
+        d.iter().all(|x| x.code != "SUI0105" && x.code != "SUI0130"),
         "{d:?}"
     );
 }
@@ -1679,12 +1686,12 @@ fn computed_property_keys_are_evaluated_when_static() {
         "{:?}",
         check_source("t.ts", &bad, &rules)
     );
-    // a key that is not a string or number is still asked for review, with the reason
+    // JavaScript coerces an array key to "mail,sound,dark"; the set validation then rejects that key
     let obj = src.replace("set: { [key]: \"off\" }", "set: { [rows]: \"off\" }");
     let d = check_source("t.ts", &obj, &rules);
     assert!(
         d.iter()
-            .any(|x| x.code == "SUI0105" && x.message.contains("computed property key")),
+            .any(|x| x.code == "SUI0123" && x.message.contains("mail,sound,dark")),
         "{d:?}"
     );
 }
@@ -1705,18 +1712,12 @@ fn builtins_are_evaluated_and_val_on_a_string_key_points_to_choice() {
         "String(Math.max(3, 9)) + \"%\"",
         "\"n\" + Number(\"4\")",
         "String(Math.round(2.5)) + String(Math.floor(2.9)) + String(Math.abs(-1))",
+        "String(Math.sqrt(4))",
     ] {
         let d = check_source("m.ts", &view(ok), &rules);
         assert!(d.iter().all(|x| x.code != "SUI0105"), "{ok}: {d:?}");
         assert_eq!(l(ok).len(), 1);
     }
-    // a non-static argument is still asked for review and names what is supported
-    let d = check_source("m.ts", &view("String(Math.sqrt(4))"), &rules);
-    assert!(
-        d.iter()
-            .any(|x| x.code == "SUI0105" && x.message.contains("Math")),
-        "{d:?}"
-    );
     // val on a plain string key: the help names choice
     let d = check_source("m.ts", &view("[val({ key: \"plan\" })]"), &rules);
     let hit = d.iter().find(|x| x.code == "SUI0124").expect("SUI0124");

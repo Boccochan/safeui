@@ -188,3 +188,5 @@
   summary: "When a `val` (text or button label) references a plain string key, the SUI0124 help says to declare it as `choice({ value, options })` (or an int) instead of listing unrelated advice."
 - id: SUI-SPEC-STAGE
   summary: "Staging runs the author's TypeScript (types stripped with oxc, builders from `@safeui/ui` injected) in a QuickJS sandbox and returns the declared machines as the checker's IR. The sandbox has no Date, eval, Function, Intl, Math.random, timers or host objects, a 64 MB memory limit and a step budget; staging twice yields identical output; on every example the staged machines equal the statically evaluated ones (differential gate)."
+- id: SUI-SPEC-STAGE-CHECK
+  summary: "`check` and `layout` get their machines from staging: the file is executed once and every machine it declares is checked, so loops, helpers, array methods and every JavaScript operator work. A script that throws, loops past the step budget or uses a banned ambient API is SUI0130 (error) located at the failing expression or the first `machine(` call; a declared machine that does not fit the schema stays SUI0105 (needs_review)."
