@@ -27,9 +27,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// Builders whose call site offset is passed as a trailing argument.
-const AT_BUILDERS: [&str; 12] = [
+const AT_BUILDERS: [&str; 13] = [
     "stack", "row", "text", "button", "input", "toggle", "select", "progress", "image", "icon",
-    "layer", "machine",
+    "layer", "machine", "list",
 ];
 /// Maximum interrupt callbacks (QuickJS calls it about every 10k operations): the step budget.
 const STEP_BUDGET: u64 = 20_000;
@@ -194,6 +194,19 @@ var __call = function (id, args) {
   return s;
 };
 var resource = function (p) { return Object.assign({ kind: "resource" }, p || {}); };
+var list = function (p, at) {
+  var max = p.max;
+  if (!(Number.isInteger(max) && max >= 1 && max <= 200)) throw new Error("list: max must be an integer in 1..=200");
+  if (typeof p.count !== "string") throw new Error("list: count must name an int key in context");
+  var gate = function (node, cond) { return Object.assign({}, node, { when: node.when ? { all: [node.when, cond] } : cond }); };
+  var kids = [];
+  for (var i = 0; i < max; i++) kids.push(gate(p.item(i), { key: p.count, is: "atLeast", n: i + 1 }));
+  if (p.empty) kids.push(gate(p.empty, { key: p.count, is: "atMost", n: 0 }));
+  var r = Object.assign({ kind: "stack" }, p, { children: kids });
+  delete r.item; delete r.empty; delete r.count; delete r.max;
+  if (at !== undefined) r._at = at;
+  return r;
+};
 var derive = function (p) { return Object.assign({ kind: "derive" }, p); };
 var t = { derive: derive, int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };
 var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };

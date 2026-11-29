@@ -2147,3 +2147,50 @@ fn scroll_viewport_clips_its_content_to_the_declared_box() {
         .iter()
         .any(|d| d.code == "SUI0105"));
 }
+
+#[test]
+fn a_list_is_checked_for_every_length_up_to_its_maximum() {
+    // SUI-SPEC-M-LIST
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/paged-table.ts");
+    let run_ex = |s: &str| check_source("paged-table.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // layouts exist for the empty list, the full list, and the lengths between
+    let l = safeui_check::machine_layouts("paged-table.ts", &src, &rules);
+    let has = |l: &safeui_check::machine_check::StateLayout, id: &str| {
+        l.nodes.iter().any(|(i, _)| i == id)
+    };
+    assert!(
+        l.iter().any(|s| has(s, "none") && !has(s, "row-0")),
+        "the empty list is laid out"
+    );
+    assert!(
+        l.iter().any(|s| has(s, "row-7") && !has(s, "none")),
+        "the full list is laid out"
+    );
+    for n in 0..8 {
+        assert!(
+            l.iter()
+                .any(|s| has(s, &format!("row-{n}")) && !has(s, &format!("row-{}", n + 1))),
+            "a layout with exactly {} rows",
+            n + 1
+        );
+    }
+    // an item template that reuses an id is a duplicate in every non-empty length
+    let dup = src.replace("id: `del-${i}`", "id: \"del\"");
+    assert!(
+        run_ex(&dup).iter().any(|d| d.code == "SUI0103"),
+        "{:?}",
+        run_ex(&dup)
+    );
+    // an item that is too wide for its fixed cell shows up in the layouts too
+    let tight = src.replace("cols: 6 }", "cols: 2 }");
+    assert!(!run_ex(&tight).is_empty(), "cols 2 is too narrow for `Flo`");
+    // a maximum out of range is a staging error
+    let big = src.replace("max: 8", "max: 500");
+    assert!(
+        run_ex(&big).iter().any(|d| d.code == "SUI0130"),
+        "{:?}",
+        run_ex(&big)
+    );
+}

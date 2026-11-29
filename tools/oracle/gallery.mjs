@@ -30,7 +30,9 @@ function machineOf(file, id) {
     const reg = [];
     const env = { ...ui, machine: (m) => (reg.push(m), m) };
     const names = Object.keys(env);
-    new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
+    new Function(...names, `(function () {
+${stripTypes(readFileSync(file, "utf8"))}
+})();`)(...names.map((n) => env[n]));
     cache.set(file, reg);
   }
   return cache.get(file).find((m) => m.id === id);
