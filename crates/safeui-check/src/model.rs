@@ -306,17 +306,59 @@ fn widen_texts(
 }
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
-/// The closed set of values of a `resource` key (SUI-SPEC-M-RESOURCE).
-pub const RESOURCE_STATES: [&str; 6] = ["idle", "loading", "empty", "ok", "error", "timeout"];
-/// The values a view must render for every resource it shows (`idle` may be blank).
-pub const RESOURCE_RENDERED: [&str; 5] = ["loading", "empty", "ok", "error", "timeout"];
-
 #[derive(Debug, Clone, PartialEq)]
 pub struct ResourceSpec {
     /// The event that starts (or restarts) the request.
     pub load: Option<String>,
     /// Declared upper bound on automatic retries.
     pub retry_max: Option<f64>,
+    /// Failure kinds the contract names (`errors: { unauthorized: { recover: "login" } }`): kind -> the event
+    /// that recovers from it (default: `load`). Empty means one generic `error`.
+    pub errors: BTreeMap<String, Option<String>>,
+}
+
+impl ResourceSpec {
+    /// Every value the resource can have.
+    pub fn states(&self) -> Vec<String> {
+        let mut v: Vec<String> = ["idle", "loading", "empty", "ok", "timeout"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        v.extend(self.failures());
+        v
+    }
+    /// The failure values: `error`, or `error.<kind>` for each declared kind.
+    pub fn failures(&self) -> Vec<String> {
+        if self.errors.is_empty() {
+            vec!["error".into()]
+        } else {
+            self.errors.keys().map(|k| format!("error.{k}")).collect()
+        }
+    }
+    /// The values every view that shows the resource must render (`idle` may be blank).
+    pub fn rendered(&self) -> Vec<String> {
+        let mut v: Vec<String> = ["loading", "empty", "ok", "timeout"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        v.extend(self.failures());
+        v
+    }
+    /// The (value, event) pairs where the user must be able to act: timeout and every failure.
+    pub fn recoveries(&self) -> Vec<(String, Option<String>)> {
+        let mut v = vec![("timeout".to_string(), self.load.clone())];
+        if self.errors.is_empty() {
+            v.push(("error".into(), self.load.clone()));
+        } else {
+            for (k, r) in &self.errors {
+                v.push((
+                    format!("error.{k}"),
+                    r.clone().or_else(|| self.load.clone()),
+                ));
+            }
+        }
+        v
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -492,7 +534,7 @@ pub struct Machine {
     pub strings: BTreeMap<String, StringSpec>,
     /// Values computed by a pure function from other keys (`derived`); also in `choices` and `context`.
     pub derived: BTreeMap<String, DerivedSpec>,
-    /// Resource keys (SUI-SPEC-M-RESOURCE): choices over RESOURCE_STATES that the environment owns.
+    /// Resource keys (SUI-SPEC-M-RESOURCE): choices over `ResourceSpec::states` that the environment owns.
     pub resources: BTreeMap<String, ResourceSpec>,
     pub states: BTreeMap<String, State>,
 }
@@ -1139,6 +1181,23 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                             Some(v) => Some(string(v, at)?),
                             None => None,
                         },
+                        errors: match o.get("errors") {
+                            Some(Value::Obj(_, es)) => {
+                                let mut out = BTreeMap::new();
+                                for (kind, ev) in es {
+                                    let recover = match ev {
+                                        Value::Obj(_, e) => match e.get("recover") {
+                                            Some(v) => Some(string(v, at)?),
+                                            None => None,
+                                        },
+                                        _ => None,
+                                    };
+                                    out.insert(kind.clone(), recover);
+                                }
+                                out
+                            }
+                            _ => BTreeMap::new(),
+                        },
                         retry_max: match o.get("retry") {
                             Some(Value::Obj(_, rt)) => match rt.get("max") {
                                 Some(v) => Some(number(v, at)?),
@@ -1154,7 +1213,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                     k.clone(),
                     ChoiceSpec {
                         initial: "idle".into(),
-                        options: RESOURCE_STATES.iter().map(|s| s.to_string()).collect(),
+                        options: spec.states(),
                     },
                 );
                 resources.insert(k.clone(), spec);

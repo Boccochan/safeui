@@ -2061,3 +2061,66 @@ fn a_resource_needs_a_load_event_a_retry_and_a_bounded_retry_count() {
     ));
     assert!(d.iter().any(|x| x.code == "SUI0137"), "{d:?}");
 }
+
+#[test]
+fn failure_kinds_each_need_a_rendering_and_their_own_recovery() {
+    // SUI-SPEC-M-RESOURCE-ERRORS
+    let page = |errors: &str, with_login: bool, drop: &str| {
+        let shown = |v: &str| {
+            format!("text({{ id: \"t-{v}\", content: \"{v}\", cols: 20, when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+        };
+        let btn = |v: &str, ev: &str| {
+            format!("button({{ id: \"b-{v}\", label: \"Act\", onPress: \"{ev}\", when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+        };
+        let mut kids: Vec<String> = [
+            "loading",
+            "empty",
+            "ok",
+            "timeout",
+            "error.unauthorized",
+            "error.network",
+        ]
+        .iter()
+        .filter(|v| **v != drop)
+        .map(|v| shown(v))
+        .collect();
+        kids.push(btn("timeout", "load"));
+        kids.push(btn("error.network", "load"));
+        if drop != "error.unauthorized" {
+            kids.push(btn(
+                "error.unauthorized",
+                if with_login { "login" } else { "load" },
+            ));
+        }
+        let on = if with_login {
+            "load: \"a\", login: \"a\""
+        } else {
+            "load: \"a\""
+        };
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", resources: {{ todos: resource({{ load: \"load\", errors: {errors} }}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{}] }}), on: {{ {on} }} }} }} }});",
+            kids.join(", ")
+        )
+    };
+    let errors = "{ unauthorized: { recover: \"login\" }, network: {} }";
+    assert!(
+        run(&page(errors, true, "")).is_empty(),
+        "{:?}",
+        run(&page(errors, true, ""))
+    );
+    // a kind with no rendering
+    let d = run(&page(errors, true, "error.unauthorized"));
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0134" && x.message.contains("error.unauthorized")),
+        "{d:?}"
+    );
+    // unauthorized must be recovered by login, not by reload
+    let d = run(&page(errors, false, ""));
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0136" && x.message.contains("login"))
+            || d.iter().any(|x| x.code == "SUI0135"),
+        "{d:?}"
+    );
+}
