@@ -60,16 +60,20 @@ const partKeys = (p: string | ValExpr): string[] =>
 
 type Entry = { readonly id: string; readonly js: string; readonly keys: readonly string[] };
 
-export type Compiled = { readonly js: string; readonly whens: readonly Entry[]; readonly texts: readonly Entry[] };
+type Bind = { readonly id: string; readonly kind: "input" | "toggle" | "select" | "progress"; readonly key: string; readonly options?: readonly string[]; readonly w?: number; readonly max?: number };
 
-/** Compile the view of one state. Throws `CompileError` for nodes the compiled client does not support yet. */
+export type Compiled = { readonly js: string; readonly whens: readonly Entry[]; readonly texts: readonly Entry[]; readonly binds: readonly Bind[] };
+
+/** Compile the view of one state. Throws `CompileError` for nodes the compiled client does not support. */
 export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
   const whens: Entry[] = [];
   const texts: Entry[] = [];
+  const binds: Bind[] = [];
   const strip = (v: View): View => {
-    if (v.kind === "input" || v.kind === "toggle" || v.kind === "select" || (v.kind === "progress" && v.bind !== undefined)) {
-      throw new CompileError(`node \`${v.id}\` (${v.kind}) is bound to the context; the compiled client supports when/text only so far`);
-    }
+    if (v.kind === "input" && v.bind !== undefined) binds.push({ id: v.id, kind: "input", key: v.bind });
+    if (v.kind === "toggle") binds.push({ id: v.id, kind: "toggle", key: v.bind });
+    if (v.kind === "select") binds.push({ id: v.id, kind: "select", key: v.bind, options: v.options });
+    if (v.kind === "progress" && v.bind !== undefined) binds.push({ id: v.id, kind: "progress", key: v.bind, w: 8 * (v.cols ?? 20), max: v.max });
     const { when, ...rest } = v as View & { when?: When };
     if (when !== undefined) whens.push({ id: v.id, js: whenJs(when), keys: [...new Set(whenKeys(when))].sort() });
     let out = rest as View;
@@ -84,7 +88,8 @@ export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
   const clean = strip(view);
   const html = renderToHtml(clean, theme, {});
   const byKey = new Map<string, Set<string>>();
-  for (const e of [...whens, ...texts]) for (const k of e.keys) (byKey.get(k) ?? byKey.set(k, new Set()).get(k)!).add(e.id);
+  const bindEntries: Entry[] = binds.map((b) => ({ id: b.id, js: "", keys: [b.key] }));
+  for (const e of [...whens, ...texts, ...bindEntries]) for (const k of e.keys) (byKey.get(k) ?? byKey.set(k, new Set()).get(k)!).add(e.id);
   const deps = Object.fromEntries([...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, ids]) => [k, [...ids].sort()]));
   const fnList = (es: readonly Entry[]): string =>
     es.map((e) => `  [${q(e.id)}, (c) => ${e.js}, ${JSON.stringify(e.keys)}]`).join(",\n");
@@ -96,22 +101,48 @@ ${fnList(whens)}
 const TEXT = [
 ${fnList(texts)}
 ];
+const BIND = ${JSON.stringify(binds.map((b) => [b.id, b.kind, b.key, b.options ?? null, b.w ?? null, b.max ?? null]))};
+const ON = ${q(theme.primary ?? "primary")};
+const OFF = "#fff";
+const WHITE = ${q(theme.white ?? "white")};
 export const deps = ${JSON.stringify(deps)};
 export function mount(root, ctx) {
   root.innerHTML = HTML;
   const find = (id) => root.querySelector('[data-safeui-id="' + id + '"]');
   const w = WHEN.map(([id, f, keys]) => { const el = find(id); return { el, f, keys, d: el.style.display }; });
   const t = TEXT.map(([id, f, keys]) => ({ el: find(id), f, keys }));
+  const b = BIND.map(([id, kind, key, options, pw, max]) => ({ el: find(id), kind, key, options, pw, max }));
   const hit = (keys, changed) => changed === undefined || keys.some((k) => changed.includes(k));
   const update = (c, changed) => {
     for (const x of w) if (hit(x.keys, changed)) x.el.style.display = x.f(c) ? x.d : "none";
     for (const x of t) if (hit(x.keys, changed)) x.el.textContent = x.f(c);
+    for (const x of b) {
+      if (!hit([x.key], changed)) continue;
+      const v = c[x.key] ?? "";
+      if (x.kind === "input") x.el.value = v;
+      else if (x.kind === "toggle") {
+        const on = v !== "";
+        x.el.setAttribute("aria-checked", String(on));
+        x.el.firstChild.style.background = on ? ON : OFF;
+      } else if (x.kind === "select") {
+        x.options.forEach((o, i) => {
+          const on = o === v, e = x.el.children[i];
+          e.setAttribute("aria-checked", String(on));
+          e.style.background = on ? ON : "#e8e8e8";
+          e.style.color = on ? WHITE : "inherit";
+        });
+      } else {
+        const n = Number(v);
+        x.el.setAttribute("aria-valuenow", String(n));
+        x.el.firstChild.style.width = Math.round((x.pw * Math.min(Math.max(n, 0), x.max)) / x.max) + "px";
+      }
+    }
   };
   update(ctx);
   return { update };
 }
 `;
-  return { js, whens, texts };
+  return { js, whens, texts, binds };
 }
 
 /** FNV-1a hash of the compiled text: the determinism gate compiles twice and compares. */

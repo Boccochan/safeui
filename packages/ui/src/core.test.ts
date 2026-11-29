@@ -611,7 +611,12 @@ test("SUI-SPEC-M-ROUTE: printRoute and matchRoute are inverse over the declared 
 });
 
 // --- compiled client (SUI-SPEC-M-COMPILE) ---
-type FakeEl = { style: { display: string }; textContent: string };
+type FakeEl = { style: Record<string, string>; textContent: string; value: string; attrs: Record<string, string>; setAttribute(k: string, v: string): void; firstChild: { style: Record<string, string> }; children: FakeEl[] };
+const fakeEl = (options = 0): FakeEl => {
+  const e: FakeEl = { style: { display: "" }, textContent: "", value: "", attrs: {}, setAttribute: (k, v) => void (e.attrs[k] = v), firstChild: { style: {} }, children: [] };
+  for (let i = 0; i < options; i++) e.children.push(fakeEl());
+  return e;
+};
 function loadCompiled(js: string): { mount: (root: unknown, ctx: Record<string, string>) => { update: (c: Record<string, string>, changed?: string[]) => void }; deps: Record<string, string[]> } {
   const body = js.replace("export const deps", "const deps").replace("export function mount", "function mount");
   return new Function(`${body}\nreturn { mount, deps };`)() as never;
@@ -621,7 +626,9 @@ function fakeRoot(): { root: unknown; els: Map<string, FakeEl> } {
   const root = {
     set innerHTML(h: string) {
       els.clear();
-      for (const m of h.matchAll(/data-safeui-id="([^"]+)"/g)) els.set(m[1]!, { style: { display: "" }, textContent: "" });
+      for (const chunk of h.split('data-safeui-id="').slice(1)) {
+        els.set(chunk.slice(0, chunk.indexOf('"')), fakeEl(chunk.split("data-safeui-option=").length - 1 - (chunk.includes('data-safeui-id="') ? 0 : 0)));
+      }
     },
     querySelector(sel: string): FakeEl | null {
       return els.get(/"([^"]+)"/.exec(sel)![1]!) ?? null;
@@ -679,11 +686,39 @@ test("SUI-SPEC-M-COMPILE: an update that names the changed keys equals a full up
     const inc = fakeRoot();
     const h = mount(inc.root, c0);
     h.update(c1, changed);
-    assert.deepEqual([...inc.els], [...full.els], `${JSON.stringify(c0)} -> ${JSON.stringify(c1)}`);
+    assert.equal(JSON.stringify([...inc.els]), JSON.stringify([...full.els]), `${JSON.stringify(c0)} -> ${JSON.stringify(c1)}`);
   }
 });
 
-test("SUI-SPEC-M-COMPILE: bound inputs are reported as unsupported, not silently compiled", async () => {
-  const { compileView, CompileError, input } = await import("./index.ts");
-  assert.throws(() => compileView(stack({ id: "r", gap: space(1), children: [input({ id: "i", bind: "k", onInput: "e", cols: 4 })] })), CompileError);
+test("SUI-SPEC-M-COMPILE: bound inputs, toggles, selects and progress update from the context, incrementally too", async () => {
+  const { compileView, input, toggle, select, progress } = await import("./index.ts");
+  const view = stack({
+    id: "r",
+    gap: space(1),
+    children: [
+      input({ id: "i", bind: "name", onInput: "e", cols: 6 }),
+      toggle({ id: "t", label: "On", bind: "flag", onToggle: "f" }),
+      select({ id: "s", options: ["a", "b"], bind: "pick", onSelect: "p" }),
+      progress({ id: "p", bind: "n", max: 5, cols: 10 }),
+    ],
+  });
+  const { mount, deps } = loadCompiled(compileView(view).js);
+  assert.deepEqual(Object.keys(deps), ["flag", "n", "name", "pick"]);
+  const vals = ["", "on", "a", "b", "3"];
+  for (const c0 of [{ name: "", flag: "", pick: "a", n: "0" }, { name: "x", flag: "on", pick: "b", n: "5" }]) {
+    for (const name of ["", "z"]) for (const flag of vals.slice(0, 2)) for (const pick of ["a", "b", ""]) for (const n of ["0", "3", "9", "-2"]) {
+      const c1 = { name, flag, pick, n };
+      const changed = Object.keys(c0).filter((k) => c0[k as keyof typeof c0] !== c1[k as keyof typeof c1]);
+      const full = fakeRoot();
+      mount(full.root, c0).update(c1);
+      const inc = fakeRoot();
+      mount(inc.root, c0).update(c1, changed);
+      assert.deepEqual(JSON.stringify([...inc.els]), JSON.stringify([...full.els]), `${JSON.stringify(c0)} -> ${JSON.stringify(c1)}`);
+      const e = full.els;
+      assert.equal(e.get("i")!.value, name);
+      assert.equal(e.get("t")!.attrs["aria-checked"], String(flag !== ""));
+      assert.equal(e.get("s")!.children[0]!.attrs["aria-checked"], String(pick === "a"));
+      assert.equal(e.get("p")!.firstChild.style.width, `${Math.round((80 * Math.min(Math.max(Number(n), 0), 5)) / 5)}px`);
+    }
+  }
 });
