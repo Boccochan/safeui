@@ -233,8 +233,36 @@ export function applyIntInput<S extends string, E extends string>(
   return withDerived(m, { ...ctx, [key]: String(Math.min(spec.max, Math.max(spec.min, Number(text)))) });
 }
 
-/** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
+/**
+ * The one place outside values enter the store (SUI-SPEC-M-BOUNDARY): an input edit is checked against the
+ * declared schema of `key`, so the domain the checker enumerated is the domain the app can reach.
+ * - bounded text (`t.text`): longer than maxLen is cut to maxLen (typing never fails);
+ * - choice: a value that is not an option is rejected;
+ * - int: digits only, clamped to min..max; anything else is rejected;
+ * - a derived key is computed and cannot be written: rejected.
+ * Rejected means the context is returned unchanged.
+ */
+export function acceptValue(
+  m: { readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>; readonly derived?: Readonly<Record<string, DeriveSpec>> },
+  key: string,
+  value: string,
+): string | undefined {
+  if (m.derived !== undefined && key in m.derived) return undefined;
+  const spec = m.context?.[key];
+  if (spec === undefined || typeof spec === "string") return value;
+  switch (spec.kind) {
+    case "string":
+      return [...value].slice(0, spec.maxLen).join("");
+    case "choice":
+      return spec.options.includes(value) ? value : undefined;
+    case "int":
+      return /^-?\d+$/.test(value) ? String(Math.min(spec.max, Math.max(spec.min, Number(value)))) : undefined;
+  }
+}
+
+/** Pure update: an input bound to `key` was edited to `value`. With the machine the value is validated by its schema (see `acceptValue`). Other keys are untouched. */
 export const applyInput = (ctx: Context, key: string, value: string, m?: Parameters<typeof withDerived>[0]): Context => {
-  const next = { ...ctx, [key]: value };
-  return m === undefined ? next : withDerived(m, next);
+  if (m === undefined) return { ...ctx, [key]: value };
+  const v = acceptValue(m, key, value);
+  return v === undefined ? ctx : withDerived(m, { ...ctx, [key]: v });
 };

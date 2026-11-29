@@ -476,3 +476,28 @@ test("SUI-SPEC-M-DERIVED: applyInput/applyToggle recompute derived keys when giv
   c = applyToggle(c, "agree", m);
   assert.equal(c.ok, "yes");
 });
+
+test("SUI-SPEC-M-BOUNDARY: input values are validated against the declared schema", async () => {
+  const { t, fn, applyInput, acceptValue, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: {
+      name: t.text({ value: "", maxLen: 5 }),
+      room: t.choice({ value: "single", options: ["single", "double"] }),
+      qty: t.int({ value: 1, min: 1, max: 9 }),
+      free: "",
+    },
+    derived: { ok: t.derive({ from: ["name"], options: ["no", "yes"], fn: fn((c: Readonly<Record<string, string | number>>) => (c.name === "" ? "no" : "yes")) }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } },
+  });
+  const c0 = initialContext(m);
+  assert.equal(applyInput(c0, "name", "abcdefgh", m).name, "abcde", "text is cut to maxLen");
+  assert.equal(applyInput(c0, "room", "suite", m), c0, "a value outside the options is rejected");
+  assert.equal(applyInput(c0, "room", "double", m).room, "double");
+  assert.equal(applyInput(c0, "qty", "99", m).qty, "9", "ints are clamped");
+  assert.equal(applyInput(c0, "qty", "abc", m), c0, "non-numbers are rejected");
+  assert.equal(applyInput(c0, "ok", "yes", m), c0, "a derived key cannot be written");
+  assert.equal(acceptValue(m, "free", "anything"), "anything");
+  assert.equal(applyInput(c0, "name", "ann", m).ok, "yes");
+});
