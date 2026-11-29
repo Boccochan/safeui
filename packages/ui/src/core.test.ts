@@ -402,3 +402,19 @@ test("SUI-SPEC-M-BUTTON-LABEL: a button label resolves against the context in a 
   assert.match(on, /width:56px;height:40px/);
   assert.match(renderToHtml(b, undefined, { dark: "off" }), />Off<\/button>/);
 });
+
+test("SUI-SPEC-M-TEXT-BOUND: a bounded text rejects values longer than maxLen at run time", async () => {
+  const { t, applyEvent, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { name: t.text({ value: "ann", maxLen: 4 }) },
+    states: {
+      a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { ok: { to: "a", set: { name: "bob" } }, far: { to: "a", set: { name: "toolong" } } } },
+    },
+  });
+  const c0 = initialContext(m);
+  assert.equal(c0.name, "ann");
+  assert.equal(applyEvent(m, "a", c0, "ok").ctx.name, "bob");
+  assert.equal(applyEvent(m, "a", c0, "far").ctx.name, "ann", "the over-long assignment is rejected");
+});

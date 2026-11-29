@@ -864,6 +864,80 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    // SUI0123: bounded texts (SUI-SPEC-M-TEXT-BOUND): a sane maxLen, an initial value and literal `set`s inside it.
+    for (key, spec) in &m.strings {
+        let len = spec.initial.chars().count() as f64;
+        if spec.max_len < 1.0 || spec.max_len.fract() != 0.0 || spec.max_len > 10000.0 {
+            emit(
+                "SUI0123",
+                Severity::Error,
+                m.offset,
+                format!(
+                    "text `{key}` has maxLen {}, which is not an integer in 1..=10000",
+                    spec.max_len
+                ),
+                "use t.text({ value: \"\", maxLen: 40 })".into(),
+                vec![],
+            );
+        } else if len > spec.max_len {
+            emit(
+                "SUI0123",
+                Severity::Error,
+                m.offset,
+                format!(
+                    "text `{key}` starts with {len} characters but maxLen is {}",
+                    spec.max_len
+                ),
+                "shorten `value` or raise `maxLen`".into(),
+                vec![],
+            );
+        }
+    }
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        let branch_sets = s
+            .guards
+            .iter()
+            .flat_map(|(e, bs)| bs.iter().map(move |b| (e, &b.set)));
+        for (event, ops) in s.sets.iter().chain(branch_sets) {
+            for (key, op) in ops {
+                let Some(spec) = m.strings.get(key) else {
+                    continue;
+                };
+                let mut too_long: Vec<(u32, String)> = Vec::new();
+                if let Some(lit) = op.strip_prefix('=') {
+                    if lit.chars().count() as f64 > spec.max_len {
+                        too_long.push((s.offset, format!("the literal `{lit}`")));
+                    }
+                } else if op == "$arg" {
+                    for b in all
+                        .iter()
+                        .filter(|b| b.kind == Kind::Button && &b.on_press == event)
+                    {
+                        if let Some(arg) = &b.arg {
+                            if arg.chars().count() as f64 > spec.max_len {
+                                too_long.push((
+                                    b.offset,
+                                    format!("button `{}` sends the arg `{arg}`", b.id),
+                                ));
+                            }
+                        }
+                    }
+                }
+                for (offset, what) in too_long {
+                    emit(
+                        "SUI0123",
+                        Severity::Error,
+                        offset,
+                        format!("`set` of event `{event}` in state `{name}`: {what} is longer than maxLen {} of `{key}`", spec.max_len),
+                        "shorten the value or raise maxLen of the text".into(),
+                        vec![],
+                    );
+                }
+            }
+        }
+    }
     for (key, c) in &m.choices {
         let uniq: BTreeSet<&String> = c.options.iter().collect();
         if c.options.is_empty() || uniq.len() != c.options.len() || !c.options.contains(&c.initial)

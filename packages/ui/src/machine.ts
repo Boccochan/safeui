@@ -7,6 +7,14 @@ export type IntSpec = { readonly kind: "int"; readonly value: number; readonly m
 export type ChoiceSpec = { readonly kind: "choice"; readonly value: string; readonly options: readonly string[] };
 export const choice = (p: Omit<ChoiceSpec, "kind">): ChoiceSpec => ({ kind: "choice", ...p });
 export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
+/** Text whose length is bounded by declaration (SUI-SPEC-M-TEXT-BOUND); the run-time rejects longer input. */
+export type StringSpec = { readonly kind: "string"; readonly value: string; readonly maxLen: number };
+/** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
+export const t = {
+  int,
+  choice,
+  text: (p: Omit<StringSpec, "kind">): StringSpec => ({ kind: "string", ...p }),
+};
 /** A transition that also updates ints: "+n" / "-n" add, a number assigns, "$arg" stores the pressed button's `arg` (all clamped to min..max). */
 export type Transition<S extends string> = {
   readonly to: S;
@@ -35,7 +43,7 @@ export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
   /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
-  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec>>;
+  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -105,10 +113,12 @@ export function applyEvent<S extends string, E extends string>(
   for (const [key, op] of Object.entries(t.set)) {
     const spec = m.context?.[key];
     if (spec === undefined) continue;
-    if (typeof spec === "string" || spec.kind === "choice") {
+    if (typeof spec === "string" || spec.kind === "choice" || spec.kind === "string") {
       // string/choice keys are assigned a literal or the pressed button's arg
       const next_ = op === "$arg" ? String(arg) : String(op);
-      if (typeof spec === "object" && !spec.options.includes(next_)) continue;
+      if (typeof spec === "object" && spec.kind === "choice" && !spec.options.includes(next_)) continue;
+      // a bounded text never exceeds its maxLen at run time (SUI-SPEC-M-TEXT-BOUND): longer values are rejected
+      if (typeof spec === "object" && spec.kind === "string" && [...next_].length > spec.maxLen) continue;
       next[key] = next_;
       continue;
     }
@@ -150,7 +160,7 @@ export type Context = Readonly<Record<string, string>>;
 
 /** Initial context of a machine (empty if none declared). */
 export const initialContext = (m: {
-  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec>>;
+  readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
 }): Context =>
   Object.fromEntries(
     Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)]),

@@ -182,6 +182,7 @@ var __mk = function (kind) { return function (p, at) { var r = Object.assign({ k
 var stack = __mk("stack"), row = __mk("row"), text = __mk("text"), button = __mk("button"), input = __mk("input"),
   toggle = __mk("toggle"), select = __mk("select"), progress = __mk("progress"), image = __mk("image"), icon = __mk("icon"),
   layer = __mk("layer"), int = __mk("int"), choice = __mk("choice"), val = __mk("val");
+var t = { int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };
 var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };
 var machine = function (m, at) { var r = Object.assign({}, m); if (at !== undefined) r._at = at; __machines.push(r); return m; };
 Object.defineProperty(Math, "random", { value: undefined });

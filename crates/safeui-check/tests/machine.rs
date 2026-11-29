@@ -1781,3 +1781,42 @@ fn conditions_on_one_key_give_one_variant_per_value() {
         .all(|d| d.code != "SUI0116"));
     assert_eq!(safeui_check::machine_layouts("m.ts", &m, &rules).len(), 32);
 }
+
+#[test]
+fn bounded_text_declares_and_enforces_its_length() {
+    // SUI-SPEC-M-TEXT-BOUND
+    let m = |ctx: &str, extra: &str| {
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", context: {{ {ctx} }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [button({{ id: \"b\", label: \"Go\", onPress: \"go\", arg: \"toolongvalue\" }})] }}), on: {{ go: {extra} }} }} }} }});"
+        )
+    };
+    let ok = m("name: t.text({ value: \"ann\", maxLen: 8 })", "\"a\"");
+    assert!(run(&ok).is_empty(), "{:?}", run(&ok));
+    for (src, what) in [
+        (
+            m("name: t.text({ value: \"ann\", maxLen: 0 })", "\"a\""),
+            "maxLen 0",
+        ),
+        (
+            m("name: t.text({ value: \"annabelle\", maxLen: 4 })", "\"a\""),
+            "initial too long",
+        ),
+        (
+            m(
+                "name: t.text({ value: \"\", maxLen: 4 })",
+                " { to: \"a\", set: { name: \"far too long\" } }",
+            ),
+            "literal too long",
+        ),
+        (
+            m(
+                "name: t.text({ value: \"\", maxLen: 4 })",
+                " { to: \"a\", set: { name: \"$arg\" } }",
+            ),
+            "arg too long",
+        ),
+    ] {
+        let d = run(&src);
+        assert!(d.iter().any(|x| x.code == "SUI0123"), "{what}: {d:?}");
+    }
+}
