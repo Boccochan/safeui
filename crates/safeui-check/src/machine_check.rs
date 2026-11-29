@@ -2267,12 +2267,21 @@ fn atom_groups(atoms: &[crate::model::Atom]) -> Vec<Vec<usize>> {
         }
         i
     }
-    for i in 0..n {
-        for j in (i + 1)..n {
-            let (ki, kj) = (atoms[i].keys(), atoms[j].keys());
-            if ki.iter().any(|k| kj.contains(k)) {
-                let (ri, rj) = (find(&group, i), find(&group, j));
-                group[rj] = ri;
+    // atoms that read a common key are joined through the first atom that read it: linear in the atoms
+    // (comparing every pair made the whole check cubic in the number of conditions)
+    let mut first_with: BTreeMap<&str, usize> = BTreeMap::new();
+    for (i, a) in atoms.iter().enumerate() {
+        for k in a.keys() {
+            match first_with.get(k) {
+                Some(&j) => {
+                    let (ri, rj) = (find(&group, i), find(&group, j));
+                    if ri != rj {
+                        group[rj] = ri;
+                    }
+                }
+                None => {
+                    first_with.insert(k, i);
+                }
             }
         }
     }
@@ -2323,6 +2332,30 @@ fn witness_group(
     if cands.iter().any(Vec::is_empty) {
         // the state invariant leaves a key no value at all: this combination cannot occur
         return None;
+    }
+    // one int read only by `>= n` conditions (a list's length, a counter): the first candidate inside the interval the
+    // conditions allow, found directly instead of trying every candidate against every condition
+    if let [only] = keys.as_slice() {
+        if ints.contains_key(only)
+            && atoms
+                .iter()
+                .all(|(a, _)| matches!(a, Atom::AtLeast(k, _) if k == only))
+        {
+            let (mut lo, mut hi) = (f64::NEG_INFINITY, f64::INFINITY);
+            for (a, v) in atoms {
+                if let Atom::AtLeast(_, n) = a {
+                    if *v {
+                        lo = lo.max(*n);
+                    } else {
+                        hi = hi.min(*n - 1.0);
+                    }
+                }
+            }
+            return cands[0]
+                .iter()
+                .find(|c| c.parse::<f64>().is_ok_and(|x| x >= lo && x <= hi))
+                .map(|c| BTreeMap::from([(only.clone(), c.clone())]));
+        }
     }
     let mut idx = vec![0usize; keys.len()];
     for _ in 0..200_000 {

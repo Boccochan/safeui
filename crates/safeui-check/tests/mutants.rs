@@ -114,14 +114,14 @@ fn a_large_app_is_checked_within_the_time_budget() {
     // SUI-SPEC-M-MUTATE: checking cost stays practical (generous bound; the point is "seconds, not minutes")
     let r = rules();
     let mut states = String::new();
-    for i in 0..4 {
+    for i in 0..10 {
         states.push_str(&format!(
-            "s{i}: {{ view: stack({{ id: \"root\", padding: space(2), gap: space(1), children: [ list({{ id: \"l\", resource: \"data\", count: \"n\", max: 60, gap: space(1), item: (i) => text({{ id: `r${{i}}`, content: \"row\", cols: 6 }}), empty: text({{ id: \"e\", content: \"none\", cols: 6 }}) }}), text({{ id: \"ld\", content: \"...\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"loading\" }} }}), text({{ id: \"er\", content: \"err\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"error\" }} }}), text({{ id: \"to\", content: \"slow\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"timeout\" }} }}), button({{ id: \"re\", label: \"Retry\", onPress: \"load\", when: {{ key: \"data\", is: \"atLeast\", n: 0 }} }}) ] }}), on: {{ load: \"s{}\" }} }},\n",
-            (i + 1) % 4
+            "s{i}: {{ view: stack({{ id: \"root\", padding: space(2), gap: space(1), children: [ list({{ id: \"l\", resource: \"data\", count: \"n\", max: 100, gap: space(1), item: (i) => text({{ id: `r${{i}}`, content: \"row\", cols: 6 }}), empty: text({{ id: \"e\", content: \"none\", cols: 6 }}) }}), text({{ id: \"ld\", content: \"...\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"loading\" }} }}), text({{ id: \"er\", content: \"err\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"error\" }} }}), text({{ id: \"to\", content: \"slow\", cols: 4, when: {{ key: \"data\", is: \"equals\", value: \"timeout\" }} }}), button({{ id: \"re\", label: \"Retry\", onPress: \"load\", when: {{ key: \"data\", is: \"atLeast\", n: 0 }} }}) ] }}), on: {{ load: \"s{}\" }} }},\n",
+            (i + 1) % 10
         ));
     }
     let src = format!(
-        "machine({{ id: \"big\", initial: \"s0\", context: {{ n: int({{ value: 0, min: 0, max: 60 }}) }}, resources: {{ data: resource({{ load: \"load\" }}) }}, states: {{\n{states}}} }});"
+        "machine({{ id: \"big\", initial: \"s0\", context: {{ n: int({{ value: 0, min: 0, max: 100 }}) }}, resources: {{ data: resource({{ load: \"load\" }}) }}, states: {{\n{states}}} }});"
     );
     let start = std::time::Instant::now();
     let d = check_source("big.ts", &src, &r);
