@@ -5,6 +5,7 @@ pub mod eval;
 pub mod explain;
 pub mod machine_check;
 pub mod model;
+pub mod stage;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
@@ -268,6 +269,36 @@ pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_c
     c.machines
         .iter()
         .flat_map(|m| machine_check::layouts(m, rules))
+        .collect()
+}
+
+/// Machines found by evaluating `source` statically (the legacy path, kept until staging replaces it).
+pub fn static_machines(file: &str, source: &str) -> Vec<model::Machine> {
+    let allocator = Allocator::default();
+    let source_type = SourceType::from_path(file).unwrap_or_else(|_| SourceType::ts());
+    let parsed = Parser::new(&allocator, source, source_type).parse();
+    if parsed.diagnostics.has_errors() {
+        return vec![];
+    }
+    let mut c = Collector {
+        consts: model::collect_consts(&parsed.program),
+        machines: vec![],
+    };
+    c.visit_program(&parsed.program);
+    c.machines
+}
+
+/// Machines declared by running `source` in the staging sandbox (SUI-SPEC-STAGE).
+pub fn staged_machines(file: &str, source: &str) -> Result<Vec<model::Machine>, stage::StageError> {
+    let values = stage::stage(file, source)?;
+    values
+        .iter()
+        .map(|v| {
+            model::machine_from_value(v).map_err(|u| stage::StageError {
+                message: u.what,
+                offset: u.offset,
+            })
+        })
         .collect()
 }
 

@@ -1,0 +1,486 @@
+//! Staging: run the author's TypeScript for real, in a deterministic sandbox, and collect the
+//! machines it declares (SUI-SPEC-STAGE, ADR 0006 / 0007).
+//!
+//! The author's file is plain TypeScript. It is instrumented (the source offset of every builder call and
+//! state literal is passed along so diagnostics keep pointing at the author's text), stripped of types
+//! with `oxc_transformer`, and executed in QuickJS with no `Date`, `eval`, `Function`, `Intl`, `Math.random`,
+//! timers or host objects, a memory limit and a step budget. Its only output is the declared machines as
+//! JSON, converted to the checker's [`Value`] tree. Nothing is evaluated "statically" any more.
+
+use crate::eval::Value;
+use oxc_allocator::Allocator;
+use oxc_ast::ast::{
+    Argument, CallExpression, ExportDeclaration, ExportDefaultDeclaration, ExportNamedDeclaration,
+    Expression, ImportDeclaration, ObjectPropertyKind, PropertyKey,
+};
+use oxc_ast_visit::{walk, Visit};
+use oxc_codegen::Codegen;
+use oxc_parser::Parser;
+use oxc_semantic::SemanticBuilder;
+use oxc_span::{GetSpan, SourceType};
+use oxc_transformer::{TransformOptions, Transformer};
+use rquickjs::context::intrinsic;
+use rquickjs::{Context, Runtime};
+use std::collections::BTreeMap;
+use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
+/// Builders whose call site offset is passed as a trailing argument.
+const AT_BUILDERS: [&str; 12] = [
+    "stack", "row", "text", "button", "input", "toggle", "select", "progress", "image", "icon",
+    "layer", "machine",
+];
+/// Maximum interrupt callbacks (QuickJS calls it about every 10k operations): the step budget.
+const STEP_BUDGET: u64 = 20_000;
+const MEMORY_LIMIT: usize = 64 * 1024 * 1024;
+const STACK_LIMIT: usize = 1024 * 1024;
+
+/// Why staging failed, with the offset in the author's source when known.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StageError {
+    pub message: String,
+    pub offset: u32,
+}
+
+fn err<T>(message: impl Into<String>, offset: u32) -> Result<T, StageError> {
+    Err(StageError {
+        message: message.into(),
+        offset,
+    })
+}
+
+/// Edits applied to the author's source before execution: (start, end, replacement).
+#[derive(Default)]
+struct Instrument {
+    edits: Vec<(u32, u32, String)>,
+    problem: Option<StageError>,
+}
+
+impl<'a> Visit<'a> for Instrument {
+    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
+        if let Expression::Identifier(callee) = &it.callee {
+            let name = callee.name.as_str();
+            if AT_BUILDERS.contains(&name) {
+                if let Some(first) = it.arguments.first() {
+                    let at = match first {
+                        Argument::ObjectExpression(o) => o.span.start,
+                        other => other.span().start,
+                    };
+                    let last_end = it.arguments.last().map_or(it.span.end, |a| a.span().end);
+                    self.edits.push((last_end, last_end, format!(", {at}")));
+                }
+                if name == "machine" {
+                    if let Some(Argument::ObjectExpression(m)) = it.arguments.first() {
+                        for p in &m.properties {
+                            let ObjectPropertyKind::ObjectProperty(p) = p else {
+                                continue;
+                            };
+                            let is_states = matches!(&p.key, PropertyKey::StaticIdentifier(k) if k.name == "states");
+                            if let (true, Expression::ObjectExpression(states)) =
+                                (is_states, &p.value)
+                            {
+                                for sp in &states.properties {
+                                    if let ObjectPropertyKind::ObjectProperty(sp) = sp {
+                                        if let Expression::ObjectExpression(st) = &sp.value {
+                                            let at = st.span.start;
+                                            self.edits.push((
+                                                at + 1,
+                                                at + 1,
+                                                format!(" __at: {at},"),
+                                            ));
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        walk::walk_call_expression(self, it);
+    }
+
+    fn visit_export_declaration(&mut self, it: &ExportDeclaration<'a>) {
+        // `export const x = ...` becomes `const x = ...`
+        self.edits
+            .push((it.span.start, it.declaration.span().start, String::new()));
+        walk::walk_export_declaration(self, it);
+    }
+
+    fn visit_export_named_declaration(&mut self, it: &ExportNamedDeclaration<'a>) {
+        self.problem.get_or_insert(StageError {
+            message: "`export { ... }` lists are not supported; declare with `export const`".into(),
+            offset: it.span.start,
+        });
+    }
+
+    fn visit_export_default_declaration(&mut self, it: &ExportDefaultDeclaration<'a>) {
+        self.problem.get_or_insert(StageError {
+            message: "`export default` is not supported in a staged screen".into(),
+            offset: it.span.start,
+        });
+    }
+
+    fn visit_import_declaration(&mut self, it: &ImportDeclaration<'a>) {
+        if it.source.value == "@safeui/ui" {
+            // the builders are globals while staging
+            self.edits.push((it.span.start, it.span.end, String::new()));
+        } else {
+            self.problem.get_or_insert(StageError {
+                message: format!(
+                    "`import` of `{}` is not available: staged screens have no modules, only the SafeUI builders as globals",
+                    it.source.value
+                ),
+                offset: it.span.start,
+            });
+        }
+    }
+}
+
+fn instrument(source: &str, program: &oxc_ast::ast::Program<'_>) -> Result<String, StageError> {
+    let mut v = Instrument::default();
+    v.visit_program(program);
+    if let Some(p) = v.problem {
+        return Err(p);
+    }
+    let mut edits = v.edits;
+    // later edits first so earlier offsets stay valid; ties: insertion before replacement
+    edits.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+    let mut out = source.to_string();
+    for (start, end, text) in edits {
+        out.replace_range(start as usize..end as usize, &text);
+    }
+    Ok(out)
+}
+
+fn strip_types(file: &str, source: &str) -> Result<String, StageError> {
+    let allocator = Allocator::default();
+    let path = Path::new(file);
+    let st = SourceType::from_path(path).unwrap_or_else(|_| SourceType::ts());
+    let parsed = Parser::new(&allocator, source, st).parse();
+    if let Some(e) = parsed.diagnostics.errors().next() {
+        return err(
+            format!("syntax error: {}", e.message),
+            e.labels.first().map_or(0, |l| l.offset()),
+        );
+    }
+    let mut program = parsed.program;
+    let scoping = SemanticBuilder::new()
+        .build(&program)
+        .semantic
+        .into_scoping();
+    let _ = Transformer::new(&allocator, path, &TransformOptions::default())
+        .build_with_scoping(scoping, &mut program);
+    Ok(Codegen::new().build(&program).code)
+}
+
+const PRELUDE: &str = r#"
+var __machines = [];
+(function () { var dead = function () { throw new Error("eval and Function are not available in staged code"); }; globalThis.eval = dead; var F = Function; var P = Object.getPrototypeOf(function () {}); Object.defineProperty(P, "constructor", { value: dead }); globalThis.Function = dead; })();
+var __mk = function (kind) { return function (p, at) { var r = Object.assign({ kind: kind }, p); if (at !== undefined) r._at = at; return r; }; };
+var stack = __mk("stack"), row = __mk("row"), text = __mk("text"), button = __mk("button"), input = __mk("input"),
+  toggle = __mk("toggle"), select = __mk("select"), progress = __mk("progress"), image = __mk("image"), icon = __mk("icon"),
+  layer = __mk("layer"), int = __mk("int"), choice = __mk("choice"), val = __mk("val");
+var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };
+var machine = function (m, at) { var r = Object.assign({}, m); if (at !== undefined) r._at = at; __machines.push(r); return m; };
+Object.defineProperty(Math, "random", { value: undefined });
+"#;
+
+/// Run `source` (TypeScript) and return the machines it declares, each as the checker's value tree.
+pub fn stage(file: &str, source: &str) -> Result<Vec<Value>, StageError> {
+    let allocator = Allocator::default();
+    let st = SourceType::from_path(Path::new(file)).unwrap_or_else(|_| SourceType::ts());
+    let parsed = Parser::new(&allocator, source, st).parse();
+    if let Some(e) = parsed.diagnostics.errors().next() {
+        return err(
+            format!("syntax error: {}", e.message),
+            e.labels.first().map_or(0, |l| l.offset()),
+        );
+    }
+    let instrumented = instrument(source, &parsed.program)?;
+    let js = strip_types(file, &instrumented)?;
+    let json = run_sandboxed(&js)?;
+    let parsed: Json = Json::parse(&json).map_err(|m| StageError {
+        message: format!("internal: staged output is not JSON: {m}"),
+        offset: 0,
+    })?;
+    match parsed {
+        Json::Arr(items) => Ok(items.into_iter().map(to_value).collect()),
+        _ => err("internal: staged output is not an array", 0),
+    }
+}
+
+fn run_sandboxed(js: &str) -> Result<String, StageError> {
+    let rt = Runtime::new().map_err(|e| StageError {
+        message: format!("internal: cannot start the sandbox: {e}"),
+        offset: 0,
+    })?;
+    rt.set_memory_limit(MEMORY_LIMIT);
+    rt.set_max_stack_size(STACK_LIMIT);
+    let steps = Arc::new(AtomicU64::new(0));
+    let s2 = steps.clone();
+    rt.set_interrupt_handler(Some(Box::new(move || {
+        s2.fetch_add(1, Ordering::Relaxed) > STEP_BUDGET
+    })));
+    // The host needs Eval to run the script; the prelude then removes eval/Function from the script's reach.
+    let ctx = Context::custom::<(
+        intrinsic::Eval,
+        intrinsic::RegExpCompiler,
+        intrinsic::RegExp,
+        intrinsic::Json,
+        intrinsic::Proxy,
+        intrinsic::MapSet,
+        intrinsic::TypedArrays,
+        intrinsic::Promise,
+        intrinsic::BigInt,
+        intrinsic::WeakRef,
+    )>(&rt)
+    .map_err(|e| StageError {
+        message: format!("internal: cannot create the sandbox context: {e}"),
+        offset: 0,
+    })?;
+    let source = format!("{PRELUDE}\n(function () {{\n{js}\n}})();\nJSON.stringify(__machines);");
+    ctx.with(|ctx| {
+        ctx.eval::<String, _>(source.as_str()).map_err(|e| {
+            let detail = match e {
+                rquickjs::Error::Exception => {
+                    let v = ctx.catch();
+                    v.as_exception()
+                        .map(|x| x.message().unwrap_or_default())
+                        .unwrap_or_else(|| format!("{v:?}"))
+                }
+                other => other.to_string(),
+            };
+            let budget = steps.load(Ordering::Relaxed) > STEP_BUDGET;
+            StageError {
+                message: if budget {
+                    "the script exceeded the step budget (an endless or very long loop?)".into()
+                } else {
+                    format!("the script threw: {detail}")
+                },
+                offset: 0,
+            }
+        })
+    })
+}
+
+// ---- a tiny JSON reader (the checker has no serde dependency) --------------------------------
+
+#[derive(Debug)]
+enum Json {
+    Null,
+    Bool(bool),
+    Num(f64),
+    Str(String),
+    Arr(Vec<Json>),
+    Obj(Vec<(String, Json)>),
+}
+
+impl Json {
+    fn parse(s: &str) -> Result<Json, String> {
+        let mut p = JsonParser {
+            b: s.as_bytes(),
+            i: 0,
+        };
+        let v = p.value()?;
+        p.ws();
+        if p.i != p.b.len() {
+            return Err(format!("trailing data at {}", p.i));
+        }
+        Ok(v)
+    }
+}
+
+struct JsonParser<'a> {
+    b: &'a [u8],
+    i: usize,
+}
+
+impl JsonParser<'_> {
+    fn ws(&mut self) {
+        while self.i < self.b.len() && self.b[self.i].is_ascii_whitespace() {
+            self.i += 1;
+        }
+    }
+    fn eat(&mut self, c: u8) -> Result<(), String> {
+        self.ws();
+        if self.b.get(self.i) == Some(&c) {
+            self.i += 1;
+            Ok(())
+        } else {
+            Err(format!("expected `{}` at {}", c as char, self.i))
+        }
+    }
+    fn value(&mut self) -> Result<Json, String> {
+        self.ws();
+        match self.b.get(self.i) {
+            Some(b'{') => {
+                self.i += 1;
+                let mut out = Vec::new();
+                self.ws();
+                if self.b.get(self.i) == Some(&b'}') {
+                    self.i += 1;
+                    return Ok(Json::Obj(out));
+                }
+                loop {
+                    self.ws();
+                    let k = self.string()?;
+                    self.eat(b':')?;
+                    out.push((k, self.value()?));
+                    self.ws();
+                    match self.b.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b'}') => {
+                            self.i += 1;
+                            return Ok(Json::Obj(out));
+                        }
+                        _ => return Err(format!("bad object at {}", self.i)),
+                    }
+                }
+            }
+            Some(b'[') => {
+                self.i += 1;
+                let mut out = Vec::new();
+                self.ws();
+                if self.b.get(self.i) == Some(&b']') {
+                    self.i += 1;
+                    return Ok(Json::Arr(out));
+                }
+                loop {
+                    out.push(self.value()?);
+                    self.ws();
+                    match self.b.get(self.i) {
+                        Some(b',') => self.i += 1,
+                        Some(b']') => {
+                            self.i += 1;
+                            return Ok(Json::Arr(out));
+                        }
+                        _ => return Err(format!("bad array at {}", self.i)),
+                    }
+                }
+            }
+            Some(b'"') => Ok(Json::Str(self.string()?)),
+            Some(b't') if self.b[self.i..].starts_with(b"true") => {
+                self.i += 4;
+                Ok(Json::Bool(true))
+            }
+            Some(b'f') if self.b[self.i..].starts_with(b"false") => {
+                self.i += 5;
+                Ok(Json::Bool(false))
+            }
+            Some(b'n') if self.b[self.i..].starts_with(b"null") => {
+                self.i += 4;
+                Ok(Json::Null)
+            }
+            Some(_) => {
+                let start = self.i;
+                while self.i < self.b.len()
+                    && matches!(
+                        self.b[self.i],
+                        b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+                    )
+                {
+                    self.i += 1;
+                }
+                std::str::from_utf8(&self.b[start..self.i])
+                    .ok()
+                    .and_then(|s| s.parse::<f64>().ok())
+                    .map(Json::Num)
+                    .ok_or_else(|| format!("bad number at {start}"))
+            }
+            None => Err("unexpected end".into()),
+        }
+    }
+    fn string(&mut self) -> Result<String, String> {
+        self.ws();
+        if self.b.get(self.i) != Some(&b'"') {
+            return Err(format!("expected a string at {}", self.i));
+        }
+        self.i += 1;
+        let mut out = String::new();
+        let mut buf: Vec<u8> = Vec::new();
+        loop {
+            let Some(&c) = self.b.get(self.i) else {
+                return Err("unterminated string".into());
+            };
+            self.i += 1;
+            match c {
+                b'"' => {
+                    out.push_str(&String::from_utf8_lossy(&buf));
+                    return Ok(out);
+                }
+                b'\\' => {
+                    let Some(&e) = self.b.get(self.i) else {
+                        return Err("bad escape".into());
+                    };
+                    self.i += 1;
+                    match e {
+                        b'n' => buf.push(b'\n'),
+                        b't' => buf.push(b'\t'),
+                        b'r' => buf.push(b'\r'),
+                        b'b' => buf.push(8),
+                        b'f' => buf.push(12),
+                        b'u' => {
+                            let hex =
+                                std::str::from_utf8(self.b.get(self.i..self.i + 4).unwrap_or(&[]))
+                                    .map_err(|_| "bad \\u escape")?;
+                            let mut code =
+                                u32::from_str_radix(hex, 16).map_err(|_| "bad \\u escape")?;
+                            self.i += 4;
+                            // surrogate pair
+                            if (0xD800..0xDC00).contains(&code)
+                                && self.b.get(self.i) == Some(&b'\\')
+                                && self.b.get(self.i + 1) == Some(&b'u')
+                            {
+                                let lo = std::str::from_utf8(
+                                    self.b.get(self.i + 2..self.i + 6).unwrap_or(&[]),
+                                )
+                                .ok()
+                                .and_then(|h| u32::from_str_radix(h, 16).ok())
+                                .unwrap_or(0);
+                                if (0xDC00..0xE000).contains(&lo) {
+                                    code = 0x10000 + ((code - 0xD800) << 10) + (lo - 0xDC00);
+                                    self.i += 6;
+                                }
+                            }
+                            let ch = char::from_u32(code).unwrap_or('\u{FFFD}');
+                            let mut tmp = [0u8; 4];
+                            buf.extend_from_slice(ch.encode_utf8(&mut tmp).as_bytes());
+                        }
+                        other => buf.push(other),
+                    }
+                }
+                other => buf.push(other),
+            }
+        }
+    }
+}
+
+/// `_at` (builder call or state literal offset) becomes the value's offset; `__at` likewise for states.
+fn to_value(j: Json) -> Value {
+    match j {
+        Json::Null => Value::Undef,
+        Json::Bool(b) => Value::Bool(b),
+        Json::Num(n) => Value::Num(n),
+        Json::Str(s) => Value::Str(s),
+        Json::Arr(items) => Value::Arr(items.into_iter().map(to_value).collect()),
+        Json::Obj(fields) => {
+            let mut at = 0u32;
+            let mut map = BTreeMap::new();
+            for (k, v) in fields {
+                if k == "_at" || k == "__at" {
+                    if let Json::Num(n) = v {
+                        at = n as u32;
+                    }
+                    continue;
+                }
+                if matches!(v, Json::Null) {
+                    continue; // undefined properties are dropped (JSON turns NaN into null too)
+                }
+                map.insert(k, to_value(v));
+            }
+            Value::Obj(at, map)
+        }
+    }
+}
