@@ -307,6 +307,12 @@ fn widen_texts(
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
 #[derive(Debug, Clone, PartialEq)]
+pub struct StringSpec {
+    pub initial: String,
+    pub max_len: f64,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ChoiceSpec {
     pub initial: String,
     pub options: Vec<String>,
@@ -451,6 +457,8 @@ pub struct Machine {
     pub ints: BTreeMap<String, IntSpec>,
     /// Declared enums; their initial values are also in `context`.
     pub choices: BTreeMap<String, ChoiceSpec>,
+    /// Declared bounded texts (`t.text({ value, maxLen })`); also in `context` with their initial value.
+    pub strings: BTreeMap<String, StringSpec>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1023,6 +1031,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
     let mut context = BTreeMap::new();
     let mut ints = BTreeMap::new();
     let mut choices = BTreeMap::new();
+    let mut strings = BTreeMap::new();
     match m.get("context") {
         Some(Value::Obj(_, c)) => {
             for (k, v) in c {
@@ -1040,6 +1049,14 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         };
                         context.insert(k.clone(), spec.initial.clone());
                         choices.insert(k.clone(), spec);
+                    }
+                    Value::Obj(_, o) if matches!(o.get("kind"), Some(Value::Str(k)) if k == "string") => {
+                        let spec = StringSpec {
+                            initial: string(field(o, "value", at)?, at)?,
+                            max_len: number(field(o, "maxLen", at)?, at)?,
+                        };
+                        context.insert(k.clone(), spec.initial.clone());
+                        strings.insert(k.clone(), spec);
                     }
                     Value::Obj(_, o) => {
                         ints.insert(
@@ -1075,6 +1092,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         context,
         ints,
         choices,
+        strings,
         states: out,
     })
 }

@@ -38,7 +38,7 @@ effects are data; client runtime is Svelte-style compiled (no SSR, no hydration,
 See [ADR 0006](adr/0006-verifiable-application-language.md) and the
 [capability matrix](capability-matrix.md). Estimate: 140-220 PRs, 3-5 months (2-3 with parallel agents).
 - [x] M1 IR + deterministic staging (replaces the static evaluator, SUI0105 category disappears) — done: staging (`stage.rs`), `check`/`layout` use it (SUI0130), `eval.rs` retired. Left for later: source-map for exceptions (runtime exceptions are reported at the first `machine(` call, not the throwing line)
-- [ ] M2 typed bounded store; pure-TS reducers/guards verified by execution over declared domains
+- [ ] M2 typed bounded store; pure-TS reducers/guards verified by execution over declared domains — slice 1 (`t.int/t.choice/t.text`, bounded text SUI-SPEC-M-TEXT-BOUND) done; next: pure-function reducers executed over domains
 - [ ] M3 effects as data: commands, subscriptions, resources (4 states), protocol checks
 - [ ] M4 bounded lists, scroll containers, text policies
 - [ ] M5 routing (typed params, URL bijection) and the compiled client runtime
