@@ -2,6 +2,7 @@
 
 pub mod contrast;
 pub mod explain;
+pub mod fn_check;
 pub mod machine_check;
 pub mod model;
 pub mod stage;
@@ -212,7 +213,7 @@ impl Checker<'_, '_> {
         let Some(first) = self.first_machine else {
             return;
         };
-        let values = match stage::stage(self.file, self.source) {
+        let (values, session) = match stage::stage_session(self.file, self.source) {
             Ok(v) => v,
             Err(e) => {
                 self.out.push(Diagnostic {
@@ -233,6 +234,7 @@ impl Checker<'_, '_> {
                 Ok(m) => {
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
                     self.out.extend(d);
+                    self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));
                 }
                 Err(u) => self.out.push(Diagnostic {
                     code: "SUI0105".into(),

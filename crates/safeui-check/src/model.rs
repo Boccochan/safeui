@@ -377,6 +377,14 @@ fn parse_set_ops(
             Value::Num(n) => format!("={n}"),
             Value::Str(s) if s.starts_with(['+', '-']) || s == "$arg" => s.clone(),
             Value::Str(s) => format!("={s}"),
+            Value::Obj(_, o) if matches!(o.get("kind"), Some(Value::Str(k)) if k == "fn") => {
+                match o.get("id") {
+                    Some(Value::Num(n)) => format!("fn:{}", *n as u32),
+                    _ => {
+                        return unsupported(at, "a function in `set` was not registered with fn()")
+                    }
+                }
+            }
             _ => return unsupported(at, "`set` values must be a number or a string like \"+1\""),
         };
         ops.insert(k.clone(), op);
@@ -939,23 +947,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                     Value::Obj(_, t) => {
                         on.insert(e.clone(), string(field(t, "to", *sat)?, *sat)?);
                         if let Some(Value::Obj(_, set)) = t.get("set") {
-                            let mut ops = BTreeMap::new();
-                            for (k, v) in set {
-                                let op = match v {
-                                    Value::Num(n) => format!("={n}"),
-                                    Value::Str(s) if s.starts_with(['+', '-']) || s == "$arg" => {
-                                        s.clone()
-                                    }
-                                    Value::Str(s) => format!("={s}"),
-                                    _ => {
-                                        return unsupported(
-                                            *sat,
-                                            "`set` values must be a number or a string like \"+1\"",
-                                        )
-                                    }
-                                };
-                                ops.insert(k.clone(), op);
-                            }
+                            let ops = parse_set_ops(set, *sat)?;
                             sets.insert(e.clone(), ops);
                         }
                     }
@@ -975,21 +967,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         // `after: { ms, to, set }`: the timeout's updates are kept under the reserved event `$after`
         if let Some(Value::Obj(_, a)) = sm.get("after") {
             if let Some(Value::Obj(_, set)) = a.get("set") {
-                let mut ops = BTreeMap::new();
-                for (k, v) in set {
-                    let op = match v {
-                        Value::Num(n) => format!("={n}"),
-                        Value::Str(s) if s.starts_with(['+', '-']) => s.clone(),
-                        Value::Str(s) => format!("={s}"),
-                        _ => {
-                            return unsupported(
-                                *sat,
-                                "`set` values must be a number or a string like \"-1\"",
-                            )
-                        }
-                    };
-                    ops.insert(k.clone(), op);
-                }
+                let ops = parse_set_ops(set, *sat)?;
                 sets.insert("$after".to_string(), ops);
             }
         }
