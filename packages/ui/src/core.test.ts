@@ -418,3 +418,10 @@ test("SUI-SPEC-M-TEXT-BOUND: a bounded text rejects values longer than maxLen at
   assert.equal(applyEvent(m, "a", c0, "ok").ctx.name, "bob");
   assert.equal(applyEvent(m, "a", c0, "far").ctx.name, "ann", "the over-long assignment is rejected");
 });
+
+test("SUI-SPEC-M-FN: fn wraps a pure function for the checker", async () => {
+  const { fn } = await import("./index.ts");
+  const inc = fn((n: number) => Math.min(9, n + 1));
+  assert.equal(inc.kind, "fn");
+  assert.equal(inc.run(9), 9);
+});
