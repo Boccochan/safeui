@@ -1,0 +1,164 @@
+// Spec: SUI-SPEC-M-APP. The run time of a compiled app: event wiring, transition execution, timeouts, resource
+// requests and URL sync. Everything outside the pure core is a port the host injects (a driver that shows the
+// state, a timer, a navigator); the app never touches `window`, `Date` or `fetch` itself.
+import { applyAfter, applyEvent, applyInput, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
+import { compileView, type Compiled } from "./compile.ts";
+import { defaultTheme, type Theme } from "./render.ts";
+import { matchRoute, printRoute } from "./route.ts";
+import { resourceStates } from "./scenario.ts";
+
+/** What shows a state: the DOM in a browser, a recorder in tests. */
+export type Driver = {
+  /** The state changed: build its view for `ctx`. */
+  mount(state: string, ctx: Context): void;
+  /** Same state, some keys changed. */
+  update(ctx: Context, changed: readonly string[]): void;
+};
+export type Ports = {
+  /** Start a timer; returns a handle for `clearTimer`. */
+  setTimer(fn: () => void, ms: number): unknown;
+  clearTimer(handle: unknown): void;
+  /** The URL should now be `url` (history port). */
+  navigate?(url: string): void;
+  /** A resource's request started: the host performs it and later calls `respond`. */
+  request?(resource: string, event: string): void;
+};
+
+export type App = {
+  state(): string;
+  ctx(): Context;
+  /** A button / toggle / select / input of the current view fired. */
+  dispatch(event: string, arg?: string | number): void;
+  /** An input bound to `key` was edited. */
+  input(key: string, value: string): void;
+  /** A toggle bound to `key` was flipped. */
+  toggle(key: string): void;
+  /** The environment answers the request in flight. */
+  respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>): void;
+  /** The browser went to `url` (back/forward, a link, the first load). */
+  go(url: string): void;
+  stop(): void;
+};
+
+const changedKeys = (a: Context, b: Context): string[] => [...new Set([...Object.keys(a), ...Object.keys(b)])].filter((k) => (a[k] ?? "") !== (b[k] ?? "")).sort();
+
+export function createApp(m: Machine<string, string>, driver: Driver, ports: Ports, url?: string): App {
+  let state: string = m.initial;
+  let ctx: Context = initialContext(m);
+  for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+  let timer: unknown;
+  const arm = (): void => {
+    if (timer !== undefined) ports.clearTimer(timer);
+    timer = undefined;
+    const after = m.states[state]!.after;
+    if (after !== undefined && "ms" in after) {
+      const entered = state;
+      timer = ports.setTimer(() => {
+        timer = undefined;
+        if (state === entered) apply(applyAfter(m, state, ctx));
+      }, after.ms);
+    }
+  };
+  const urlOf = (): string | undefined => {
+    const r = (m.routes ?? []).find((x) => x.state === state);
+    return r === undefined ? undefined : printRoute(r, ctx);
+  };
+  const apply = (next: { readonly state: string; readonly ctx: Context }, silent = false): void => {
+    const prev = ctx;
+    const moved = next.state !== state;
+    state = next.state;
+    ctx = next.ctx;
+    if (moved) {
+      driver.mount(state, ctx);
+      arm();
+      const u = urlOf();
+      if (!silent && u !== undefined) ports.navigate?.(u);
+    } else {
+      const ch = changedKeys(prev, ctx);
+      if (ch.length > 0) driver.update(ctx, ch);
+    }
+  };
+  const app: App = {
+    state: () => state,
+    ctx: () => ctx,
+    dispatch(event, arg) {
+      if (m.states[state]!.on[event] === undefined) return;
+      const r = applyEvent(m, state, ctx, event, arg);
+      let next = r.ctx;
+      for (const [k, spec] of Object.entries(m.resources ?? {})) {
+        if (spec.load === event) {
+          next = { ...next, [k]: "loading" };
+          ports.request?.(k, event);
+        }
+      }
+      apply({ state: r.state, ctx: withDerived(m, next) });
+    },
+    input: (key, value) => apply({ state, ctx: applyInput(ctx, key, value, m) }),
+    toggle: (key) => apply({ state, ctx: applyToggle(ctx, key, m) }),
+    respond(resource, outcome, values = {}) {
+      const spec = m.resources?.[resource];
+      if (spec === undefined || ctx[resource] !== "loading" || outcome === "idle" || outcome === "loading" || !resourceStates(spec).includes(outcome)) return;
+      let next: Context = { ...ctx, [resource]: outcome };
+      for (const [k, v] of Object.entries(values)) next = { ...next, [k]: String(v) };
+      apply({ state, ctx: withDerived(m, next) });
+    },
+    go(target) {
+      const hit = matchRoute(m, target);
+      if (hit === undefined) return;
+      apply({ state: hit.state, ctx: { ...ctx, ...hit.ctx } }, true);
+    },
+    stop() {
+      if (timer !== undefined) ports.clearTimer(timer);
+      timer = undefined;
+    },
+  };
+  driver.mount(state, ctx);
+  arm();
+  if (url !== undefined) app.go(url);
+  return app;
+}
+
+/** A driver that shows states with the compiled client in a DOM element (the browser glue). */
+export function domDriver(
+  m: Machine<string, string>,
+  root: { innerHTML: string; querySelector(sel: string): unknown; addEventListener(type: string, fn: (e: unknown) => void): void },
+  app: () => App,
+  theme: Theme = defaultTheme,
+): Driver {
+  const cache = new Map<string, Compiled>();
+  let handle: { update(c: Context, changed?: string[]): void } | undefined;
+  type El = { closest(sel: string): El | null; getAttribute(k: string): string | null; value?: string };
+  const hit = (e: unknown, sel: string): El | null => ((e as { target?: El }).target?.closest(sel)) ?? null;
+  root.addEventListener("click", (e) => {
+    const press = hit(e, "[data-safeui-on-press]");
+    if (press) return app().dispatch(press.getAttribute("data-safeui-on-press")!, press.getAttribute("data-safeui-arg") ?? undefined);
+    const opt = hit(e, "[data-safeui-option]");
+    const group = hit(e, "[data-safeui-on-select]");
+    if (opt && group) {
+      app().input(group.getAttribute("data-safeui-bind")!, opt.getAttribute("data-safeui-option")!);
+      return app().dispatch(group.getAttribute("data-safeui-on-select")!, opt.getAttribute("data-safeui-option")!);
+    }
+    const tog = hit(e, "[data-safeui-on-toggle]");
+    if (tog) {
+      app().toggle(tog.getAttribute("data-safeui-bind")!);
+      app().dispatch(tog.getAttribute("data-safeui-on-toggle")!);
+    }
+  });
+  root.addEventListener("input", (e) => {
+    const inp = hit(e, "[data-safeui-bind]");
+    if (inp && inp.value !== undefined) {
+      app().input(inp.getAttribute("data-safeui-bind")!, inp.value);
+      const ev = inp.getAttribute("data-safeui-on-input");
+      if (ev) app().dispatch(ev);
+    }
+  });
+  return {
+    mount(state, ctx) {
+      let c = cache.get(state);
+      if (c === undefined) cache.set(state, (c = compileView(m.states[state]!.view, theme)));
+      const body = c.js.replace("export const deps", "const deps").replace("export function mount", "function mount");
+      handle = new Function(`${body}\nreturn mount;`)()(root, ctx);
+    },
+    update: (ctx, changed) => handle?.update(ctx, [...changed]),
+  };
+}
