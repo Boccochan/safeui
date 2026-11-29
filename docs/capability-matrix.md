@@ -15,8 +15,11 @@ injected ports and a browser e2e (M5); several viewports, themes, accessible nam
 `safeui trust` (M7); screen mutation score and a checking-time budget (M8); computed-style baseline and the review
 ledger (visual gates, #114). Still open: nested routes/layouts/guards/redirects and `setTitle` (M5), real font metrics
 (M6, needs a dependency decision), OpenAPI/JSON Schema import and the MSW adapter (M3, needs a dependency decision),
-record/replay, ordering exploration, pixel snapshots, reference apps written by fresh agents and the application-level
-live eval (M9).
+reference apps beyond the shop (M9). Decided against, with measurements: a pixel or perceptual image baseline (on CI a
+brightness-grid hash drifted by 4-11 of 64 cells between Windows/Edge and Linux/Chromium even with the text hidden; a
+tolerance wide enough to absorb it catches 21 of the 157 states a deliberate colour change alters, while the exact
+computed-style baseline is identical on both platforms), and real font metrics (the fixed monospace grid is the design,
+ADR 0003).
 
 | Capability (framework) | SafeUI way | Verified by | When |
 |---|---|---|---|
