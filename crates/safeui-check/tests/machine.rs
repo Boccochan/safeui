@@ -1975,7 +1975,7 @@ fn a_resource_must_be_rendered_in_every_state_of_it() {
     // SUI-SPEC-M-RESOURCE
     let page = |nodes: &str, extra: &str| {
         format!(
-            "machine({{ id: \"m\", initial: \"a\", resources: {{ todos: resource({{}}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{nodes}] }}), on: {{ go: {extra} }} }} }} }});"
+            "machine({{ id: \"m\", initial: \"a\", resources: {{ todos: resource({{ load: \"go\" }}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{nodes}] }}), on: {{ go: {extra} }} }} }} }});"
         )
     };
     let shown = |v: &str| {
@@ -1984,18 +1984,80 @@ fn a_resource_must_be_rendered_in_every_state_of_it() {
     let all = ["loading", "empty", "ok", "error", "timeout"]
         .map(shown)
         .join(", ");
-    let btn = "button({ id: \"b\", label: \"Go\", onPress: \"go\" })";
+    let retry = |v: &str| {
+        format!("button({{ id: \"r-{v}\", label: \"Retry\", onPress: \"go\", when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+    };
+    let btn = format!(
+        "button({{ id: \"b\", label: \"Go\", onPress: \"go\" }}), {}, {}",
+        retry("error"),
+        retry("timeout")
+    );
+    let btn = btn.as_str();
     let good = page(&format!("{all}, {btn}"), "\"a\"");
     assert!(run(&good).is_empty(), "{:?}", run(&good));
     // forgetting the error screen
     let some = ["loading", "empty", "ok", "timeout"].map(shown).join(", ");
-    let d = run(&page(&format!("{some}, {btn}"), "\"a\""));
-    assert_eq!(codes(&d), vec!["SUI0134"], "{d:?}");
-    assert!(d[0].message.contains("`error`"), "{}", d[0].message);
+    let plain = format!(
+        "{some}, button({{ id: \"b\", label: \"Go\", onPress: \"go\" }}), {}",
+        retry("timeout")
+    );
+    let d = run(&page(&plain, "\"a\""));
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0134" && x.message.contains("`error`")),
+        "{d:?}"
+    );
     // the environment owns the value
     let d = run(&page(
         &format!("{all}, {btn}"),
         "{ to: \"a\", set: { todos: \"ok\" } }",
     ));
     assert!(d.iter().any(|x| x.code == "SUI0123"), "{d:?}");
+}
+
+#[test]
+fn a_resource_needs_a_load_event_a_retry_and_a_bounded_retry_count() {
+    // SUI-SPEC-M-RESOURCE-PROTOCOL
+    let page = |res: &str, children: &str, on: &str| {
+        format!(
+            "machine({{ id: \"m\", initial: \"a\", resources: {{ todos: resource({res}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{children}] }}), on: {{ {on} }} }} }} }});"
+        )
+    };
+    let shown = |v: &str| {
+        format!("text({{ id: \"t-{v}\", content: \"{v}\", cols: 8, when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+    };
+    let all = ["loading", "empty", "ok", "error", "timeout"]
+        .map(shown)
+        .join(", ");
+    let retry = |v: &str| {
+        format!("button({{ id: \"r-{v}\", label: \"Retry\", onPress: \"go\", when: {{ key: \"todos\", is: \"equals\", value: \"{v}\" }} }})")
+    };
+    let both = format!("{all}, {}, {}", retry("error"), retry("timeout"));
+    let good = page("{ load: \"go\", retry: { max: 3 } }", &both, "go: \"a\"");
+    assert!(run(&good).is_empty(), "{:?}", run(&good));
+    // no load event declared
+    let d = run(&page("{}", &both, "go: \"a\""));
+    assert!(d.iter().any(|x| x.code == "SUI0135"), "{d:?}");
+    // declared but nobody handles it
+    let d = run(&page("{ load: \"nobody\" }", &both, "go: \"a\""));
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0135" && x.message.contains("nobody")),
+        "{d:?}"
+    );
+    // the timeout rendering has no retry button
+    let only_error = format!("{all}, {}", retry("error"));
+    let d = run(&page("{ load: \"go\" }", &only_error, "go: \"a\""));
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0136" && x.message.contains("`timeout`")),
+        "{d:?}"
+    );
+    // retries are bounded
+    let d = run(&page(
+        "{ load: \"go\", retry: { max: 1000 } }",
+        &both,
+        "go: \"a\"",
+    ));
+    assert!(d.iter().any(|x| x.code == "SUI0137"), "{d:?}");
 }

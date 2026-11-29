@@ -312,6 +312,14 @@ pub const RESOURCE_STATES: [&str; 6] = ["idle", "loading", "empty", "ok", "error
 pub const RESOURCE_RENDERED: [&str; 5] = ["loading", "empty", "ok", "error", "timeout"];
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct ResourceSpec {
+    /// The event that starts (or restarts) the request.
+    pub load: Option<String>,
+    /// Declared upper bound on automatic retries.
+    pub retry_max: Option<f64>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct DerivedSpec {
     /// Context keys the function reads.
     pub from: Vec<String>,
@@ -485,7 +493,7 @@ pub struct Machine {
     /// Values computed by a pure function from other keys (`derived`); also in `choices` and `context`.
     pub derived: BTreeMap<String, DerivedSpec>,
     /// Resource keys (SUI-SPEC-M-RESOURCE): choices over RESOURCE_STATES that the environment owns.
-    pub resources: std::collections::BTreeSet<String>,
+    pub resources: BTreeMap<String, ResourceSpec>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1121,10 +1129,26 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             derived.insert(k.clone(), spec);
         }
     }
-    let mut resources = std::collections::BTreeSet::new();
+    let mut resources = BTreeMap::new();
     match m.get("resources") {
         Some(Value::Obj(_, r)) => {
-            for k in r.keys() {
+            for (k, rv) in r {
+                let spec = match rv {
+                    Value::Obj(_, o) => ResourceSpec {
+                        load: match o.get("load") {
+                            Some(v) => Some(string(v, at)?),
+                            None => None,
+                        },
+                        retry_max: match o.get("retry") {
+                            Some(Value::Obj(_, rt)) => match rt.get("max") {
+                                Some(v) => Some(number(v, at)?),
+                                None => None,
+                            },
+                            _ => None,
+                        },
+                    },
+                    _ => return unsupported(at, "a resource is resource({ load, retry? })"),
+                };
                 context.insert(k.clone(), "idle".into());
                 choices.insert(
                     k.clone(),
@@ -1133,7 +1157,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         options: RESOURCE_STATES.iter().map(|s| s.to_string()).collect(),
                     },
                 );
-                resources.insert(k.clone());
+                resources.insert(k.clone(), spec);
             }
         }
         Some(_) => return unsupported(at, "`resources` must be an object of resource({ ... })"),

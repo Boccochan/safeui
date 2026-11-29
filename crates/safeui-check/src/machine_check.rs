@@ -1439,7 +1439,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             .values()
             .chain(s.guards.values().flatten().map(|b| &b.set))
         {
-            for key in set.keys().filter(|k| m.resources.contains(*k)) {
+            for key in set.keys().filter(|k| m.resources.contains_key(*k)) {
                 emit(
                     "SUI0123",
                     Severity::Error,
@@ -1452,7 +1452,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
         }
         let mut atoms = BTreeSet::new();
         collect_when_keys(&s.view, &mut atoms);
-        for res in &m.resources {
+        for res in m.resources.keys() {
             let shown: Vec<String> = atoms
                 .iter()
                 .filter_map(|a| match crate::model::Atom::parse(a) {
@@ -1473,6 +1473,68 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         format!("add a node with `when: {{ key: \"{res}\", is: \"equals\", value: \"{need}\" }}` (a spinner for loading, a message for empty, error and timeout)"),
                         vec![format!("state: {name}"), format!("{res}: {need}")],
                     );
+                }
+            }
+        }
+    }
+    // SUI0135 / SUI0136 / SUI0137: the protocol of a resource (SUI-SPEC-M-RESOURCE-PROTOCOL).
+    for (res, spec) in &m.resources {
+        let reads = |s: &crate::model::State| {
+            let mut a = BTreeSet::new();
+            collect_when_keys(&s.view, &mut a);
+            a.iter().any(|x| {
+                matches!(crate::model::Atom::parse(x), crate::model::Atom::Equals(k, _) if &k == res)
+            })
+        };
+        match &spec.load {
+            None => emit(
+                "SUI0135",
+                Severity::Error,
+                m.offset,
+                format!("resource `{res}` declares no `load` event, so nothing ever starts its request and it stays idle"),
+                format!("write resource({{ load: \"load-{res}\" }}) and handle that event in `on` of the state that shows it"),
+                vec![],
+            ),
+            Some(ev) if !m.states.values().any(|s| s.on.contains_key(ev)) => emit(
+                "SUI0135",
+                Severity::Error,
+                m.offset,
+                format!("resource `{res}` is started by the event `{ev}`, but no state handles it in `on`"),
+                format!("add `{ev}: \"<state>\"` to `on` of the state that shows `{res}`"),
+                vec![],
+            ),
+            Some(_) => {}
+        }
+        if let Some(n) = spec.retry_max {
+            if !(0.0..=10.0).contains(&n) || n.fract() != 0.0 {
+                emit(
+                    "SUI0137",
+                    Severity::Error,
+                    m.offset,
+                    format!(
+                        "resource `{res}` has retry.max {n}, which is not an integer in 0..=10"
+                    ),
+                    "retries must be bounded: use a small integer, or 0 for none".into(),
+                    vec![],
+                );
+            }
+        }
+        if let Some(ev) = &spec.load {
+            for (name, s) in &m.states {
+                if !reads(s) {
+                    continue;
+                }
+                for need in ["error", "timeout"] {
+                    if !retry_button(&s.view, ev, res, need, false) {
+                        emit(
+                            "SUI0136",
+                            Severity::Error,
+                            s.view.offset,
+                            format!("state `{name}` shows `{res}` as `{need}` but offers no way to retry: no button sends `{ev}` there"),
+                            format!("add button({{ id: \"retry-{need}\", label: \"Retry\", onPress: \"{ev}\", when: {{ key: \"{res}\", is: \"equals\", value: \"{need}\" }} }})"),
+                            vec![format!("state: {name}"), format!("{res}: {need}")],
+                        );
+                    }
                 }
             }
         }
@@ -1832,6 +1894,22 @@ pub fn layouts(m: &Machine, rules: &Rules) -> Vec<StateLayout> {
 pub const MAX_WHEN_KEYS: usize = 4;
 /// Up to this many conditions are checked by sampling (SUI-SPEC-M-WHEN-SAMPLED); more is an error.
 pub const MAX_SAMPLED_WHEN_KEYS: usize = 16;
+
+/// Is there a button sending `event` that is shown only when `res` equals `value` (itself or an ancestor)?
+fn retry_button(n: &Node, event: &str, res: &str, value: &str, inherited: bool) -> bool {
+    let mut a = BTreeSet::new();
+    if let Some(e) = &n.when {
+        e.atoms(&mut a);
+    }
+    let here = inherited
+        || a.iter().any(|x| {
+            matches!(crate::model::Atom::parse(x), crate::model::Atom::Equals(k, v) if k == res && v == value)
+        });
+    (n.kind == Kind::Button && n.on_press == event && here)
+        || n.children
+            .iter()
+            .any(|c| retry_button(c, event, res, value, here))
+}
 
 fn collect_when_keys(n: &Node, out: &mut BTreeSet<String>) {
     if let Some(e) = &n.when {

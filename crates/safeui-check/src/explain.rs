@@ -101,6 +101,27 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0135",
+        title: "a resource is never started",
+        why: "A resource starts when its `load` event fires. Without a `load` event, or when no state handles it, the request is never made and the screen stays idle.",
+        bad: "resources: { todos: resource({}) }",
+        good: "resources: { todos: resource({ load: \"load-todos\" }) } and `on: { \"load-todos\": \"list\" }`",
+    },
+    Explanation {
+        code: "SUI0136",
+        title: "an error or timeout with no way to retry",
+        why: "When a request fails or times out the user must be able to try again; a button that sends the resource's `load` event must be shown in the error and in the timeout rendering.",
+        bad: "an error message with no button",
+        good: "button({ id: \"retry\", label: \"Retry\", onPress: \"load-todos\", when: { key: \"todos\", is: \"equals\", value: \"error\" } })",
+    },
+    Explanation {
+        code: "SUI0137",
+        title: "unbounded or invalid retry",
+        why: "Automatic retries must have a declared upper bound, an integer from 0 to 10.",
+        bad: "resource({ load: \"l\", retry: { max: 1000 } })",
+        good: "resource({ load: \"l\", retry: { max: 3 } })",
+    },
+    Explanation {
         code: "SUI0134",
         title: "a resource state has no rendering",
         why: "A `resource` is loading, empty, ok, error or timeout, decided by the environment (network, time, server), not by the author. Every state that shows the resource must draw each of them, or one of them is a blank or broken screen in production.",
@@ -307,10 +328,10 @@ mod tests {
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113",
+            "SUI0135", "SUI0136", "SUI0137", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
