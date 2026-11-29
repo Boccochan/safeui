@@ -948,3 +948,45 @@ test("SUI-SPEC-M-CANVAS: shapes are placed absolutely from their keys, and the c
   assert.equal(applyInput(initialContext(m), "sx", "400", m).sx, "160");
   assert.equal(applyInput(initialContext(m), "sx", "-30", m).sx, "0");
 });
+
+test("SUI-SPEC-M-UPDATE: a whole-store reducer reads the old context, writes several keys and is held to the declared domains", async () => {
+  const { t, fn, applyEvent, initialContext, runScenario } = await import("./index.ts");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { x: t.int({ value: 0, min: 0, max: 9 }), prev: t.int({ value: 0, min: 0, max: 9 }), name: t.text({ value: "", maxLen: 3 }) },
+    states: {
+      a: {
+        view: stack({ id: "r", gap: space(0), children: [] }),
+        on: {
+          step: { to: "a", update: { reads: ["x"], writes: ["x", "prev"], fn: fn((c: Readonly<Record<string, string | number>>) => ({ prev: c.x as number, x: Math.min(9, (c.x as number) + 1) })) } },
+          wild: { to: "a", update: { reads: ["x"], writes: ["x", "name"], fn: fn(() => ({ x: 99, name: "too long" })) } },
+        },
+      },
+    },
+  });
+  let c = initialContext(m);
+  c = applyEvent(m, "a", c, "step").ctx;
+  c = applyEvent(m, "a", c, "step").ctx;
+  assert.equal(c.x, "2");
+  assert.equal(c.prev, "1");
+  const w = applyEvent(m, "a", c, "wild").ctx;
+  assert.equal(w.x, "2", "an int outside its range is rejected");
+  assert.equal(w.name, "", "a text longer than its maxLen is rejected");
+  assert.ok(runScenario(m as never, { name: "s", steps: [{ press: "step" }, { expect: { ctx: { x: 1, prev: 0 } } }] }).ok);
+});
+
+test("SUI-SPEC-M-DERIVED-INT: a derived int is recomputed from its sources and kept inside its range", async () => {
+  const { t, fn, initialContext, applyEvent } = await import("./index.ts");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { ax: t.int({ value: 20, min: 0, max: 30 }), zoom: t.choice({ value: "200", options: ["50", "200"] }) },
+    derived: { sx: t.derive({ from: ["ax", "zoom"], min: 0, max: 60, fn: fn((c: Readonly<Record<string, string | number>>) => Math.floor(((c.ax as number) * Number(c.zoom)) / 100)) }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { z: { to: "a", set: { zoom: "50" } }, big: { to: "a", set: { ax: "+30" } } } } },
+  });
+  let c = initialContext(m);
+  assert.equal(c.sx, "40");
+  c = applyEvent(m, "a", c, "z").ctx;
+  assert.equal(c.sx, "10");
+});

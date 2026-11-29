@@ -75,6 +75,14 @@ fn render_parts(
 /// For texts with context-dependent parts: set `label` to the widest rendering over every reachable
 /// combination of int values, choice options and on/off keys (so the usual width checks apply), or
 /// record why that is impossible.
+/// Recompute the rectangles of all shapes after the initial values of derived ints are known.
+pub fn refresh_shapes(m: &mut Machine) {
+    let ints = m.ints.clone();
+    for st in m.states.values_mut() {
+        resolve_shapes(&mut st.view, &ints);
+    }
+}
+
 /// Resolve every shape's rectangle at the initial values of the int keys it is bound to.
 fn resolve_shapes(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
     if let Some(s) = &n.shape {
@@ -515,6 +523,8 @@ pub struct DerivedSpec {
     pub from: Vec<String>,
     /// The closed set of values it may return; the key behaves like a choice.
     pub options: Vec<String>,
+    /// For a derived int: the declared range its function stays inside (then `options` is empty).
+    pub range: Option<(f64, f64)>,
     /// Id of the registered pure function (`fn:<id>`), called with the object of the `from` keys.
     pub fn_id: u32,
 }
@@ -580,6 +590,40 @@ pub struct Branch {
     pub cond: Option<WhenExpr>,
     pub to: String,
     pub set: BTreeMap<String, String>,
+    pub update: Option<UpdateSpec>,
+}
+
+/// A whole-store reducer (SUI-SPEC-M-UPDATE): a pure function of the keys it `reads` (and the pressed button's arg)
+/// that returns new values for some of the keys it `writes`.
+#[derive(Debug, Clone, PartialEq)]
+pub struct UpdateSpec {
+    pub reads: Vec<String>,
+    pub writes: Vec<String>,
+    pub fn_id: u32,
+}
+
+fn parse_update(u: &BTreeMap<String, Value>, at: u32) -> Result<UpdateSpec, Unsupported> {
+    let keys = |name: &str| -> Result<Vec<String>, Unsupported> {
+        match field(u, name, at)? {
+            Value::Arr(xs) => xs.iter().map(|x| string(x, at)).collect(),
+            _ => unsupported(
+                at,
+                "`reads` and `writes` of an update are arrays of context keys",
+            ),
+        }
+    };
+    let fn_id = match u.get("fn") {
+        Some(Value::Obj(_, f)) => match f.get("id") {
+            Some(Value::Num(n)) => *n as u32,
+            _ => return unsupported(at, "an update needs `fn: fn(...)`"),
+        },
+        _ => return unsupported(at, "an update needs `fn: fn(...)`"),
+    };
+    Ok(UpdateSpec {
+        reads: keys("reads")?,
+        writes: keys("writes")?,
+        fn_id,
+    })
 }
 
 fn parse_set_ops(
@@ -623,6 +667,10 @@ fn parse_branches(items: &[Value], at: u32) -> Result<Vec<Branch>, Unsupported> 
             set: match o.get("set") {
                 Some(Value::Obj(_, s)) => parse_set_ops(s, at)?,
                 _ => BTreeMap::new(),
+            },
+            update: match o.get("update") {
+                Some(Value::Obj(_, u)) => Some(parse_update(u, at)?),
+                _ => None,
             },
         });
     }
@@ -705,6 +753,8 @@ pub struct State {
     pub sets: BTreeMap<String, BTreeMap<String, String>>,
     /// event (or `$after`) -> guarded branches; `on`/`sets` hold the last (default) branch.
     pub guards: BTreeMap<String, Vec<Branch>>,
+    /// event -> the whole-store reducer of the transition (when it is not guarded).
+    pub updates: BTreeMap<String, UpdateSpec>,
     /// `with: { stage: 4 }`: what the state guarantees about ints/choices (restricts the checked variants).
     pub invariants: BTreeMap<String, Inv>,
     /// Declared timeout: after `ms` milliseconds in this state, go to the target (SUI-SPEC-M-AFTER).
@@ -1314,6 +1364,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         let mut on = BTreeMap::new();
         let mut sets: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         let mut guards: BTreeMap<String, Vec<Branch>> = BTreeMap::new();
+        let mut updates: BTreeMap<String, UpdateSpec> = BTreeMap::new();
         if let Value::Obj(_, ev) = field(sm, "on", *sat)? {
             for (e, target) in ev {
                 match target {
@@ -1323,12 +1374,18 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                             let ops = parse_set_ops(set, *sat)?;
                             sets.insert(e.clone(), ops);
                         }
+                        if let Some(Value::Obj(_, u)) = t.get("update") {
+                            updates.insert(e.clone(), parse_update(u, *sat)?);
+                        }
                     }
                     Value::Arr(items) => {
                         let branches = parse_branches(items, *sat)?;
                         let last = branches.last().expect("non-empty").clone();
                         on.insert(e.clone(), last.to.clone());
                         sets.insert(e.clone(), last.set.clone());
+                        if let Some(u) = &last.update {
+                            updates.insert(e.clone(), u.clone());
+                        }
                         guards.insert(e.clone(), branches);
                     }
                     other => {
@@ -1369,6 +1426,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 on,
                 sets,
                 guards,
+                updates,
                 invariants: match sm.get("with") {
                     Some(Value::Obj(_, w)) => parse_invariants(w, *sat)?,
                     Some(_) => return unsupported(*sat, "`with` must be an object"),
@@ -1459,20 +1517,42 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                 },
                 _ => return unsupported(at, "derive() needs `fn: fn(...)`"),
             };
+            let range = match (o.get("min"), o.get("max")) {
+                (Some(lo), Some(hi)) => Some((number(lo, at)?, number(hi, at)?)),
+                (None, None) => None,
+                _ => return unsupported(at, "a derived int declares both `min` and `max`"),
+            };
             let spec = DerivedSpec {
                 from: strs("from")?,
-                options: strs("options")?,
+                options: if range.is_some() {
+                    Vec::new()
+                } else {
+                    strs("options")?
+                },
+                range,
                 fn_id,
             };
-            let first = spec.options.first().cloned().unwrap_or_default();
-            context.insert(k.clone(), first.clone());
-            choices.insert(
-                k.clone(),
-                ChoiceSpec {
-                    initial: first,
-                    options: spec.options.clone(),
-                },
-            );
+            if let Some((lo, hi)) = range {
+                // a derived int is an int nothing sets: shapes, lists and texts use it like any other
+                ints.insert(
+                    k.clone(),
+                    IntSpec {
+                        initial: lo,
+                        min: lo,
+                        max: hi,
+                    },
+                );
+            } else {
+                let first = spec.options.first().cloned().unwrap_or_default();
+                context.insert(k.clone(), first.clone());
+                choices.insert(
+                    k.clone(),
+                    ChoiceSpec {
+                        initial: first,
+                        options: spec.options.clone(),
+                    },
+                );
+            }
             derived.insert(k.clone(), spec);
         }
     }

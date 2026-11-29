@@ -207,6 +207,7 @@ impl Sim<'_> {
                 self.state
             ));
         };
+        let before = self.ctx.clone();
         let (to, set) = match s.guards.get(event) {
             Some(bs) => {
                 let hit = bs
@@ -223,6 +224,52 @@ impl Sim<'_> {
         };
         for (k, op) in &set {
             self.apply_set(k, op, arg);
+        }
+        // the whole-store reducer of the transition (SUI-SPEC-M-UPDATE): reads the context from before the transition
+        let upd = match s.guards.get(event) {
+            Some(bs) => bs
+                .iter()
+                .find(|b| b.cond.as_ref().is_none_or(|c| self.cond_holds(c, arg)))
+                .or(bs.last())
+                .and_then(|b| b.update.clone()),
+            None => s.updates.get(event).cloned(),
+        };
+        if let (Some(u), Some(session)) = (upd, self.session) {
+            let parts: Vec<String> = u
+                .reads
+                .iter()
+                .map(|k| {
+                    let v = before.get(k).cloned().unwrap_or_default();
+                    if self.m.ints.contains_key(k) {
+                        format!("{}:{}", json_str(k), v)
+                    } else {
+                        format!("{}:{}", json_str(k), json_str(&v))
+                    }
+                })
+                .collect();
+            let a = arg.map_or("null".to_string(), |a| {
+                if a.parse::<f64>().is_ok() {
+                    a.to_string()
+                } else {
+                    json_str(a)
+                }
+            });
+            if let Ok(o) = session.call(u.fn_id, &format!("[{{{}}},{a}]", parts.join(","))) {
+                if let Ok(serde_json::Value::Object(patch)) =
+                    serde_json::from_str::<serde_json::Value>(&o)
+                {
+                    for (k, v) in patch {
+                        if !u.writes.contains(&k) {
+                            continue;
+                        }
+                        let text = match &v {
+                            serde_json::Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
+                        self.apply_set(&k, &format!("={text}"), None);
+                    }
+                }
+            }
         }
         if to != self.state {
             self.elapsed = 0.0;
@@ -364,6 +411,12 @@ pub fn run(m: &Machine, session: Option<&Session>, sc: &Scenario) -> Result<Outc
     };
     for k in m.resources.keys() {
         sim.ctx.insert(k.clone(), "idle".into());
+    }
+    // ints start at their declared initial value (scenarios may expect them before any transition touched them)
+    for (k, i) in &m.ints {
+        sim.ctx
+            .entry(k.clone())
+            .or_insert_with(|| format!("{}", i.initial));
     }
     sim.recompute_derived();
     let mut trace = Vec::new();

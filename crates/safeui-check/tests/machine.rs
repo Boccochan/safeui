@@ -3097,3 +3097,113 @@ fn a_design_tool_canvas_proves_shapes_stay_inside_for_every_value() {
         (20.0, 20.0)
     );
 }
+
+#[test]
+fn a_whole_store_reducer_builds_undo_and_is_checked_over_its_domain() {
+    // SUI-SPEC-M-UPDATE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = r#"const step = fn((c: { x: number }, arg: string | null) => ({ prev: c.x, x: Math.min(9, c.x + 1) }));
+const undo = fn((c: { x: number; prev: number }) => ({ x: c.prev, prev: c.x }));
+machine({ id: "m", initial: "a",
+  context: { x: t.int({ value: 0, min: 0, max: 9 }), prev: t.int({ value: 0, min: 0, max: 9 }) },
+  scenarios: [{ name: "undo goes back, undo again redoes", steps: [
+    { press: "step" }, { press: "step" }, { press: "step" },
+    { expect: { ctx: { x: "3", prev: "2" } } },
+    { press: "undo" },
+    { expect: { ctx: { x: "2", prev: "3" } } },
+    { press: "undo" },
+    { expect: { ctx: { x: "3", prev: "2" } } },
+  ] }],
+  states: { a: {
+    view: stack({ id: "root", gap: space(1), children: [
+      text({ id: "t", content: ["x=", val({ key: "x" })], cols: 6 }),
+      button({ id: "s", label: "Step", onPress: "step" }), button({ id: "u", label: "Undo", onPress: "undo" }) ] }),
+    on: {
+      step: { to: "a", update: { reads: ["x"], writes: ["x", "prev"], fn: step } },
+      undo: { to: "a", update: { reads: ["x", "prev"], writes: ["x", "prev"], fn: undo } },
+    } } } });"#;
+    let d = check_source("m.ts", src, &rules);
+    assert!(d.is_empty(), "{d:?}");
+    // a key the reducer did not declare, a value outside the range, an undeclared key, a computed key
+    let sneaky = src.replace(
+        "({ prev: c.x, x: Math.min(9, c.x + 1) })",
+        "({ prev: c.x, x: Math.min(9, c.x + 1), z: 1 })",
+    );
+    assert!(check_source("m.ts", &sneaky, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0131" && x.message.contains("not in `writes`")));
+    let wild = src.replace("Math.min(9, c.x + 1)", "c.x + 1");
+    let d = check_source("m.ts", &wild, &rules);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0131" && x.message.contains("outside 0..9")),
+        "{d:?}"
+    );
+    let undeclared = src.replace(
+        "writes: [\"x\", \"prev\"], fn: step",
+        "writes: [\"x\", \"prev\", \"ghost\"], fn: step",
+    );
+    assert!(check_source("m.ts", &undeclared, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0123" && x.message.contains("ghost")));
+    // the scenario really runs the reducer: a wrong expectation names the step
+    let off = src.replace("{ x: \"2\", prev: \"3\" }", "{ x: \"3\", prev: \"3\" }");
+    assert!(check_source("m.ts", &off, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0140"));
+    // a big domain is sampled and says so
+    let big = src
+        .replace("max: 9 }), prev", "max: 9000 }), prev")
+        .replace("Math.min(9, c.x + 1)", "Math.min(9000, c.x + 1)");
+    let big = big.replace(
+        "prev: t.int({ value: 0, min: 0, max: 9 })",
+        "prev: t.int({ value: 0, min: 0, max: 9000 })",
+    );
+    assert!(
+        check_source("m.ts", &big, &rules)
+            .iter()
+            .any(|x| x.code == "SUI0132"),
+        "{:?}",
+        check_source("m.ts", &big, &rules)
+    );
+}
+
+#[test]
+fn a_derived_int_has_a_proven_range_and_moves_shapes() {
+    // SUI-SPEC-M-DERIVED-INT
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = r#"const place = fn((c: { ax: number; zoom: string }) => Math.floor((c.ax * (c.zoom === "200" ? 200 : c.zoom === "100" ? 100 : 50)) / 100));
+machine({ id: "m", initial: "a",
+  context: { ax: t.int({ value: 20, min: 0, max: 30 }), zoom: t.choice({ value: "200", options: ["50", "100", "200"] }) },
+  derived: { sx: t.derive({ from: ["ax", "zoom"], min: 0, max: 60, fn: place }) },
+  states: { a: {
+    view: stack({ id: "root", gap: space(1), children: [
+      canvas({ id: "cv", width: 100, height: 60, children: [shape({ id: "s", x: { key: "sx" }, y: 10, w: 40, h: 20, fill: "primary" })] }),
+      button({ id: "z", label: "Zoom", onPress: "z" })] }),
+    on: { z: { to: "a", set: { zoom: "50" } } } } } });"#;
+    let d = check_source("m.ts", src, &rules);
+    assert!(d.is_empty(), "{d:?}");
+    // the layout starts where the function says: 20 * 200 / 100 = 40
+    let l = safeui_check::machine_layouts("m.ts", src, &rules);
+    let get = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    assert_eq!(get("s").x - get("cv").x, 40.0);
+    // the function leaves the range it declared
+    let wild = src.replace("min: 0, max: 60, fn", "min: 0, max: 30, fn");
+    assert!(check_source("m.ts", &wild, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0131" && x.message.contains("outside the declared range")));
+    // the declared range is what the canvas proof uses: 0..80 plus a 40 wide shape leaves a 100 wide canvas
+    let loose = src.replace("min: 0, max: 60, fn", "min: 0, max: 80, fn");
+    assert!(
+        check_source("m.ts", &loose, &rules)
+            .iter()
+            .any(|x| x.code == "SUI0160"),
+        "{:?}",
+        check_source("m.ts", &loose, &rules)
+    );
+    // nothing can set it
+    let set = src.replace("set: { zoom: \"50\" }", "set: { sx: 5 }");
+    assert!(check_source("m.ts", &set, &rules)
+        .iter()
+        .any(|x| x.code == "SUI0123" && x.message.contains("sx")));
+}
