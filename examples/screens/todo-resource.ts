@@ -15,7 +15,16 @@ const todoResource = machine({
       load: "load",
       request: { method: "GET", path: "/api/todos" },
       responses: {
-        ok: { status: 200, body: { items: ["Buy milk", "Call Ann", "Pay rent"] } },
+        ok: {
+          status: 200,
+          body: { items: ["Buy milk", "Call Ann", "Pay rent"] },
+          // the screen shows at most 5 rows of 12 columns: the contract says the server keeps to that
+          schema: {
+            type: "object",
+            required: ["items"],
+            properties: { items: { type: "array", maxItems: 5, items: { type: "string", minLength: 1, maxLength: 12 } } },
+          },
+        },
         empty: { status: 200, body: { items: [] } },
         "error.unauthorized": { status: 401, body: { error: "session expired" } },
         "error.network": { status: 503, body: { error: "unavailable" } },

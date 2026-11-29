@@ -2736,7 +2736,12 @@ fn a_request_contract_is_complete_and_generates_msw_handlers() {
         run_ex(&missing)
     );
     // a status that does not fit
-    let wrong = src.replace("ok: { status: 200,", "ok: { status: 500,");
+    let wrong = src.replace(
+        "status: 200,
+          body: { items: [\"Buy milk\"",
+        "status: 500,
+          body: { items: [\"Buy milk\"",
+    );
     assert!(
         run_ex(&wrong).iter().any(|d| d.code == "SUI0146"),
         "{:?}",
@@ -2875,4 +2880,53 @@ fn a_state_over_the_node_budget_is_reported_with_its_cost() {
         "{}",
         f.message
     );
+}
+
+#[test]
+fn a_response_schema_is_validated_with_a_real_json_schema_implementation() {
+    // SUI-SPEC-M-SCHEMA
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/todo-resource.ts");
+    let run_ex = |s: &str| check_source("todo-resource.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // the example breaks the contract it declares (a title longer than the 12 columns the screen has)
+    let long = src.replace(
+        "body: { items: [\"Buy milk\", \"Call Ann\", \"Pay rent\"] }",
+        "body: { items: [\"Buy milk and a very long thing\", \"Call Ann\"] }",
+    );
+    let d = run_ex(&long);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0157" && x.message.contains("outcome `ok`")),
+        "{d:?}"
+    );
+    // more rows than the list can show
+    let many = src.replace(
+        "body: { items: [\"Buy milk\", \"Call Ann\", \"Pay rent\"] }",
+        "body: { items: [\"a\", \"b\", \"c\", \"d\", \"e\", \"f\"] }",
+    );
+    assert!(
+        run_ex(&many).iter().any(|x| x.code == "SUI0157"),
+        "{:?}",
+        run_ex(&many)
+    );
+    // an invalid schema is reported, not ignored
+    let invalid = src.replace(
+        "type: \"object\",\n            required",
+        "type: \"nonsense\",\n            required",
+    );
+    assert!(
+        run_ex(&invalid)
+            .iter()
+            .any(|x| x.code == "SUI0157" && x.message.contains("invalid schema")),
+        "{:?}",
+        run_ex(&invalid)
+    );
+    // the validator itself: a draft 2020-12 keyword and sorted errors
+    let e = safeui_check::schema::validate(
+        r#"{"type":"object","required":["a","b"],"properties":{"n":{"type":"integer","minimum":3}}}"#,
+        r#"{"n":1}"#,
+    );
+    assert_eq!(e.len(), 3, "{e:?}");
+    assert!(e.windows(2).all(|w| w[0] <= w[1]));
 }

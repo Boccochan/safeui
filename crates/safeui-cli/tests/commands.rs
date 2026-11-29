@@ -437,15 +437,35 @@ fn contract_test_compares_a_recording_with_the_declared_responses() {
     assert_eq!(r.status.code(), Some(1));
     let v: serde_json::Value = serde_json::from_slice(&r.stdout).unwrap();
     let text = v["findings"].to_string();
-    assert!(
-        text.contains("body.items is an object but the contract says an array"),
-        "{text}"
-    );
+    assert!(text.contains("is not of type"), "{text}");
     assert!(text.contains("body.error is missing"), "{text}");
     assert!(
         text.contains("declares no response with this status"),
         "{text}"
     );
     assert!(text.contains("no resource declares this request"), "{text}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn contract_test_validates_recorded_bodies_against_the_declared_json_schema() {
+    // SUI-SPEC-M-SCHEMA
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../");
+    let screen = format!("{root}examples/screens/todo-resource.ts");
+    let dir = std::env::temp_dir().join(format!("safeui-schema-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rec = dir.join("rec.json");
+    // the shape of the example holds (an array of strings) but the schema is stricter: a 15 character title
+    std::fs::write(&rec, r#"[{ "request": "GET /api/todos", "status": 200, "body": { "items": ["a title that is too long"] } }]"#).unwrap();
+    let out = std::process::Command::new(env!("CARGO_BIN_EXE_safeui"))
+        .args(["contract-test", rec.to_str().unwrap(), &screen])
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains("schema:") && text.contains("/items/0"),
+        "{text}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }

@@ -422,6 +422,8 @@ pub struct ResourceSpec {
     pub request: Option<(String, String)>,
     /// What the server answers for each outcome: outcome -> (HTTP status, JSON body as canonical text).
     pub responses: BTreeMap<String, (u32, String)>,
+    /// JSON Schema (as canonical JSON text) of the body of an outcome's response (SUI-SPEC-M-SCHEMA).
+    pub schemas: BTreeMap<String, String>,
 }
 
 impl ResourceSpec {
@@ -1382,6 +1384,18 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                             )),
                             Some(_) => return unsupported(at, "`request` is { method, path }"),
                             None => None,
+                        },
+                        schemas: match o.get("responses") {
+                            Some(Value::Obj(_, rs)) => rs
+                                .iter()
+                                .filter_map(|(k, v)| match v {
+                                    Value::Obj(_, r) => {
+                                        r.get("schema").map(|s| (k.clone(), json_of(s)))
+                                    }
+                                    _ => None,
+                                })
+                                .collect(),
+                            _ => BTreeMap::new(),
                         },
                         responses: match o.get("responses") {
                             Some(Value::Obj(_, rs)) => {
