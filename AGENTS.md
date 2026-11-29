@@ -41,7 +41,7 @@ Spec changes, snapshot changes, `needs_review` items, new dependencies, security
 - `npm --prefix packages/ui install` — once, before verify
 
 ## More commands
-- `cargo xtask oracle` — compare predicted layout, the compiled client and computed styles with a real browser, and run the compiled app e2e (needs Edge/Chromium; not part of verify). `SAFEUI_UPDATE_STYLE_BASELINE=1 cargo xtask oracle` rewrites `tools/oracle/style-baseline.json` (a human decision: review the diff)
+- `cargo xtask oracle` — compare predicted layout, the compiled client and computed styles with a real browser, and run the compiled app e2e (needs Edge/Chromium; not part of verify). `SAFEUI_UPDATE_STYLE_BASELINE=1` / `SAFEUI_UPDATE_IMAGE_BASELINE=1` rewrite `tools/oracle/style-baseline.json` / `image-baseline.json` (a human decision: review the diff)
 - `cargo xtask review <before-path> <after-path> --out <dir>` — side-by-side screenshot review page with framed changes
 - `safeui check|explain|rules|rules-check|components|layout|diff|hook|mcp|trust|ledger-template` — see docs/spec/core.yaml for each contract. `safeui check --ledger f.json` applies recorded reviews of `needs_review` findings; `safeui trust <paths>` lists the islands (trusted, unchecked components)
 - `cargo deny check` — dependency policy (CI runs it)

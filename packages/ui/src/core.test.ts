@@ -918,3 +918,13 @@ test("SUI-SPEC-M-ROUTE-NEST: nest prefixes paths and shares settings; children i
   assert.equal(matchRoute(m, "/admin/users", { role: "guest" })?.state, "login");
   assert.equal(matchRoute(m, "/admin/users", { role: "admin" })?.state, "users");
 });
+
+test("SUI-SPEC-M-VISUAL-IMAGE: the image baseline is a sorted map of state -> 16 hex digits, same states as the style baseline", () => {
+  const read = (n: string) => JSON.parse(readFileSync(fileURLToPath(new URL(`../../../tools/oracle/${n}`, import.meta.url)), "utf8")) as Record<string, string>;
+  const img = read("image-baseline.json");
+  const style = read("style-baseline.json");
+  const keys = Object.keys(img);
+  assert.deepEqual(keys, [...keys].sort((x, y) => (x < y ? -1 : 1)));
+  assert.deepEqual(keys, Object.keys(style), "both baselines cover exactly the same states");
+  for (const h of Object.values(img)) assert.match(h, /^[0-9a-f]{16}$/);
+});

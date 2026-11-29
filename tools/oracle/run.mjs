@@ -135,6 +135,47 @@ if (process.env.SAFEUI_UPDATE_STYLE_BASELINE === "1") {
   console.log(`oracle: computed styles of ${Object.keys(styleHashes).length} states compared with the baseline (${diffs} changed)`);
 }
 
+// image baseline (SUI-SPEC-M-VISUAL-IMAGE): a perceptual hash of what every state looks like: the screenshot reduced to an
+// 8x8 grid of brightness, one bit per cell (above or below the mean). Anti-aliasing and font fallbacks move a few bits; a
+// missing, moved or recoloured block moves many. The baseline changes only with a human decision, like the style baseline.
+const IMAGE_TOLERANCE = 6;
+const imageFile = resolve("tools/oracle/image-baseline.json");
+const imageHashes = {};
+for (const st of layout.states) {
+  const m = cache.get(st.file).find((x) => x.id === st.machine);
+  await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
+  const png = (await page.screenshot()).toString("base64");
+  imageHashes[`${st.file}|${st.machine}|${st.state}|${JSON.stringify(st.context ?? {})}`] = await page.evaluate(async (b64) => {
+    const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+    const bmp = await createImageBitmap(new Blob([bytes], { type: "image/png" }));
+    const c = new OffscreenCanvas(8, 8);
+    const g = c.getContext("2d");
+    g.drawImage(bmp, 0, 0, 8, 8);
+    const d = g.getImageData(0, 0, 8, 8).data;
+    const lum = [];
+    for (let i = 0; i < 64; i++) lum.push(0.299 * d[i * 4] + 0.587 * d[i * 4 + 1] + 0.114 * d[i * 4 + 2]);
+    const mean = lum.reduce((x, y) => x + y, 0) / 64;
+    let hex = "";
+    for (let i = 0; i < 64; i += 4) hex += ((lum[i] > mean ? 8 : 0) + (lum[i + 1] > mean ? 4 : 0) + (lum[i + 2] > mean ? 2 : 0) + (lum[i + 3] > mean ? 1 : 0)).toString(16);
+    return hex;
+  }, png);
+}
+const bits = (a, b) => [...a].reduce((n, ch, i) => n + (parseInt(ch, 16) ^ parseInt(b[i], 16)).toString(2).replace(/0/g, "").length, 0);
+if (process.env.SAFEUI_UPDATE_IMAGE_BASELINE === "1") {
+  const sorted = Object.fromEntries(Object.entries(imageHashes).sort(([x], [y]) => (x < y ? -1 : 1)));
+  writeFileSync(imageFile, JSON.stringify(sorted, null, 1) + "\n");
+  console.log(`oracle: image baseline written (${Object.keys(sorted).length} states)`);
+} else if (existsSync(imageFile)) {
+  const base = JSON.parse(readFileSync(imageFile, "utf8"));
+  let moved = 0;
+  for (const [k, h] of Object.entries(imageHashes)) {
+    if (base[k] === undefined) failures.push(`image baseline: new state ${k} (update the baseline after a human review)`);
+    else if (bits(base[k], h) > IMAGE_TOLERANCE) (moved++, failures.push(`image baseline: ${k} looks different (${bits(base[k], h)} of 64 cells changed)`));
+  }
+  for (const k of Object.keys(base)) if (imageHashes[k] === undefined) failures.push(`image baseline: ${k} no longer exists`);
+  console.log(`oracle: images of ${Object.keys(imageHashes).length} states compared with the baseline (${moved} changed beyond ${IMAGE_TOLERANCE} cells)`);
+}
+
 // the compiled client must produce the same rectangles as the reference renderer (SUI-SPEC-M-COMPILE)
 let compiled = 0;
 for (const st of layout.states) {
