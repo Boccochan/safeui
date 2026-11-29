@@ -267,7 +267,11 @@ fn oracle() -> ExitCode {
         &root,
         "compiled app in a browser",
         "node",
-        &["--experimental-strip-types", "--no-warnings", "tools/oracle/e2e.mjs"],
+        &[
+            "--experimental-strip-types",
+            "--no-warnings",
+            "tools/oracle/e2e.mjs",
+        ],
         &mut failures,
     );
     if failures.is_empty() {
