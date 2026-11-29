@@ -1203,6 +1203,24 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             );
         }
     }
+    // SUI0156: the cost of mounting a state is bounded by the nodes of its view (SUI-SPEC-M-BUDGET)
+    if let Some(max) = rules.max_nodes {
+        for (name, s) in &m.states {
+            let mut all = Vec::new();
+            collect_all(&s.view, &mut all);
+            let conds = all.iter().filter(|n| n.when.is_some()).count();
+            if all.len() > max as usize {
+                emit(
+                    "SUI0156",
+                    Severity::Error,
+                    s.view.offset,
+                    format!("state `{name}` mounts {} nodes ({conds} with a `when`), above rules.yaml `max_nodes` {max}", all.len()),
+                    "split the screen into states, use a smaller list `max` or a scroll viewport, or raise `max_nodes` deliberately".into(),
+                    vec![],
+                );
+            }
+        }
+    }
     // SUI0138: a list's length is an int that cannot exceed the number of items the list has (SUI-SPEC-M-LIST).
     for (name, s) in &m.states {
         let mut all = Vec::new();

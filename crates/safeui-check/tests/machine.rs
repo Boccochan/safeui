@@ -2853,3 +2853,26 @@ fn nested_routes_share_their_guard_and_are_checked_as_a_flat_tree() {
         run_ex(&clash)
     );
 }
+
+#[test]
+fn a_state_over_the_node_budget_is_reported_with_its_cost() {
+    // SUI-SPEC-M-BUDGET
+    let mut rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/paged-table.ts");
+    // the table has a list of 8 rows (3 nodes each), a title, an empty message and a button
+    assert!(check_source("paged-table.ts", &src, &rules).is_empty());
+    rules.max_nodes = Some(40);
+    assert!(
+        check_source("paged-table.ts", &src, &rules).is_empty(),
+        "within the budget"
+    );
+    rules.max_nodes = Some(20);
+    let d = check_source("paged-table.ts", &src, &rules);
+    let f = d.iter().find(|x| x.code == "SUI0156").expect("SUI0156");
+    assert!(
+        f.message.contains("state `table` mounts")
+            && f.message.contains("above rules.yaml `max_nodes` 20"),
+        "{}",
+        f.message
+    );
+}

@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0156",
+        title: "a state mounts too many nodes",
+        why: "Mounting a state creates every node of its view once, and every `when` is re-evaluated when its keys change. rules.yaml `max_nodes` bounds that cost; a list's `max` counts in full (every item is a node).",
+        bad: "list({ max: 200, ... }) with max_nodes: 100",
+        good: "max: 50 and a scroll viewport, or a paged list",
+    },
+    Explanation {
         code: "SUI0147",
         title: "a route guard fails or never lets anyone in",
         why: "A route guard is a pure function over the declared values it reads (an environment role, a param). The checker runs it on every combination: it must return a boolean for all of them, and say yes for at least one, or the page can never be shown.",
@@ -449,10 +456,10 @@ mod tests {
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
-            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
