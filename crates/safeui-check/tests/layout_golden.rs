@@ -253,7 +253,7 @@ fn may_cover_other_than_a_list_or_all_is_not_analysable() {
 }
 
 #[test]
-fn const_reference_chains_are_limited_by_the_nesting_depth() {
+fn const_reference_chains_have_no_depth_limit_when_staged() {
     // SUI-SPEC-M-CONST
     let chain = |hops: usize| {
         let mut src = String::from("const c0 = text({ id: \"t\", content: \"x\" });\n");
@@ -267,7 +267,7 @@ fn const_reference_chains_are_limited_by_the_nesting_depth() {
     };
     // Depth counts every nesting level (machine, states, state, view) plus each reference hop.
     assert!(chain(26).is_empty());
-    assert!(has(&chain(27), "SUI0105"));
+    assert!(chain(27).is_empty(), "staging has no nesting-depth limit");
 }
 
 #[test]
@@ -275,7 +275,7 @@ fn unanalysable_machine_without_a_span_is_reported_at_the_call() {
     // SUI-SPEC-M-EXTRACT
     let d = check_source("m.ts", "\n\nmachine(\"x\");", &rules());
     assert_eq!(d.len(), 1);
-    assert_eq!((d[0].location.line, d[0].location.column), (3, 1));
+    assert_eq!((d[0].location.line, d[0].location.column), (3, 9));
 }
 
 #[test]

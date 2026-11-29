@@ -81,10 +81,17 @@ pub const ALL: &[Explanation] = &[
     },
     Explanation {
         code: "SUI0105",
-        title: "needs review: not statically analysable",
-        why: "The checker evaluates literals, top-level consts, pure helper functions (const declarations then return), string/number arithmetic, template literals, ternaries on known booleans, member access on known objects and .map over known arrays. Anything else (if/for statements, other methods, unknown variables, values from outside) it never guesses, so it asks a human instead.",
-        bad: "view: makeView()  // imported or computed at runtime",
-        good: "a pure helper: const makeView = (title) => stack({ ... }); view: makeView(\"x\")",
+        title: "needs review: machine does not match the schema",
+        why: "The file ran, but a machine it declared does not fit the machine schema (a wrong field type, an unsupported value). The checker never guesses what was meant, so it asks a human instead.",
+        bad: "layer({ ..., mayCover: \"some\" })",
+        good: "layer({ ..., mayCover: [\"pay\"] })  // or \"all\"",
+    },
+    Explanation {
+        code: "SUI0130",
+        title: "staging failed",
+        why: "The file is executed in a deterministic sandbox to produce the machines. It threw, ran past the step budget, or used an ambient API (Date, eval, Function, Math.random, Intl, timers) that does not exist while staging.",
+        bad: "const v = makeView();  // makeView is not defined",
+        good: "const makeView = (title) => stack({ ... }); view: makeView(\"x\")",
     },
     Explanation {
         code: "SUI0106",
@@ -271,10 +278,10 @@ mod tests {
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
-            "SUI0127", "SUI0128", "SUI0129", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
