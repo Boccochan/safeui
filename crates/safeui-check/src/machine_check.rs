@@ -263,6 +263,46 @@ fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String,
         Kind::Stack => {
             let inner_w = w - 2.0 * n.padding;
             let inner_h = h - 2.0 * n.padding;
+            if n.scroll {
+                // a fixed viewport: the content is laid out in full, then clipped to the box, so what is
+                // checked later is what can be seen (a child scrolled out of view covers nothing)
+                let mut inner: Vec<(String, Kind, Rect)> = Vec::new();
+                let mut cy = y + n.padding;
+                for c in flow_children(n) {
+                    let cw = if c.fill { inner_w } else { size(c).0 };
+                    layout_node(
+                        c,
+                        x + n.padding + align_offset(&n.align, inner_w, cw),
+                        cy,
+                        c.fill.then_some(cw),
+                        &mut inner,
+                    );
+                    cy += size(c).1 + n.gap;
+                }
+                let (bx0, by0) = (x + n.padding, y + n.padding);
+                let (bx1, by1) = (x + n.padding + inner_w, y + n.padding + inner_h);
+                for (id, k, r) in inner {
+                    let (x0, y0) = (r.x.max(bx0), r.y.max(by0));
+                    let (x1, y1) = ((r.x + r.w).min(bx1), (r.y + r.h).min(by1));
+                    let clipped = if x1 > x0 && y1 > y0 {
+                        Rect {
+                            x: x0,
+                            y: y0,
+                            w: x1 - x0,
+                            h: y1 - y0,
+                        }
+                    } else {
+                        Rect {
+                            x: x0.min(bx1),
+                            y: y0.min(by1),
+                            w: 0.0,
+                            h: 0.0,
+                        }
+                    };
+                    out.push((id, k, clipped));
+                }
+                return;
+            }
             let kids: Vec<&Node> = flow_children(n).collect();
             let used: f64 = kids.iter().map(|c| size(c).1).sum::<f64>()
                 + n.gap * kids.len().saturating_sub(1) as f64;

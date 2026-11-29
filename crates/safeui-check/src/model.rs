@@ -643,6 +643,8 @@ pub struct Node {
     pub fill: bool,
     /// A root stack as tall as the viewport (SUI-SPEC-M-FILL-HEIGHT).
     pub fill_height: bool,
+    /// A stack that is a fixed-height viewport onto taller content (SUI-SPEC-M-SCROLL).
+    pub scroll: bool,
     /// Row main-axis distribution: start (default), center, end or between.
     pub justify: String,
     /// Event an input sends when edited.
@@ -740,6 +742,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         max: None,
         fill: false,
         fill_height: false,
+        scroll: false,
         justify: "start".into(),
         on_input: None,
         bind: None,
@@ -770,6 +773,20 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`fillHeight` is for stacks");
                 }
                 n.fill_height = *b;
+            }
+            if let Some(v) = m.get("scroll") {
+                if kind != Kind::Stack {
+                    return unsupported(at, "`scroll` is for stacks");
+                }
+                let h = number(v, at)?;
+                if h <= 0.0 {
+                    return unsupported(
+                        at,
+                        "`scroll` is the viewport height in px and must be positive",
+                    );
+                }
+                n.scroll = true;
+                n.height = Some(h);
             }
             if let Some(v) = m.get("justify") {
                 n.justify = string(v, at)?;

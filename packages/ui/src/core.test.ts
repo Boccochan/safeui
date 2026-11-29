@@ -508,3 +508,11 @@ test("SUI-SPEC-M-RESOURCE: a resource starts idle", async () => {
   assert.equal(initialContext(m).todos, "idle");
   assert.deepEqual([...RESOURCE_STATES], ["idle", "loading", "empty", "ok", "error", "timeout"]);
 });
+
+test("SUI-SPEC-M-SCROLL: a scroll stack renders a clipping viewport of the declared height", () => {
+  const html = renderToHtml(
+    stack({ id: "v", scroll: 100, gap: space(1), children: [text({ id: "a", content: "A" }), text({ id: "b", content: "B" })] }),
+  );
+  assert.match(html, /data-safeui-scroll[^>]*height:100px;overflow-y:auto/);
+  assert.match(html, /data-safeui-id="a"/);
+});

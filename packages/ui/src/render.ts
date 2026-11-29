@@ -75,6 +75,12 @@ export function renderToHtml(
       // Layers are overlays: emitted after the flow content, outside the flex box.
       const flow = v.children.filter((c) => c.kind !== "layer").map((c) => render(c, v.kind === "row" ? "row" : "stack")).join("");
       const overlays = v.children.filter((c) => c.kind === "layer").map((c) => render(c)).join("");
+      if (v.kind === "stack" && v.scroll !== undefined) {
+        // a block viewport (so children keep their size instead of shrinking) around the flex column
+        const box = `display:block;box-sizing:border-box;${width};height:${v.scroll}px;overflow-y:auto;scrollbar-width:none;padding:${Number(v.padding ?? 0)}px${bg}${ring}${rad}`;
+        const inner = `display:flex;flex-direction:column;align-items:${items};gap:${v.gap}px;width:max-content;min-width:100%`;
+        return `<div ${id} data-safeui-scroll style="${box};anchor-name:${dashed(v.id)}"><div style="${inner}">${flow}</div></div>${overlays}`;
+      }
       return `<div ${id} style="${css};anchor-name:${dashed(v.id)}">${flow}</div>${overlays}`;
     }
     case "text": {

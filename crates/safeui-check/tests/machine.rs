@@ -2124,3 +2124,26 @@ fn failure_kinds_each_need_a_rendering_and_their_own_recovery() {
         "{d:?}"
     );
 }
+
+#[test]
+fn scroll_viewport_clips_its_content_to_the_declared_box() {
+    // SUI-SPEC-M-SCROLL
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/scroll-list.ts");
+    assert!(check_source("scroll-list.ts", &src, &rules).is_empty());
+    let l = safeui_check::machine_layouts("scroll-list.ts", &src, &rules);
+    let get = |id: &str| l[0].nodes.iter().find(|(i, _)| i == id).unwrap().1;
+    // the box is 100px tall whatever it contains
+    assert_eq!(get("viewport").h, 100.0);
+    // the first rows are visible, a row cut by the edge has only its visible part, the rest are clipped away
+    assert_eq!(get("row-1").h, 20.0);
+    assert!(get("row-4").h < 20.0 && get("row-4").h > 0.0);
+    assert_eq!((get("row-12").w, get("row-12").h), (0.0, 0.0));
+    // content below the viewport is placed after the box, not after the 12 rows
+    assert_eq!(get("more").y, get("viewport").y + 100.0 + 12.0);
+    // a non-positive viewport is rejected
+    let bad = src.replace("scroll: 100", "scroll: 0");
+    assert!(check_source("scroll-list.ts", &bad, &rules)
+        .iter()
+        .any(|d| d.code == "SUI0105"));
+}
