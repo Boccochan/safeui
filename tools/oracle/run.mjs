@@ -44,7 +44,25 @@ for (const st of layout.states) {
     checked++;
     const clipped = await page.locator(`[data-safeui-id="${n.id}"]`).first().evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);
     if (clipped) failures.push(`${st.machine}/${st.state}/${n.id}: content wider than its fixed box (text is clipped; pick a shorter label or widen the metric)`);
-    const got = box ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    // what the browser lays out inside a scroll viewport is clipped to it, like the prediction (SUI-SPEC-M-SCROLL)
+    const clip = await page.locator(`[data-safeui-id="${n.id}"]`).first().evaluate((el) => {
+      let r = null;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (!p.hasAttribute("data-safeui-scroll")) continue;
+        const b = p.getBoundingClientRect();
+        const cs = getComputedStyle(p);
+        const pad = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+        const c = { x0: b.left + pad("padding-left"), y0: b.top + pad("padding-top"), x1: b.right - pad("padding-right"), y1: b.bottom - pad("padding-bottom") };
+        r = r ? { x0: Math.max(r.x0, c.x0), y0: Math.max(r.y0, c.y0), x1: Math.min(r.x1, c.x1), y1: Math.min(r.y1, c.y1) } : c;
+      }
+      return r;
+    });
+    let got = box ?? { x: NaN, y: NaN, width: NaN, height: NaN };
+    if (clip && box) {
+      const x0 = Math.max(box.x, clip.x0), y0 = Math.max(box.y, clip.y0);
+      const x1 = Math.min(box.x + box.width, clip.x1), y1 = Math.min(box.y + box.height, clip.y1);
+      got = x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : { x: Math.min(x0, clip.x1), y: Math.min(y0, clip.y1), width: 0, height: 0 };
+    }
     const diffs = [["x", n.x, got.x], ["y", n.y, got.y], ["w", n.w, got.width], ["h", n.h, got.height]]
       .filter(([, want, have]) => !(Math.abs(want - have) <= TOL));
     if (diffs.length) {

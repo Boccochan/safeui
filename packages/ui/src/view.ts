@@ -48,6 +48,8 @@ export type StackView = {
   readonly fill?: boolean;
   /** Root stack only: as tall as the viewport; combine with `justify` to pin children to the bottom (SUI-SPEC-M-FILL-HEIGHT). */
   readonly fillHeight?: boolean;
+  /** A fixed-height viewport (px) onto taller content: children are clipped to it and scroll inside it (SUI-SPEC-M-SCROLL). */
+  readonly scroll?: number;
   /** Vertical distribution of children in a `fillHeight` stack (default start). */
   readonly justify?: "start" | "center" | "end" | "between";
   readonly gap: SpaceToken;
