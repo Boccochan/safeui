@@ -552,3 +552,44 @@ test("SUI-SPEC-M-LIST-RESOURCE: a list with a resource shows items only while it
   assert.deepEqual(v.children[0]?.when, { all: [{ key: "todos", is: "equals", value: "ok" }, { key: "n", is: "atLeast", n: 1 }] });
   assert.deepEqual(v.children[2]?.when, { key: "todos", is: "equals", value: "empty" });
 });
+
+// --- scenarios: the run-time engine agrees with the checker's simulator on the shipped examples ---
+import { readFileSync, readdirSync } from "node:fs";
+import type { Machine } from "./index.ts";
+import { stripTypeScriptTypes } from "node:module";
+import { fileURLToPath } from "node:url";
+
+async function machinesOf(file: string): Promise<Machine<string, string>[]> {
+  const ui = await import("./index.ts");
+  const registry: Machine<string, string>[] = [];
+  const env: Record<string, unknown> = { ...ui, machine: (m: Machine<string, string>) => (registry.push(m), m) };
+  const names = Object.keys(env);
+  new Function(...names, `(function () {\n${stripTypeScriptTypes(readFileSync(file, "utf8"), { mode: "strip" })}\n})();`)(...names.map((n) => env[n]));
+  return registry;
+}
+
+test("SUI-SPEC-M-SCENARIO: every scenario in examples/ passes the run-time engine too", async () => {
+  const { runScenario } = await import("./index.ts");
+  const dir = fileURLToPath(new URL("../../../examples/screens/", import.meta.url));
+  let ran = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts"))) {
+    for (const m of await machinesOf(dir + f)) {
+      for (const sc of m.scenarios ?? []) {
+        const r = runScenario(m, sc);
+        assert.ok(r.ok, `${f} / ${sc.name}: ${r.ok ? "" : `step ${r.step}: ${r.message}`}`);
+        ran++;
+      }
+    }
+  }
+  assert.ok(ran >= 3, `ran ${ran} scenarios`);
+});
+
+test("SUI-SPEC-M-SCENARIO: runScenario reports the failing step", async () => {
+  const { runScenario } = await import("./index.ts");
+  const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/todo-resource.ts", import.meta.url))))[0]!;
+  const bad = { name: "x", steps: [{ press: "load" }, { respond: "todos", as: "ok", with: { count: 2 } }, { expect: { visible: ["todo-2"] } }] };
+  const r = runScenario(m, bad);
+  assert.deepEqual(r.ok ? null : r.step, 3);
+  assert.equal(runScenario(m, { name: "orphan", steps: [{ respond: "todos" }] }).ok, false);
+  assert.equal(runScenario(m, { name: "unhandled", steps: [{ press: "nope" }] }).ok, false);
+});
