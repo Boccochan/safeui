@@ -2581,3 +2581,46 @@ fn controls_need_accessible_names() {
     let silent = run(&view("button({ id: \"b\", label: \"\", onPress: \"go\" })"));
     assert!(silent.iter().any(|d| d.code == "SUI0150"), "{silent:?}");
 }
+
+#[test]
+fn islands_are_trusted_through_a_contract_and_counted() {
+    // SUI-SPEC-M-ISLAND
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/map-island.ts");
+    let run_ex = |s: &str, r: &safeui_rules::Rules| check_source("map-island.ts", s, r);
+    assert!(
+        run_ex(&src, &rules).is_empty(),
+        "{:?}",
+        run_ex(&src, &rules)
+    );
+    // the island is a fixed box: layout uses its declared size
+    let l = safeui_check::machine_layouts("map-island.ts", &src, &rules);
+    let m = l[0].nodes.iter().find(|(i, _)| i == "map").unwrap().1;
+    assert_eq!((m.w, m.h), (280.0, 200.0));
+    // an event nobody handles
+    let lost = src.replace("\"pick-shop\": \"map\", ", "");
+    assert!(
+        run_ex(&lost, &rules).iter().any(|d| d.code == "SUI0152"),
+        "{:?}",
+        run_ex(&lost, &rules)
+    );
+    // trusted on faith: needs_review
+    let untested = src.replace(", tested: \"tests/map.contract.ts\"", "");
+    let d = run_ex(&untested, &rules);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0153" && x.severity == Severity::NeedsReview),
+        "{d:?}"
+    );
+    // a limit on how much of the app is trusted
+    let mut limited = rules.clone();
+    limited.max_islands = Some(0);
+    assert!(run_ex(&src, &limited).iter().any(|d| d.code == "SUI0154"));
+    // the trust report lists it
+    let report = safeui_check::trust_report("map-island.ts", &src);
+    assert_eq!(report.len(), 1);
+    assert_eq!(
+        (report[0].component.as_str(), report[0].tested.as_deref()),
+        ("map", Some("tests/map.contract.ts"))
+    );
+}

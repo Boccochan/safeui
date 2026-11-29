@@ -828,3 +828,10 @@ test("SUI-SPEC-M-A11Y: an input is announced by its label, else its placeholder"
   assert.match(renderToHtml(input({ id: "i", label: "Email", placeholder: "you@x", bind: "k", onInput: "e", cols: 8 })), /aria-label="Email"/);
   assert.match(renderToHtml(input({ id: "i", placeholder: "you@x", bind: "k", onInput: "e", cols: 8 })), /aria-label="you@x"/);
 });
+
+test("SUI-SPEC-M-ISLAND: an island renders a fixed, named box for the host to fill", async () => {
+  const { island } = await import("./index.ts");
+  const html = renderToHtml(island({ id: "m", component: "map", width: 280, height: 200, label: "Map", events: ["pick"] }));
+  assert.match(html, /role="application" aria-label="Map" data-safeui-island="map" data-safeui-island-events="pick"/);
+  assert.match(html, /width:280px;height:200px/);
+});

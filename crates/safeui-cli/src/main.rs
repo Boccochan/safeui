@@ -59,7 +59,7 @@ pub fn load_rules(path: &Path) -> Result<Rules, String> {
 }
 
 fn run(args: Vec<String>) -> Result<u8, String> {
-    let usage = "usage: safeui <check|explain|rules|components|mcp> ...";
+    let usage = "usage: safeui <check|explain|rules|components|trust|mcp> ...";
     let (cmd, rest) = args.split_first().ok_or(usage)?;
     let opts = parse_flags(rest.to_vec())?;
     let rules_path = || opts.rules.clone().ok_or("--rules <file> is required");
@@ -119,6 +119,10 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             println!("{}", serde_json::json!({ "changes": changes }));
             Ok(u8::from(!changes.is_empty()))
         }
+        "trust" => {
+            println!("{}", trust_json(&opts.paths)?);
+            Ok(0)
+        }
         "hook" => hook(&opts),
         "mcp" => {
             let rules = load_rules(&rules_path()?)?;
@@ -167,6 +171,34 @@ fn hook_decision(input: &str, rules: &Rules) -> u8 {
 }
 
 /// Predicted layout as JSON (SUI-SPEC-ORACLE): file -> machine -> state -> node rects.
+/// `safeui trust <paths>`: the islands (trusted, unchecked components) of the app, as deterministic JSON.
+fn trust_json(paths: &[String]) -> Result<String, String> {
+    let mut files = Vec::new();
+    for p in paths {
+        collect(Path::new(p), &mut files);
+    }
+    files.sort();
+    files.dedup();
+    let mut islands = Vec::new();
+    for f in &files {
+        let source =
+            std::fs::read_to_string(f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+        let name = f.to_string_lossy().replace('\\', "/");
+        for i in safeui_check::trust_report(&name, &source) {
+            islands.push(serde_json::json!({
+                "file": name, "machine": i.machine, "state": i.state, "id": i.id,
+                "component": i.component, "role": i.role, "events": i.events, "tested": i.tested
+            }));
+        }
+    }
+    let tested = islands.iter().filter(|i| !i["tested"].is_null()).count();
+    Ok(serde_json::json!({
+        "islands": islands,
+        "summary": { "islands": islands.len(), "with_contract_test": tested, "without_contract_test": islands.len() - tested }
+    })
+    .to_string())
+}
+
 fn layout_json(rules: &Rules, paths: &[String]) -> Result<String, String> {
     let mut files = Vec::new();
     for p in paths {

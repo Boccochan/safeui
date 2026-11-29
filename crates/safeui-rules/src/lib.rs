@@ -29,6 +29,9 @@ pub struct Rules {
     /// Alternative colour sets (dark mode, high contrast); every contrast rule must hold in each (SUI-SPEC-M-THEMES).
     #[serde(default)]
     pub themes: std::collections::BTreeMap<String, ThemeRules>,
+    /// Upper bound on islands per machine (SUI-SPEC-M-ISLAND); unset means no limit.
+    #[serde(default)]
+    pub max_islands: Option<u32>,
     /// Optional palette name -> CSS hex colour used by renderers (SUI-SPEC-RULES-COLORS).
     #[serde(default)]
     pub colors: std::collections::BTreeMap<String, String>,

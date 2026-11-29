@@ -234,7 +234,25 @@ export type IconView = {
   readonly name: IconName;
   readonly label: string;
 };
-export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
+/** An existing component trusted through a declared contract (SUI-SPEC-M-ISLAND): a fixed box the host fills. */
+export type IslandView = {
+  readonly kind: "island";
+  readonly id: string;
+  readonly when?: When;
+  /** What it is, for the trust report ("map", "chart", ...). */
+  readonly component: string;
+  readonly width: number;
+  readonly height: number;
+  /** The accessible name. */
+  readonly label: string;
+  /** ARIA role (default "application"). */
+  readonly role?: string;
+  /** Events it may send; the state that shows it must handle each. */
+  readonly events?: readonly string[];
+  /** Path of the browser contract test; without it the island is only trusted. */
+  readonly tested?: string;
+};
+export type View = IslandView | StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
 /**
@@ -268,6 +286,7 @@ export const list = (
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });
+export const island = (p: Omit<IslandView, "kind">): IslandView => ({ kind: "island", ...p });
 export const image = (p: Omit<ImageView, "kind">): ImageView => ({ kind: "image", ...p });
 export const icon = (p: Omit<IconView, "kind">): IconView => ({ kind: "icon", ...p });
 export const progress = (p: Omit<ProgressView, "kind">): ProgressView => ({ kind: "progress", ...p });

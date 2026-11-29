@@ -14,6 +14,7 @@
     "min_contrast": { "type": "number", "minimum": 1, "maximum": 21, "default": 4.5, "description": "Minimum WCAG contrast ratio for text and button labels." },
     "radius_steps": { "type": "array", "items": { "type": "integer", "minimum": 0 }, "default": [0, 1, 2, 3, 4], "description": "Allowed steps for radius(n); one step = 4px." },
     "colors": { "type": "object", "additionalProperties": { "type": "string", "pattern": "^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$" }, "description": "Palette name -> CSS hex colour used by renderers." },
+    "max_islands": { "type": "integer", "minimum": 0, "description": "Upper bound on islands (unchecked, contract-trusted components) per machine." },
     "themes": {
       "type": "object",
       "description": "Alternative colour sets; every contrast rule must hold in each.",

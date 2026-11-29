@@ -338,6 +338,48 @@ pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_c
         .collect()
 }
 
+/// One island of a file, for the trust report (SUI-SPEC-M-ISLAND).
+#[derive(Debug, Clone, PartialEq)]
+pub struct IslandInfo {
+    pub machine: String,
+    pub state: String,
+    pub id: String,
+    pub component: String,
+    pub role: String,
+    pub events: Vec<String>,
+    pub tested: Option<String>,
+}
+
+/// Every island the file declares, sorted: the part of the app that is trusted rather than verified.
+pub fn trust_report(file: &str, source: &str) -> Vec<IslandInfo> {
+    fn walk(n: &model::Node, f: &mut dyn FnMut(&model::Node)) {
+        f(n);
+        for c in &n.children {
+            walk(c, f);
+        }
+    }
+    let mut out = Vec::new();
+    for m in staged_machines(file, source).unwrap_or_default() {
+        for (state, s) in &m.states {
+            walk(&s.view, &mut |n| {
+                if let Some(i) = &n.island {
+                    out.push(IslandInfo {
+                        machine: m.id.clone(),
+                        state: state.clone(),
+                        id: n.id.clone(),
+                        component: i.component.clone(),
+                        role: i.role.clone(),
+                        events: i.events.clone(),
+                        tested: i.tested.clone(),
+                    });
+                }
+            });
+        }
+    }
+    out.sort_by(|a, b| (&a.machine, &a.state, &a.id).cmp(&(&b.machine, &b.state, &b.id)));
+    out
+}
+
 /// Machines declared by running `source` in the staging sandbox (SUI-SPEC-STAGE).
 pub fn staged_machines(file: &str, source: &str) -> Result<Vec<model::Machine>, stage::StageError> {
     let values = stage::stage(file, source)?;
