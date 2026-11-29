@@ -82,6 +82,9 @@ export type ScenarioStep =
     };
 export type Scenario = { readonly name: string; readonly steps: readonly ScenarioStep[] };
 
+/** A pure function over the values it reads decides whether the route may be shown; otherwise the user goes to `else` (SUI-SPEC-M-ROUTE-GUARD). */
+export type RouteGuard = { readonly reads: readonly string[]; readonly fn: Fn<[Readonly<Record<string, string | number>>], boolean>; readonly else: string };
+
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
@@ -94,7 +97,7 @@ export type Machine<S extends string, E extends string> = {
   /** Keys the environment owns (connectivity, role, feature flags): choices nothing in the app sets (SUI-SPEC-M-ENVIRONMENT). */
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
   /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
-  readonly routes?: readonly ({ readonly path: string; readonly state: string; readonly title?: string } | { readonly path: string; readonly redirect: string })[];
+  readonly routes?: readonly ({ readonly path: string; readonly state: string; readonly title?: string; readonly guard?: RouteGuard } | { readonly path: string; readonly redirect: string })[];
   /** The state an unknown URL shows. */
   readonly notFound?: string;
   /** Deterministic scripts the checker runs against this machine (SUI-SPEC-M-SCENARIO). */

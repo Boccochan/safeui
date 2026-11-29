@@ -114,7 +114,7 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       apply({ state, ctx: withDerived(m, { ...ctx, [key]: value }) });
     },
     go(target) {
-      const hit = matchRoute(m, target);
+      const hit = matchRoute(m, target, ctx);
       if (hit === undefined) return;
       apply({ state: hit.state, ctx: { ...ctx, ...hit.ctx } }, true);
     },

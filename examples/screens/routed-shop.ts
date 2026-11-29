@@ -7,12 +7,18 @@ const routedShop = machine({
     id: t.int({ value: 1, min: 1, max: 20 }),
     tab: t.choice({ value: "new", options: ["new", "sale", "all"] }),
   },
+  environment: { role: choice({ value: "guest", options: ["guest", "member", "admin"] }) },
   routes: [
     { path: "/", state: "home", title: "Shop" },
     { path: "/home", redirect: "/" },
     { path: "/items/:id", state: "detail", title: "Item" },
     { path: "/shop/:tab", state: "tabs", title: "Shop tabs" },
     { path: "/about", state: "about", title: "About us" },
+    { path: "/login", state: "login", title: "Sign in" },
+    {
+      path: "/admin", state: "admin", title: "Admin",
+      guard: { reads: ["role"], fn: fn((c) => c.role === "admin"), else: "/login" },
+    },
   ],
   notFound: "missing",
   states: {
@@ -39,6 +45,14 @@ const routedShop = machine({
     },
     about: {
       view: stack({ id: "root", padding: space(4), gap: space(2), children: [text({ id: "t", content: "About", cols: 5 })] }),
+      on: {},
+    },
+    login: {
+      view: stack({ id: "root", padding: space(4), gap: space(2), children: [text({ id: "t", content: "Please sign in", cols: 14 })] }),
+      on: {},
+    },
+    admin: {
+      view: stack({ id: "root", padding: space(4), gap: space(2), children: [text({ id: "t", content: "Admin area", cols: 10 })] }),
       on: {},
     },
     missing: {

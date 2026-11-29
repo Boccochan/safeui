@@ -858,3 +858,11 @@ test("SUI-SPEC-M-ROUTE-EXTRAS: redirects are followed and titles reach the setTi
   app.dispatch("open");
   assert.deepEqual(titles, ["Item"]);
 });
+
+test("SUI-SPEC-M-ROUTE-GUARD: matchRoute evaluates the guard with the current context and follows else", async () => {
+  const { matchRoute } = await import("./index.ts");
+  const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/routed-shop.ts", import.meta.url))))[0]!;
+  assert.equal(matchRoute(m, "/admin", { role: "guest" })?.state, "login", "a guest is sent to sign in");
+  assert.equal(matchRoute(m, "/admin", { role: "member" })?.state, "login");
+  assert.equal(matchRoute(m, "/admin", { role: "admin" })?.state, "admin");
+});

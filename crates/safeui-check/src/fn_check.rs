@@ -183,6 +183,65 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
     out
 }
 
+/// The inputs a pure function over `keys` is run on: one JSON args array `[{key: value, ...}]` per combination of the
+/// declared domains (ints up to 64 values and choices exhaustively, texts on representative strings; over 4096
+/// combinations a deterministic stride). The bool says the whole domain is covered. `Err(key)` names an undeclared key.
+pub fn domain_inputs(m: &Machine, keys: &[String]) -> Result<(Vec<String>, bool), String> {
+    let mut lists: Vec<(String, Vec<String>)> = Vec::new();
+    let mut exhaustive = true;
+    for from in keys {
+        if let Some(i) = m.ints.get(from) {
+            let (lo, hi) = (i.min.ceil() as i64, i.max.floor() as i64);
+            let vals: Vec<i64> = if hi - lo < 64 {
+                (lo..=hi).collect()
+            } else {
+                exhaustive = false;
+                let mut v = vec![lo, hi, (lo + hi) / 2, i.initial as i64, lo + 1, hi - 1];
+                v.sort_unstable();
+                v.dedup();
+                v
+            };
+            lists.push((from.clone(), vals.iter().map(|v| v.to_string()).collect()));
+        } else if let Some(c) = m.choices.get(from) {
+            lists.push((
+                from.clone(),
+                c.options.iter().map(|o| json_str(o)).collect(),
+            ));
+        } else if m.context.contains_key(from) {
+            exhaustive = false;
+            let max = m.strings.get(from).map_or(20.0, |s| s.max_len).min(64.0) as usize;
+            lists.push((
+                from.clone(),
+                text_samples(max).iter().map(|s| json_str(s)).collect(),
+            ));
+        } else {
+            return Err(from.clone());
+        }
+    }
+    let mut combos: Vec<String> = vec![String::new()];
+    for (key, vals) in &lists {
+        combos = combos
+            .iter()
+            .flat_map(|prefix| {
+                vals.iter().map(move |v| {
+                    let sep = if prefix.is_empty() { "" } else { "," };
+                    format!("{prefix}{sep}{}:{v}", json_str(key))
+                })
+            })
+            .collect();
+        if combos.len() > MAX_INPUTS * 8 {
+            break;
+        }
+    }
+    if combos.len() > MAX_INPUTS {
+        exhaustive = false;
+        let stride = combos.len().div_ceil(MAX_INPUTS);
+        combos = combos.into_iter().step_by(stride).collect();
+    }
+    let inputs: Vec<String> = combos.iter().map(|c| format!("[{{{c}}}]")).collect();
+    Ok((inputs, exhaustive))
+}
+
 fn json_str(s: &str) -> String {
     let mut o = String::from("\"");
     for c in s.chars() {
@@ -239,69 +298,18 @@ pub fn check_derived(
     let keys: Vec<String> = m.derived.keys().cloned().collect();
     for k in keys {
         let spec = m.derived[&k].clone();
-        // the domain of every key the function reads, as JSON values
-        let mut lists: Vec<(String, Vec<String>)> = Vec::new();
-        let mut exhaustive = true;
-        let mut ok = true;
-        for from in &spec.from {
-            if let Some(i) = m.ints.get(from) {
-                let (lo, hi) = (i.min.ceil() as i64, i.max.floor() as i64);
-                let vals: Vec<i64> = if hi - lo < 64 {
-                    (lo..=hi).collect()
-                } else {
-                    exhaustive = false;
-                    let mut v = vec![lo, hi, (lo + hi) / 2, i.initial as i64, lo + 1, hi - 1];
-                    v.sort_unstable();
-                    v.dedup();
-                    v
-                };
-                lists.push((from.clone(), vals.iter().map(|v| v.to_string()).collect()));
-            } else if let Some(c) = m.choices.get(from) {
-                lists.push((
-                    from.clone(),
-                    c.options.iter().map(|o| json_str(o)).collect(),
-                ));
-            } else if m.context.contains_key(from) {
-                exhaustive = false;
-                let max = m.strings.get(from).map_or(20.0, |s| s.max_len).min(64.0) as usize;
-                lists.push((
-                    from.clone(),
-                    text_samples(max).iter().map(|s| json_str(s)).collect(),
-                ));
-            } else {
+        let (inputs, exhaustive) = match domain_inputs(m, &spec.from) {
+            Ok(x) => x,
+            Err(missing) => {
                 diag(
                     "SUI0123",
                     Severity::Error,
-                    format!("derived `{k}` reads `{from}`, which is not declared in `context`"),
+                    format!("derived `{k}` reads `{missing}`, which is not declared in `context`"),
                     "declare the key in `context` (t.int, t.choice or t.text) or remove it from `from`".into(),
                 );
-                ok = false;
+                continue;
             }
-        }
-        if !ok {
-            continue;
-        }
-        let mut combos: Vec<String> = vec![String::new()];
-        for (key, vals) in &lists {
-            combos = combos
-                .iter()
-                .flat_map(|prefix| {
-                    vals.iter().map(move |v| {
-                        let sep = if prefix.is_empty() { "" } else { "," };
-                        format!("{prefix}{sep}{}:{v}", json_str(key))
-                    })
-                })
-                .collect();
-            if combos.len() > MAX_INPUTS * 8 {
-                break;
-            }
-        }
-        if combos.len() > MAX_INPUTS {
-            exhaustive = false;
-            let stride = combos.len().div_ceil(MAX_INPUTS);
-            combos = combos.into_iter().step_by(stride).collect();
-        }
-        let inputs: Vec<String> = combos.iter().map(|c| format!("[{{{c}}}]")).collect();
+        };
         let accept = |_: &str, o: &str| -> Option<String> {
             let v: Option<String> = o
                 .strip_prefix('"')
@@ -397,6 +405,105 @@ pub fn check_derived(
                     help: Some("set the keys it is computed from instead".into()),
                     repro_path: vec![],
                 });
+            }
+        }
+    }
+    out
+}
+
+/// SUI0147 / SUI0148 / SUI0149: route guards are pure functions run over the domain of the keys they read
+/// (SUI-SPEC-M-ROUTE-GUARD). The result must be a boolean; the redirect target must be a declared route; a guard
+/// that never says yes hides its route for ever, one that always says yes does nothing.
+pub fn check_route_guards(
+    file: &str,
+    source: &str,
+    m: &Machine,
+    session: &Session,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let loc = locate(file, source, m.offset);
+    let mut diag = |code: &str, message: String, help: String| {
+        out.push(Diagnostic {
+            code: code.into(),
+            severity: Severity::Error,
+            message,
+            location: loc.clone(),
+            expected: None,
+            found: None,
+            help: Some(help),
+            repro_path: vec![],
+        });
+    };
+    for r in &m.routes {
+        let Some(g) = &r.guard else { continue };
+        if !m.routes.iter().any(|x| x.path == g.otherwise) {
+            diag(
+                "SUI0148",
+                format!(
+                    "the guard of `{}` sends the user to `{}`, which is not a declared route",
+                    r.path, g.otherwise
+                ),
+                "use the exact path of another route (a sign-in page, the home page)".into(),
+            );
+        }
+        if g.otherwise == r.path {
+            diag(
+                "SUI0148",
+                format!(
+                    "the guard of `{}` sends the user back to the same route",
+                    r.path
+                ),
+                "send them to a different page".into(),
+            );
+        }
+        let (inputs, exhaustive) = match domain_inputs(m, &g.reads) {
+            Ok(x) => x,
+            Err(k) => {
+                diag(
+                    "SUI0141",
+                    format!("the guard of `{}` reads `{k}`, which is not declared in `context` or `environment`", r.path),
+                    "declare the key (t.int, t.choice, environment) so its values are known".into(),
+                );
+                continue;
+            }
+        };
+        let accept = |_: &str, o: &str| -> Option<String> {
+            (o != "true" && o != "false")
+                .then(|| "a guard returns a boolean (true or false)".to_string())
+        };
+        let report = session.check_fn(g.fn_id, &inputs, exhaustive, &accept);
+        if let Some(v) = report.violation {
+            diag(
+                "SUI0147",
+                format!(
+                    "the guard of `{}` fails on input {}: {}",
+                    r.path, v.input, v.what
+                ),
+                "make the guard total and return a boolean".into(),
+            );
+            continue;
+        }
+        if exhaustive {
+            let answers: std::collections::BTreeSet<String> = inputs
+                .iter()
+                .filter_map(|i| session.call(g.fn_id, i).ok())
+                .collect();
+            if !answers.contains("true") {
+                diag(
+                    "SUI0147",
+                    format!("the guard of `{}` says no for every value of {}: the page can never be shown", r.path, g.reads.join(", ")),
+                    "fix the guard, or remove the route".into(),
+                );
+            } else if !answers.contains("false") {
+                diag(
+                    "SUI0149",
+                    format!(
+                        "the guard of `{}` says yes for every value of {}: it guards nothing",
+                        r.path,
+                        g.reads.join(", ")
+                    ),
+                    "remove the guard, or fix it so some value is turned away".into(),
+                );
             }
         }
     }
