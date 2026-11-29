@@ -722,3 +722,104 @@ test("SUI-SPEC-M-COMPILE: bound inputs, toggles, selects and progress update fro
     }
   }
 });
+
+// --- app run time (SUI-SPEC-M-APP) ---
+type Rec = { mounts: string[]; updates: string[][] };
+function recorder(): { driver: import("./index.ts").Driver; rec: Rec } {
+  const rec: Rec = { mounts: [], updates: [] };
+  return { rec, driver: { mount: (s) => void rec.mounts.push(s), update: (_c, ch) => void rec.updates.push([...ch]) } };
+}
+function fakeTimers(): { ports: import("./index.ts").Ports; advance(ms: number): void; requests: string[]; urls: string[] } {
+  let now = 0;
+  const timers: { fn: () => void; at: number; id: number; live: boolean }[] = [];
+  const requests: string[] = [];
+  const urls: string[] = [];
+  return {
+    requests,
+    urls,
+    ports: {
+      setTimer: (fn, ms) => { const t = { fn, at: now + ms, id: timers.length, live: true }; timers.push(t); return t; },
+      clearTimer: (h) => void ((h as { live: boolean }).live = false),
+      navigate: (u) => void urls.push(u),
+      request: (r, e) => void requests.push(`${r}:${e}`),
+    },
+    advance(ms) {
+      const end = now + ms;
+      for (;;) {
+        const due = timers.filter((t) => t.live && t.at <= end).sort((a, b) => a.at - b.at || a.id - b.id)[0];
+        if (!due) break;
+        due.live = false;
+        now = due.at;
+        due.fn();
+      }
+      now = end;
+    },
+  };
+}
+
+test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runScenario", async () => {
+  const { createApp, runScenario } = await import("./index.ts");
+  const dir = fileURLToPath(new URL("../../../examples/screens/", import.meta.url));
+  let ran = 0;
+  for (const f of readdirSync(dir).filter((x) => x.endsWith(".ts"))) {
+    for (const m of await machinesOf(dir + f)) {
+      for (const sc of m.scenarios ?? []) {
+        const want = runScenario(m, sc);
+        assert.ok(want.ok);
+        const { driver } = recorder();
+        const tm = fakeTimers();
+        const app = createApp(m, driver, tm.ports);
+        for (const s of sc.steps) {
+          if ("press" in s) app.dispatch(s.press, s.arg);
+          else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
+          else if ("tick" in s) tm.advance(s.tick);
+        }
+        assert.equal(app.state(), want.state, `${f} / ${sc.name}`);
+        const keys = Object.keys(want.ctx);
+        assert.deepEqual(Object.fromEntries(keys.map((k) => [k, app.ctx()[k]])), want.ctx, `${f} / ${sc.name}`);
+        ran++;
+      }
+    }
+  }
+  assert.ok(ran >= 3);
+});
+
+test("SUI-SPEC-M-APP: requests, timers, URL sync and incremental updates go through ports", async () => {
+  const { createApp, resource, t, int } = await import("./index.ts");
+  const m = machine({
+    id: "a",
+    initial: "home",
+    context: { n: int({ value: 0, min: 0, max: 3 }), id: t.int({ value: 1, min: 1, max: 9 }) },
+    resources: { data: resource({ load: "load" }) },
+    routes: [{ path: "/", state: "home" }, { path: "/item/:id", state: "item" }],
+    notFound: "home",
+    states: {
+      home: { view: stack({ id: "r", gap: space(0), children: [] }), on: { load: "home", add: { to: "home", set: { n: "+1" } }, open: "item" } },
+      item: { view: stack({ id: "r", gap: space(0), children: [] }), on: {}, after: { ms: 1000, to: "home" } },
+    },
+  }) as unknown as Machine<string, string>;
+  const { driver, rec } = recorder();
+  const tm = fakeTimers();
+  const app = createApp(m, driver, tm.ports);
+  assert.deepEqual(rec.mounts, ["home"]);
+  app.dispatch("add");
+  assert.deepEqual(rec.updates, [["n"]], "only the changed key is updated");
+  app.dispatch("load");
+  assert.deepEqual(tm.requests, ["data:load"]);
+  assert.equal(app.ctx().data, "loading");
+  app.respond("data", "ok");
+  assert.equal(app.ctx().data, "ok");
+  app.respond("data", "ok");
+  assert.equal(app.ctx().data, "ok", "an answer with no request in flight is ignored");
+  app.dispatch("open");
+  assert.deepEqual(tm.urls, ["/item/1"], "the URL follows the state");
+  tm.advance(999);
+  assert.equal(app.state(), "item");
+  tm.advance(1);
+  assert.equal(app.state(), "home", "the after timeout fires through the timer port");
+  assert.deepEqual(tm.urls, ["/item/1", "/"]);
+  app.go("/item/7");
+  assert.equal(app.state(), "item");
+  assert.equal(app.ctx().id, "7");
+  assert.equal(tm.urls.length, 2, "going to a URL does not push it again");
+});
