@@ -2531,6 +2531,8 @@ struct ContrastCtx<'a> {
     source: &'a str,
     rules: &'a Rules,
     state: &'a str,
+    /// Colour of text that names none.
+    text: String,
     out: Vec<Diagnostic>,
 }
 
@@ -2617,16 +2619,17 @@ impl ContrastCtx<'_> {
 
     /// `bg` is the inherited background; `None` means it was unresolvable (already reported).
     fn walk(&mut self, n: &Node, bg: Option<[u8; 3]>) {
-        use crate::contrast::{DEFAULT_BUTTON_BACKGROUND, DEFAULT_TEXT};
+        use crate::contrast::DEFAULT_BUTTON_BACKGROUND;
+        let default_text = self.text.clone();
         match n.kind {
             Kind::Text => {
-                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                let fg = self.token(n, &n.color, &default_text);
                 if let (Some(fg), Some(bg)) = (fg, bg) {
                     self.measure(n, fg, bg);
                 }
             }
             Kind::Button => {
-                let fg = self.token(n, &n.color, DEFAULT_TEXT);
+                let fg = self.token(n, &n.color, &default_text);
                 let own_bg = self.token(n, &n.background, DEFAULT_BUTTON_BACKGROUND);
                 if let (Some(fg), Some(bg)) = (fg, own_bg) {
                     self.measure(n, fg, bg);
@@ -2654,15 +2657,35 @@ impl ContrastCtx<'_> {
 /// SUI0111/SUI0112: WCAG contrast of text and button labels against their background.
 /// Skipped when rules.colors is empty (no data to compute from).
 pub fn check_contrast(file: &str, source: &str, rules: &Rules, m: &Machine) -> Vec<Diagnostic> {
+    check_contrast_on(
+        file,
+        source,
+        rules,
+        m,
+        crate::contrast::PAGE_BACKGROUND,
+        crate::contrast::DEFAULT_TEXT,
+    )
+}
+
+/// Contrast with a given page background and default text colour (a theme, SUI-SPEC-M-THEMES).
+pub fn check_contrast_on(
+    file: &str,
+    source: &str,
+    rules: &Rules,
+    m: &Machine,
+    page_hex: &str,
+    text_hex: &str,
+) -> Vec<Diagnostic> {
     if rules.colors.is_empty() {
         return vec![];
     }
-    let page = crate::contrast::parse_hex(crate::contrast::PAGE_BACKGROUND);
+    let page = crate::contrast::parse_hex(page_hex);
     let mut ctx = ContrastCtx {
         file,
         source,
         rules,
         state: "",
+        text: text_hex.to_string(),
         out: vec![],
     };
     for (name, s) in &m.states {
