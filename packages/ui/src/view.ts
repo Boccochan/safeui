@@ -230,6 +230,27 @@ export type IconView = {
 export type View = StackView | RowView | TextView | ButtonView | InputView | ToggleView | SelectView | ProgressView | ImageView | IconView | LayerView;
 
 export const stack = (p: Omit<StackView, "kind">): StackView => ({ kind: "stack", ...p });
+/**
+ * A list of at most `max` items whose length is the int `count` in context (SUI-SPEC-M-LIST). The template
+ * `item(i)` is expanded for every index and each item is shown only while `count` is at least i+1; `empty`
+ * is shown while `count` is 0. The checker therefore lays the list out for every count (0, 1, ..., max).
+ */
+export const list = (
+  p: Omit<StackView, "kind" | "children"> & {
+    readonly count: string;
+    readonly max: number;
+    readonly item: (i: number) => View;
+    readonly empty?: View;
+  },
+): StackView => {
+  if (!Number.isInteger(p.max) || p.max < 1 || p.max > 200) throw new Error("list: max must be an integer in 1..=200");
+  const { count, max, item, empty, ...rest } = p;
+  const gate = (v: View, cond: When): View => ({ ...v, when: v.when ? { all: [v.when, cond] } : cond }) as View;
+  const kids: View[] = [];
+  for (let i = 0; i < max; i++) kids.push(gate(item(i), { key: count, is: "atLeast", n: i + 1 }));
+  if (empty) kids.push(gate(empty, { key: count, is: "atMost", n: 0 }));
+  return { kind: "stack", ...rest, children: kids };
+};
 export const row = (p: Omit<RowView, "kind">): RowView => ({ kind: "row", ...p });
 export const text = (p: Omit<TextView, "kind">): TextView => ({ kind: "text", ...p });
 export const button = (p: Omit<ButtonView, "kind">): ButtonView => ({ kind: "button", ...p });

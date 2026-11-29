@@ -28,7 +28,9 @@ function machineOf(file, id) {
     const registry = [];
     const env = { ...ui, machine: (m) => (registry.push(m), m) };
     const names = Object.keys(env);
-    new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
+    new Function(...names, `(function () {
+${stripTypes(readFileSync(file, "utf8"))}
+})();`)(...names.map((n) => env[n]));
     sources.set(file, registry);
   }
   return sources.get(file).find((m) => m.id === id);

@@ -516,3 +516,12 @@ test("SUI-SPEC-M-SCROLL: a scroll stack renders a clipping viewport of the decla
   assert.match(html, /data-safeui-scroll[^>]*height:100px;overflow-y:auto/);
   assert.match(html, /data-safeui-id="a"/);
 });
+
+test("SUI-SPEC-M-LIST: list expands the template and gates each item on count", async () => {
+  const { list } = await import("./index.ts");
+  const v = list({ id: "l", count: "n", max: 3, gap: space(1), item: (i) => text({ id: `i${i}`, content: "x" }), empty: text({ id: "e", content: "none" }) });
+  assert.deepEqual(v.children.map((c) => c.id), ["i0", "i1", "i2", "e"]);
+  assert.deepEqual(v.children[1]?.when, { key: "n", is: "atLeast", n: 2 });
+  assert.deepEqual(v.children[3]?.when, { key: "n", is: "atMost", n: 0 });
+  assert.throws(() => list({ id: "l", count: "n", max: 0, gap: space(1), item: () => text({ id: "x", content: "" }) }));
+});

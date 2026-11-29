@@ -26,7 +26,10 @@ function loadMachines(file) {
   const registry = [];
   const env = { ...ui, machine: (m) => (registry.push(m), m) };
   const names = Object.keys(env);
-  new Function(...names, stripTypes(readFileSync(file, "utf8")))(...names.map((n) => env[n]));
+  // the screen body runs in its own function scope so it may declare names that the library also exports (e.g. `list`)
+  new Function(...names, `(function () {
+${stripTypes(readFileSync(file, "utf8"))}
+})();`)(...names.map((n) => env[n]));
   return registry;
 }
 
