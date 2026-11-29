@@ -12,16 +12,30 @@ pub const SPEC: &str = r#"{
     {"kind": "progress", "props": {"id": "string", "value?": "literal number, 0..max (or bind)", "bind?": "context key of an int({ value, min, max }) within 0..max; the fill follows its value (SUI0122)", "max": "number > 0 (SUI0122)", "cols?": "track width in columns, default 20"}, "layout": "8px per column wide, 12px high"},
     {"kind": "image", "props": {"id": "string", "asset": "name from rules.yaml assets (SUI0128)", "alt": "non-empty alternative text (SUI0129)", "width": "px, 1..2000", "height": "px, 1..2000"}, "layout": "a fixed width x height box"},
     {"kind": "icon", "props": {"id": "string", "name": "search|close|check|menu|star|user|mail|home|settings|plus|minus|arrow-left|arrow-right (SUI0128)", "label": "non-empty accessible name (SUI0129)"}, "layout": "24x24"},
-    {"kind": "layer", "props": {"id": "string", "layer": "name from rules.layers", "place": "top-start|top-end|bottom-start|bottom-end|center", "padding?": "space(step)", "gap?": "space(step)", "background?": "color(name)", "border?": "color(name) outline", "radius?": "radius(step)", "scrim?": "true dims the viewport behind it (modal) and covers everything on purpose", "mayCover?": "ids of base-view nodes it may cover on purpose, or \"all\"", "width?": "px, omit to size to content", "height?": "px, omit to size to content", "children": "View[] laid out as a column inside padding"}, "layout": "overlay placed in the viewport with a 16px margin; not part of the flow; content larger than an explicit size is SUI0108"}
+    {"kind": "layer", "props": {"id": "string", "layer": "name from rules.layers", "place": "top-start|top-end|bottom-start|bottom-end|center", "padding?": "space(step)", "gap?": "space(step)", "background?": "color(name)", "border?": "color(name) outline", "radius?": "radius(step)", "scrim?": "true dims the viewport behind it (modal) and covers everything on purpose", "mayCover?": "ids of base-view nodes it may cover on purpose, or \"all\"", "width?": "px, omit to size to content", "height?": "px, omit to size to content", "children": "View[] laid out as a column inside padding"}, "layout": "overlay placed in the viewport with a 16px margin; not part of the flow; content larger than an explicit size is SUI0108"},
+    {"kind": "island", "props": {"id": "string", "component": "what it is, e.g. map (for the trust report)", "width": "px", "height": "px", "label": "accessible name", "role?": "ARIA role, default application", "events?": "events it may send; the state must handle each (SUI0152)", "tested?": "path of the browser contract test; without it SUI0153 needs_review"}, "layout": "a fixed width x height box like an image; use only for existing components the checker cannot look inside; rules.yaml max_islands bounds them (SUI0154)"}
   ],
   "machine": {
     "shape": "machine({ id, initial, context?: { <key>: \"<initial string>\" }, states: { <name>: { view, on: { <event>: <state> }, after?: { ms, to } } } })",
     "notes": [
       "state ids and node ids are unique per state view, not per machine",
       "after is a declared timeout (no timers exist in the library); its target counts for reachability",
-      "declare views as literals, top-level consts or pure helper functions (const declarations then return; template literals, ternaries on known booleans and .map over known arrays are fine); anything the checker cannot evaluate statically becomes SUI0105"
+      "the file is executed in a deterministic sandbox (no Date, eval, Math.random, network): loops, helpers and array methods are fine; a script that throws is SUI0130"
     ]
   },
+  "features": [
+    "context: { key: \"text\" | int({ value, min, max }) | choice({ value, options }) | t.text({ value, maxLen, narrow? }) }; the t namespace has t.int, t.choice, t.text, t.derive",
+    "set: { key: \"+1\" | \"-1\" | number | \"$arg\" | fn((cur, arg) => next) }: a fn is run by the checker on every (cur, arg) of the declared domain (SUI0131; over 4096 inputs it is sampled: SUI0132)",
+    "derived: { key: t.derive({ from: [keys], options: [...], fn: fn((ctx) => option) }) }: computed values (validation state, tier); every option must be produced (SUI0133); never set",
+    "resources: { name: resource({ load: event, retry?: { max }, concurrency?: latest|cancel|queue|ignore, errors?: { kind: { recover?: event } }, request?: { method, path }, responses?: { outcome: { status, body } } }) }: the environment owns the value (idle|loading|empty|ok|error|timeout, or error.<kind>); every state that shows it must render each (SUI0134), offer a retry button (SUI0136), handle `load` (SUI0135)",
+    "list({ id, count: intKey, max, item: (i) => node, empty?, resource?, gap }): a bounded list; the count int must be 0..max (SUI0138); with resource it shows items while ok and empty while empty",
+    "stack({ scroll: px }): a fixed-height viewport onto taller content; text content from a t.text key needs cols that fit its worst case or overflow: clip|ellipsis",
+    "environment: { key: choice({ value, options }) }: values the environment owns (online, role, flags); scenarios change them, the app cannot set them",
+    "routes: [{ path: \"/items/:id\", state, title? } | { path, redirect }], notFound: state; :params are bounded context keys; URL<->state is proven (SUI0141-0144)",
+    "scenarios: [{ name, steps: [{ press, arg? } | { respond: resource, as: outcome, with? } | { tick: ms } | { environment: {...} } | { expect: { state?, ctx?, visible?, hidden? } }] }]: deterministic scripts the checker runs (SUI0140)",
+    "rules.yaml may list viewports (every screen is checked at each size) and themes (contrast per theme)",
+    "needs_review findings can be recorded in a ledger (`safeui check --ledger f.json`, template from `safeui ledger-template`)"
+  ],
   "when": "any node may set when: { key, is: \"empty\"|\"nonempty\" } or { key, is: \"shorterThan\", n } or { key, is: \"equals\"|\"notEquals\", value } or { key, is: \"differs\"|\"same\", from } on machine context keys; every realisable combination of conditions is checked as its own variant (max 4 conditions, SUI0116)",
   "rules": [
     "every node needs a unique id within its state's view",
@@ -47,7 +61,7 @@ mod tests {
         let ts = include_str!("../../../packages/ui/src/view.ts");
         for k in [
             "stack", "row", "text", "button", "input", "toggle", "select", "progress", "image",
-            "icon", "layer",
+            "icon", "layer", "island",
         ] {
             assert!(kinds.contains(&k), "spec lacks {k}");
             assert!(
@@ -55,6 +69,6 @@ mod tests {
                 "TS lacks {k}"
             );
         }
-        assert_eq!(kinds.len(), 11);
+        assert_eq!(kinds.len(), 12);
     }
 }
