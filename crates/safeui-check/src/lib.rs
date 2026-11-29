@@ -1,11 +1,11 @@
 //! T0/T1 static checks over TypeScript sources (see docs/spec/core.yaml, check rules).
 
 pub mod contrast;
-pub mod eval;
 pub mod explain;
 pub mod machine_check;
 pub mod model;
 pub mod stage;
+pub mod value;
 
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
@@ -257,24 +257,6 @@ fn join_steps(steps: &[u32]) -> String {
         .join(", ")
 }
 
-struct Collector<'p> {
-    consts: model::Env<'p, 'p>,
-    machines: Vec<model::Machine>,
-}
-
-impl<'a> Visit<'a> for Collector<'_> {
-    fn visit_call_expression(&mut self, it: &CallExpression<'a>) {
-        if matches!(&it.callee, Expression::Identifier(c) if c.name == "machine") {
-            if let Ok(m) = model::eval_machine_call(it, &self.consts)
-                .and_then(|v| model::machine_from_value(&v))
-            {
-                self.machines.push(m);
-            }
-        }
-        walk::walk_call_expression(self, it);
-    }
-}
-
 /// Predicted layout of every statically analysable machine in `source` (SUI-SPEC-ORACLE).
 pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_check::StateLayout> {
     staged_machines(file, source)
@@ -282,22 +264,6 @@ pub fn machine_layouts(file: &str, source: &str, rules: &Rules) -> Vec<machine_c
         .iter()
         .flat_map(|m| machine_check::layouts(m, rules))
         .collect()
-}
-
-/// Machines found by evaluating `source` statically (the legacy path, kept until staging replaces it).
-pub fn static_machines(file: &str, source: &str) -> Vec<model::Machine> {
-    let allocator = Allocator::default();
-    let source_type = SourceType::from_path(file).unwrap_or_else(|_| SourceType::ts());
-    let parsed = Parser::new(&allocator, source, source_type).parse();
-    if parsed.diagnostics.has_errors() {
-        return vec![];
-    }
-    let mut c = Collector {
-        consts: model::collect_consts(&parsed.program),
-        machines: vec![],
-    };
-    c.visit_program(&parsed.program);
-    c.machines
 }
 
 /// Machines declared by running `source` in the staging sandbox (SUI-SPEC-STAGE).
