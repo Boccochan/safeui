@@ -213,10 +213,10 @@ export const initialContext = (m: {
   );
 
 /** Pure update: flip a toggle bound to `key` between off ("") and on ("on"). */
-export const applyToggle = (ctx: Context, key: string): Context => ({
-  ...ctx,
-  [key]: (ctx[key] ?? "") === "" ? "on" : "",
-});
+export const applyToggle = (ctx: Context, key: string, m?: Parameters<typeof withDerived>[0]): Context => {
+  const next = { ...ctx, [key]: (ctx[key] ?? "") === "" ? "on" : "" };
+  return m === undefined ? next : withDerived(m, next);
+};
 
 /**
  * Pure update for an input that edits an int (SUI-SPEC-M-WHEN-LOGIC): digits only, clamped to the
@@ -230,11 +230,11 @@ export function applyIntInput<S extends string, E extends string>(
 ): Context {
   const spec = m.context?.[key];
   if (typeof spec !== "object" || spec.kind !== "int" || !/^\d+$/.test(text)) return ctx;
-  return { ...ctx, [key]: String(Math.min(spec.max, Math.max(spec.min, Number(text)))) };
+  return withDerived(m, { ...ctx, [key]: String(Math.min(spec.max, Math.max(spec.min, Number(text)))) });
 }
 
 /** Pure update: an input bound to `key` was edited to `value`. Other keys are untouched. */
-export const applyInput = (ctx: Context, key: string, value: string): Context => ({
-  ...ctx,
-  [key]: value,
-});
+export const applyInput = (ctx: Context, key: string, value: string, m?: Parameters<typeof withDerived>[0]): Context => {
+  const next = { ...ctx, [key]: value };
+  return m === undefined ? next : withDerived(m, next);
+};
