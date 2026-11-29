@@ -66,6 +66,21 @@ export type StateDef<E extends string, S extends string> = {
     | { readonly ms: number; readonly to: S; readonly set?: Readonly<Record<string, string | number>> }
     | { readonly ms: number; readonly branches: readonly Branch<S>[] };
 };
+/** One step of a scenario (SUI-SPEC-M-SCENARIO): what the user or the environment does, or what must hold. */
+export type ScenarioStep =
+  | { readonly press: string; readonly arg?: string | number }
+  | { readonly respond: string; readonly as?: string; readonly with?: Readonly<Record<string, string | number>> }
+  | { readonly tick: number }
+  | {
+      readonly expect: {
+        readonly state?: string;
+        readonly ctx?: Readonly<Record<string, string | number>>;
+        readonly visible?: readonly string[];
+        readonly hidden?: readonly string[];
+      };
+    };
+export type Scenario = { readonly name: string; readonly steps: readonly ScenarioStep[] };
+
 export type Machine<S extends string, E extends string> = {
   readonly id: string;
   readonly initial: S;
@@ -75,6 +90,8 @@ export type Machine<S extends string, E extends string> = {
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   /** Environment-owned states (network, time): every state that shows one must render all of them. */
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  /** Deterministic scripts the checker runs against this machine (SUI-SPEC-M-SCENARIO). */
+  readonly scenarios?: readonly Scenario[];
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 

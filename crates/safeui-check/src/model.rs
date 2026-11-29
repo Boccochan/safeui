@@ -576,6 +576,8 @@ pub struct Machine {
     pub derived: BTreeMap<String, DerivedSpec>,
     /// Resource keys (SUI-SPEC-M-RESOURCE): choices over `ResourceSpec::states` that the environment owns.
     pub resources: BTreeMap<String, ResourceSpec>,
+    /// Scripts of what the user and the environment do, with expectations (SUI-SPEC-M-SCENARIO).
+    pub scenarios: Vec<crate::sim::Scenario>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1314,6 +1316,10 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(_) => return unsupported(at, "`resources` must be an object of resource({ ... })"),
         None => {}
     }
+    let scenarios = match m.get("scenarios") {
+        Some(v) => crate::sim::parse(v, at)?,
+        None => Vec::new(),
+    };
     for st in out.values_mut() {
         widen_texts(&mut st.view, &ints, &choices, &strings);
     }
@@ -1327,6 +1333,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         strings,
         derived,
         resources,
+        scenarios,
         states: out,
     })
 }
