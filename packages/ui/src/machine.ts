@@ -21,14 +21,14 @@ export const t = {
 /** A transition that also updates ints: "+n" / "-n" add, a number assigns, "$arg" stores the pressed button's `arg` (all clamped to min..max). */
 export type Transition<S extends string> = {
   readonly to: S;
-  readonly set?: Readonly<Record<string, string | number>>;
+  readonly set?: Readonly<Record<string, string | number | Fn<[number, string | undefined], number>>>;
 };
 
 /** One branch of a guarded transition: the first whose `if` holds wins; the last has no `if` (SUI-SPEC-M-GUARDS). */
 export type Branch<S extends string> = {
   readonly if?: When;
   readonly to: S;
-  readonly set?: Readonly<Record<string, string | number>>;
+  readonly set?: Readonly<Record<string, string | number | Fn<[number, string | undefined], number>>>;
 };
 
 export type StateDef<E extends string, S extends string> = {
@@ -126,6 +126,12 @@ export function applyEvent<S extends string, E extends string>(
       continue;
     }
     const cur = Number(ctx[key] ?? spec.value);
+    if (typeof op === "object") {
+      // a verified pure function (SUI-SPEC-M-FN-SET): an integer outside the int's range is rejected
+      const r = op.run(cur, arg === undefined ? undefined : String(arg));
+      if (Number.isInteger(r) && r >= spec.min && r <= spec.max) next[key] = String(r);
+      continue;
+    }
     const raw =
       typeof op === "number"
         ? op

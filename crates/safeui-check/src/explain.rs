@@ -87,6 +87,20 @@ pub const ALL: &[Explanation] = &[
         good: "layer({ ..., mayCover: [\"pay\"] })  // or \"all\"",
     },
     Explanation {
+        code: "SUI0131",
+        title: "a set function fails on an input of its domain",
+        why: "`set: { key: fn(...) }` is run by the checker on every (cur, arg) the declared domain allows (cur: the int's range narrowed by `with`; arg: the args of the buttons that send the event). It must not throw, loop, change its input, or return anything but an integer inside the int's range and the target state's `with`. The message names the failing input.",
+        bad: "set: { qty: fn((cur) => cur + 1) }  // fails on [9] when qty is 0..9",
+        good: "set: { qty: fn((cur) => Math.min(9, cur + 1)) }",
+    },
+    Explanation {
+        code: "SUI0132",
+        title: "needs review: function checked on a sample",
+        why: "The domain of the function has more than 4096 inputs, so the checker ran an evenly spaced sample (both ends included), not every input. That is not a proof.",
+        bad: "t.int({ value: 0, min: 0, max: 100000 }) with a set function",
+        good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
+    },
+    Explanation {
         code: "SUI0130",
         title: "staging failed",
         why: "The file is executed in a deterministic sandbox to produce the machines. It threw, ran past the step budget, or used an ambient API (Date, eval, Function, Math.random, Intl, timers) that does not exist while staging.",
@@ -278,10 +292,10 @@ mod tests {
             "SUI0000", "SUI0001", "SUI0002", "SUI0003", "SUI0004", "SUI0100", "SUI0101", "SUI0102",
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
-            "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

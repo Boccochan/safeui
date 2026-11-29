@@ -425,3 +425,23 @@ test("SUI-SPEC-M-FN: fn wraps a pure function for the checker", async () => {
   assert.equal(inc.kind, "fn");
   assert.equal(inc.run(9), 9);
 });
+
+test("SUI-SPEC-M-FN-SET: a set function updates an int and out-of-range results are rejected", async () => {
+  const { t, fn, applyEvent, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { n: t.int({ value: 8, min: 0, max: 9 }) },
+    states: {
+      a: {
+        view: stack({ id: "r", gap: space(0), children: [] }),
+        on: { good: { to: "a", set: { n: fn((cur: number) => cur + 1) } }, wild: { to: "a", set: { n: fn((cur: number) => cur * 100) } } },
+      },
+    },
+  });
+  const c0 = initialContext(m);
+  const c1 = applyEvent(m, "a", c0, "good").ctx;
+  assert.equal(c1.n, "9");
+  assert.equal(applyEvent(m, "a", c1, "good").ctx.n, "9", "10 is outside 0..9: rejected");
+  assert.equal(applyEvent(m, "a", c0, "wild").ctx.n, "8");
+});

@@ -1820,3 +1820,34 @@ fn bounded_text_declares_and_enforces_its_length() {
         assert!(d.iter().any(|x| x.code == "SUI0123"), "{what}: {d:?}");
     }
 }
+
+#[test]
+fn function_reducers_are_run_over_the_declared_domain() {
+    // SUI-SPEC-M-FN-SET
+    let src = |f: &str, range: &str| {
+        format!(
+            "const f = fn({f});\nmachine({{ id: \"m\", initial: \"a\", context: {{ n: t.int({{ value: 0, min: 0, max: {range} }}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [button({{ id: \"b\", label: \"Go\", onPress: \"go\" }})] }}), on: {{ go: {{ to: \"a\", set: {{ n: f }} }} }} }} }} }});"
+        )
+    };
+    // a clamped increment is proven over 0..9
+    let ok = run(&src("(cur: number) => Math.min(9, cur + 1)", "9"));
+    assert!(ok.is_empty(), "{ok:?}");
+    // an unclamped one fails on the last value, with the concrete input
+    let bad = run(&src("(cur: number) => cur + 1", "9"));
+    assert_eq!(codes(&bad), vec!["SUI0131"], "{bad:?}");
+    assert!(bad[0].message.contains("[9,null]"), "{}", bad[0].message);
+    // a throwing function
+    let t = run(&src(
+        "(cur: number) => { if (cur === 3) throw new Error('three'); return cur; }",
+        "9",
+    ));
+    assert!(
+        t.iter()
+            .any(|d| d.code == "SUI0131" && d.message.contains("three")),
+        "{t:?}"
+    );
+    // a domain over 4096 inputs is sampled, so it is needs_review rather than a pass
+    let big = run(&src("(cur: number) => cur", "100000"));
+    assert_eq!(codes(&big), vec!["SUI0132"], "{big:?}");
+    assert_eq!(big[0].severity, Severity::NeedsReview);
+}

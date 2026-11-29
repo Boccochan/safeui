@@ -382,6 +382,10 @@ fn collect_ids(n: &Node, seen: &mut BTreeSet<String>, dup: &mut BTreeSet<String>
     }
 }
 
+pub(crate) fn collect_all_nodes<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
+    collect_all(n, out)
+}
+
 fn collect_all<'n>(n: &'n Node, out: &mut Vec<&'n Node>) {
     out.push(n);
     for c in &n.children {
@@ -1055,7 +1059,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                         "`{key}` is not an int or choice in `context` (ints: {})",
                         m.ints.keys().cloned().collect::<Vec<_>>().join(", ")
                     ))
-                } else if crate::model::parse_op(op).is_none() {
+                } else if !op.starts_with("fn:") && crate::model::parse_op(op).is_none() {
                     Some(format!("`{op}` is not +n, -n or a number"))
                 } else {
                     None
@@ -1234,6 +1238,9 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     }
                     let violation: Option<String> = match inv {
                         Inv::Range(lo, hi) => full(k).and_then(|(smin, smax)| {
+                            if set.get(k).is_some_and(|o| o.starts_with("fn:")) {
+                                return None; // checked by running the function (SUI-SPEC-M-FN-SET)
+                            }
                             let (mut a, mut b) = int_range(name, k)?;
                             // a branch condition `key >= n` / `key < n` narrows the source values
                             if let Some(c) = &cond {
