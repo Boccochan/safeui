@@ -17,8 +17,10 @@ fn codes(d: &[Diagnostic]) -> Vec<&str> {
 }
 
 fn read(rel: &str) -> String {
+    // a Windows checkout has CRLF; the tests edit the sources with LF patterns
     std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../").to_owned() + rel)
         .unwrap()
+        .replace("\r\n", "\n")
 }
 
 #[test]
