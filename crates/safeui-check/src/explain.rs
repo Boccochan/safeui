@@ -122,6 +122,20 @@ pub const ALL: &[Explanation] = &[
         good: "notFound: \"missing\" (a state that says the address is unknown)",
     },
     Explanation {
+        code: "SUI0150",
+        title: "a button without a label",
+        why: "A screen reader announces a button by its label. An empty label means the control exists but says nothing.",
+        bad: "button({ id: \"b\", label: \"\", onPress: \"go\" })",
+        good: "button({ id: \"b\", label: \"Delete\", onPress: \"go\" })",
+    },
+    Explanation {
+        code: "SUI0151",
+        title: "an input without an accessible name",
+        why: "An input needs a name that assistive technology announces. Visible placeholder text disappears when typing, so the input gets a `label` (or at least a placeholder, which is used as the name).",
+        bad: "input({ id: \"email\", bind: \"email\", onInput: \"edit\" })",
+        good: "input({ id: \"email\", label: \"Email\", bind: \"email\", onInput: \"edit\" })",
+    },
+    Explanation {
         code: "SUI0140",
         title: "a scenario fails",
         why: "A scenario is a deterministic script of presses, answers from the environment and elapsed time, with expectations on the state, the context and which nodes are shown. The simulator applies the same rules as the run time; the message names the failing step and the repro path lists the steps so far.",
@@ -370,11 +384,11 @@ mod tests {
             "SUI0103", "SUI0104", "SUI0105", "SUI0106", "SUI0107", "SUI0108", "SUI0109", "SUI0110",
             "SUI0116", "SUI0120", "SUI0121", "SUI0122", "SUI0123", "SUI0124", "SUI0125", "SUI0126",
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
-            "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0141", "SUI0142",
-            "SUI0143", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113",
+            "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0150", "SUI0151",
+            "SUI0141", "SUI0142", "SUI0143", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

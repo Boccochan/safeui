@@ -2560,3 +2560,24 @@ fn contrast_is_checked_in_every_theme() {
         check_source("m.ts", src, &fixed)
     );
 }
+
+#[test]
+fn controls_need_accessible_names() {
+    // SUI-SPEC-M-A11Y
+    let view = |kids: &str| {
+        format!("machine({{ id: \"m\", initial: \"a\", context: {{ k: \"\" }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [{kids}] }}), on: {{ go: \"a\", e: \"a\" }} }} }} }});")
+    };
+    let ok = view("button({ id: \"b\", label: \"Go\", onPress: \"go\" }), input({ id: \"i\", label: \"Email\", bind: \"k\", onInput: \"e\" })");
+    assert!(run(&ok).is_empty(), "{:?}", run(&ok));
+    let placeholder_only =
+        view("input({ id: \"i\", placeholder: \"Email\", bind: \"k\", onInput: \"e\" })");
+    assert!(
+        run(&placeholder_only).is_empty(),
+        "{:?}",
+        run(&placeholder_only)
+    );
+    let unnamed = run(&view("input({ id: \"i\", bind: \"k\", onInput: \"e\" })"));
+    assert!(unnamed.iter().any(|d| d.code == "SUI0151"), "{unnamed:?}");
+    let silent = run(&view("button({ id: \"b\", label: \"\", onPress: \"go\" })"));
+    assert!(silent.iter().any(|d| d.code == "SUI0150"), "{silent:?}");
+}

@@ -168,6 +168,8 @@ export type InputView = {
   /** Show this node only when context[key] is empty or non-empty (SUI-SPEC-M-WHEN). */
   readonly when?: When;
   readonly placeholder?: string;
+  /** The accessible name announced by screen readers (SUI-SPEC-M-A11Y); falls back to the placeholder. */
+  readonly label?: string;
   /** Width in display columns (default 20). */
   readonly cols?: number;
   /** Optional event sent when the value changes; if set, the state's `on` must handle it. */

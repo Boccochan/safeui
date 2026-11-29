@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { button, color, duplicateIds, machine, reachable, renderToHtml, row, space, stack, text, transition } from "./index.ts";
+import { button, color, input, duplicateIds, machine, reachable, renderToHtml, row, space, stack, text, transition } from "./index.ts";
 
 const tree = stack({
   id: "root",
@@ -822,4 +822,9 @@ test("SUI-SPEC-M-APP: requests, timers, URL sync and incremental updates go thro
   assert.equal(app.state(), "item");
   assert.equal(app.ctx().id, "7");
   assert.equal(tm.urls.length, 2, "going to a URL does not push it again");
+});
+
+test("SUI-SPEC-M-A11Y: an input is announced by its label, else its placeholder", () => {
+  assert.match(renderToHtml(input({ id: "i", label: "Email", placeholder: "you@x", bind: "k", onInput: "e", cols: 8 })), /aria-label="Email"/);
+  assert.match(renderToHtml(input({ id: "i", placeholder: "you@x", bind: "k", onInput: "e", cols: 8 })), /aria-label="you@x"/);
 });
