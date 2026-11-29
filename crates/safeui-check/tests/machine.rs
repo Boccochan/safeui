@@ -2768,3 +2768,61 @@ fn a_request_contract_is_complete_and_generates_msw_handlers() {
     assert!(a.contains("\"error.unauthorized\": [401,"), "{a}");
     assert!(!a.contains("timeout"), "timeout has no answer");
 }
+
+#[test]
+fn route_guards_are_run_over_the_values_they_read() {
+    // SUI-SPEC-M-ROUTE-GUARD
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/routed-shop.ts");
+    let run_ex = |s: &str| check_source("routed-shop.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // nobody can ever get in
+    let never = src.replace("c.role === \"admin\"", "c.role === \"owner\"");
+    assert!(
+        run_ex(&never)
+            .iter()
+            .any(|d| d.code == "SUI0147" && d.message.contains("can never be shown")),
+        "{:?}",
+        run_ex(&never)
+    );
+    // a guard that guards nothing
+    let always = src.replace("c.role === \"admin\"", "true");
+    assert!(
+        run_ex(&always).iter().any(|d| d.code == "SUI0149"),
+        "{:?}",
+        run_ex(&always)
+    );
+    // not a boolean
+    let wild = src.replace("c.role === \"admin\"", "c.role");
+    assert!(
+        run_ex(&wild)
+            .iter()
+            .any(|d| d.code == "SUI0147" && d.message.contains("boolean")),
+        "{:?}",
+        run_ex(&wild)
+    );
+    // a redirect that goes nowhere, and back to itself
+    let gone = src.replace("else: \"/login\"", "else: \"/gone\"");
+    assert!(
+        run_ex(&gone).iter().any(|d| d.code == "SUI0148"),
+        "{:?}",
+        run_ex(&gone)
+    );
+    let itself = src.replace("else: \"/login\"", "else: \"/admin\"");
+    assert!(
+        run_ex(&itself)
+            .iter()
+            .any(|d| d.code == "SUI0148" && d.message.contains("same route")),
+        "{:?}",
+        run_ex(&itself)
+    );
+    // a key that is not declared
+    let undeclared = src.replace("reads: [\"role\"]", "reads: [\"clearance\"]");
+    assert!(
+        run_ex(&undeclared)
+            .iter()
+            .any(|d| d.code == "SUI0141" && d.message.contains("clearance")),
+        "{:?}",
+        run_ex(&undeclared)
+    );
+}

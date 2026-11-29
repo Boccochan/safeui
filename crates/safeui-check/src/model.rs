@@ -386,6 +386,15 @@ pub fn json_of(v: &Value) -> String {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct GuardSpec {
+    /// Context keys the guard reads (environment keys such as a role, or the route's own params).
+    pub reads: Vec<String>,
+    pub fn_id: u32,
+    /// Where to go when the guard says no: the path of another route.
+    pub otherwise: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RouteDecl {
     pub path: String,
     /// The state it shows; empty for a redirect.
@@ -394,6 +403,8 @@ pub struct RouteDecl {
     pub redirect: Option<String>,
     /// The page title while the route is shown (1..=60 characters).
     pub title: Option<String>,
+    /// A pure function that decides whether the route may be shown (SUI-SPEC-M-ROUTE-GUARD).
+    pub guard: Option<GuardSpec>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -1502,6 +1513,31 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
                         }
                     },
                     redirect,
+                    guard: match o.get("guard") {
+                        Some(Value::Obj(_, g)) => {
+                            let reads = match g.get("reads") {
+                                Some(Value::Arr(xs)) => xs
+                                    .iter()
+                                    .map(|x| string(x, at))
+                                    .collect::<Result<Vec<_>, _>>()?,
+                                _ => return unsupported(at, "a guard needs `reads: [keys]`"),
+                            };
+                            let fn_id = match g.get("fn") {
+                                Some(Value::Obj(_, f)) => match f.get("id") {
+                                    Some(Value::Num(n)) => *n as u32,
+                                    _ => return unsupported(at, "a guard needs `fn: fn(...)`"),
+                                },
+                                _ => return unsupported(at, "a guard needs `fn: fn(...)`"),
+                            };
+                            Some(GuardSpec {
+                                reads,
+                                fn_id,
+                                otherwise: string(field(g, "else", at)?, at)?,
+                            })
+                        }
+                        Some(_) => return unsupported(at, "`guard` is { reads, fn, else }"),
+                        None => None,
+                    },
                     title: match o.get("title") {
                         Some(v) => Some(string(v, at)?),
                         None => None,

@@ -101,6 +101,27 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0147",
+        title: "a route guard fails or never lets anyone in",
+        why: "A route guard is a pure function over the declared values it reads (an environment role, a param). The checker runs it on every combination: it must return a boolean for all of them, and say yes for at least one, or the page can never be shown.",
+        bad: "guard: { reads: [\"role\"], fn: fn((c) => c.role === \"owner\"), else: \"/login\" } when role has no `owner` option",
+        good: "guard: { reads: [\"role\"], fn: fn((c) => c.role !== \"guest\"), else: \"/login\" }",
+    },
+    Explanation {
+        code: "SUI0148",
+        title: "a guard sends the user nowhere",
+        why: "When a guard says no, the user is redirected to `else`: it must be the exact path of another declared route, not the guarded route itself.",
+        bad: "else: \"/signin\" when no route has that path",
+        good: "else: \"/login\" with { path: \"/login\", state: \"login\" }",
+    },
+    Explanation {
+        code: "SUI0149",
+        title: "a guard that guards nothing",
+        why: "The guard says yes for every value it can read, so it never turns anyone away: dead logic that hides a missing rule.",
+        bad: "fn((c) => true)",
+        good: "remove it, or make it depend on the value that should be turned away",
+    },
+    Explanation {
         code: "SUI0145",
         title: "the request contract of a resource is incomplete",
         why: "A resource that declares `request` must also declare what the server answers for every outcome (ok, empty and each failure kind; timeout and idle have no answer). The same declaration is what the MSW handlers and the contract tests are generated from.",
@@ -428,10 +449,10 @@ mod tests {
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
-            "SUI0146", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113",
+            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

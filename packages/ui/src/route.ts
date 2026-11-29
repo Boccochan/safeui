@@ -1,8 +1,8 @@
 // Spec: SUI-SPEC-M-ROUTE. URLs are a projection of state; the checker proves print/match are inverse over the
 // declared domain (route.rs) and this is the run-time implementation of the same two functions.
-import type { Context, IntSpec, Machine } from "./machine.ts";
+import type { Context, IntSpec, Machine, RouteGuard } from "./machine.ts";
 
-export type Route = { readonly path: string; readonly state?: string; readonly title?: string; readonly redirect?: string };
+export type Route = { readonly path: string; readonly state?: string; readonly title?: string; readonly redirect?: string; readonly guard?: RouteGuard };
 
 const encode = (s: string): string => [...new TextEncoder().encode(s)].map((b) => (/[A-Za-z0-9\-._~]/.test(String.fromCharCode(b)) ? String.fromCharCode(b) : `%${b.toString(16).toUpperCase().padStart(2, "0")}`)).join("");
 const decode = (s: string): string | undefined => {
@@ -34,6 +34,7 @@ export function printRoute(r: Route, ctx: Context): string {
 export function matchRoute(
   m: Machine<string, string>,
   url: string,
+  ctx: Context = {},
   hops = 0,
 ): { readonly state: string; readonly ctx: Context; readonly title?: string } | undefined {
   const path = url.split(/[?#]/)[0] ?? "";
@@ -52,7 +53,12 @@ export function matchRoute(
       });
       if (ok) {
         const route = r as Route;
-        if (route.redirect !== undefined) return hops < 8 ? matchRoute(m, route.redirect, hops + 1) : undefined;
+        if (route.redirect !== undefined) return hops < 8 ? matchRoute(m, route.redirect, ctx, hops + 1) : undefined;
+        if (route.guard !== undefined) {
+          const seen = Object.fromEntries(route.guard.reads.map((k) => [k, vals[k] ?? ctx[k] ?? ""]));
+          const typed = Object.fromEntries(Object.entries(seen).map(([k, v]) => [k, typeof m.context?.[k] === "object" && (m.context[k] as { kind?: string }).kind === "int" ? Number(v) : v]));
+          if (!route.guard.fn.run(typed)) return hops < 8 ? matchRoute(m, route.guard.else, ctx, hops + 1) : undefined;
+        }
         return route.title === undefined ? { state: route.state!, ctx: vals } : { state: route.state!, ctx: vals, title: route.title };
       }
     }
