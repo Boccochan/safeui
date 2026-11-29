@@ -60,10 +60,11 @@ const partKeys = (p: string | ValExpr): string[] =>
 
 type Entry = { readonly id: string; readonly js: string; readonly keys: readonly string[] };
 
+type CanvasBind = { readonly id: string; readonly zoom: string | null; readonly panX: string | null; readonly panY: string | null };
 type ShapeBind = { readonly id: string; readonly keys: readonly (string | null)[]; readonly fillKey: string | null };
 type Bind = { readonly id: string; readonly kind: "input" | "toggle" | "select" | "progress"; readonly key: string; readonly options?: readonly string[]; readonly w?: number; readonly max?: number };
 
-export type Compiled = { readonly js: string; readonly whens: readonly Entry[]; readonly texts: readonly Entry[]; readonly binds: readonly Bind[]; readonly shapes: readonly ShapeBind[] };
+export type Compiled = { readonly js: string; readonly whens: readonly Entry[]; readonly texts: readonly Entry[]; readonly binds: readonly Bind[]; readonly shapes: readonly ShapeBind[]; readonly canvases: readonly CanvasBind[] };
 
 /** Compile the view of one state. Throws `CompileError` for nodes the compiled client does not support. */
 export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
@@ -71,7 +72,13 @@ export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
   const texts: Entry[] = [];
   const binds: Bind[] = [];
   const shapes: ShapeBind[] = [];
+  const canvases: CanvasBind[] = [];
   const strip = (v: View): View => {
+    if (v.kind === "canvas" && (v.zoom || v.panX || v.panY)) canvases.push({ id: v.id, zoom: v.zoom?.key ?? null, panX: v.panX?.key ?? null, panY: v.panY?.key ?? null });
+    if (v.kind === "shape" && v.label !== undefined && typeof v.label !== "string") {
+      const parts = v.label;
+      texts.push({ id: v.id, js: parts.map(partJs).join(" + ") || `""`, keys: [...new Set(parts.flatMap(partKeys))].sort() });
+    }
     if (v.kind === "shape") {
       const k = (d: unknown): string | null => (typeof d === "object" && d !== null ? (d as { key: string }).key : null);
       const sb = { id: v.id, keys: [k(v.x), k(v.y), k(v.w), k(v.h)], fillKey: v.fillBy?.key ?? null };
@@ -89,6 +96,7 @@ export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
       texts.push({ id: v.id, js: parts.map(partJs).join(" + ") || `""`, keys: [...new Set(parts.flatMap(partKeys))].sort() });
       out = { ...(out as typeof v), content: resolveText(parts, {}) } as View;
     }
+    if (v.kind === "shape" && v.label !== undefined && typeof v.label !== "string") out = { ...(out as typeof v), label: resolveText(v.label, {}) } as View;
     if ("children" in out) out = { ...out, children: out.children.map(strip) } as View;
     return out;
   };
@@ -98,6 +106,7 @@ export function compileView(view: View, theme: Theme = defaultTheme): Compiled {
   const bindEntries: Entry[] = [
     ...binds.map((b) => ({ id: b.id, js: "", keys: [b.key] })),
     ...shapes.map((s) => ({ id: s.id, js: "", keys: [...s.keys.filter((x): x is string => x !== null), ...(s.fillKey ? [s.fillKey] : [])] })),
+    ...canvases.map((c) => ({ id: c.id, js: "", keys: [c.zoom, c.panX, c.panY].filter((x): x is string => x !== null) })),
   ];
   for (const e of [...whens, ...texts, ...bindEntries]) for (const k of e.keys) (byKey.get(k) ?? byKey.set(k, new Set()).get(k)!).add(e.id);
   const deps = Object.fromEntries([...byKey.entries()].sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, ids]) => [k, [...ids].sort()]));
@@ -112,6 +121,7 @@ const TEXT = [
 ${fnList(texts)}
 ];
 const BIND = ${JSON.stringify(binds.map((b) => [b.id, b.kind, b.key, b.options ?? null, b.w ?? null, b.max ?? null]))};
+const CANVASES = ${JSON.stringify(canvases.map((c) => [c.id, c.zoom, c.panX, c.panY]))};
 const SHAPES = ${JSON.stringify(shapes.map((s) => [s.id, s.keys, s.fillKey]))};
 const THEME = ${JSON.stringify(theme)};
 const ON = ${q(theme.primary ?? "primary")};
@@ -124,11 +134,19 @@ export function mount(root, ctx) {
   const w = WHEN.map(([id, f, keys]) => { const el = find(id); return { el, f, keys, d: el.style.display }; });
   const t = TEXT.map(([id, f, keys]) => ({ el: find(id), f, keys }));
   const b = BIND.map(([id, kind, key, options, pw, max]) => ({ el: find(id), kind, key, options, pw, max }));
+  const cv = CANVASES.map(([id, zoom, panX, panY]) => ({ el: find(id), zoom, panX, panY }));
   const sh = SHAPES.map(([id, keys, fillKey]) => ({ el: find(id), keys, fillKey }));
   const hit = (keys, changed) => changed === undefined || keys.some((k) => changed.includes(k));
   const update = (c, changed) => {
     for (const x of w) if (hit(x.keys, changed)) x.el.style.display = x.f(c) ? x.d : "none";
     for (const x of t) if (hit(x.keys, changed)) x.el.textContent = x.f(c);
+    for (const x of cv) {
+      if (!hit([x.zoom, x.panX, x.panY].filter((k) => k !== null), changed)) continue;
+      const z = (x.zoom === null ? 100 : Number(c[x.zoom] ?? 100)) / 100;
+      const px = x.panX === null ? 0 : Number(c[x.panX] ?? 0);
+      const py = x.panY === null ? 0 : Number(c[x.panY] ?? 0);
+      x.el.firstChild.style.transform = "translate(" + (-px * z) + "px," + (-py * z) + "px) scale(" + z + ")";
+    }
     for (const x of sh) {
       const used = [...x.keys.filter((k) => k !== null), ...(x.fillKey ? [x.fillKey] : [])];
       if (!hit(used, changed)) continue;
@@ -165,7 +183,7 @@ export function mount(root, ctx) {
   return { update };
 }
 `;
-  return { js, whens, texts, binds, shapes };
+  return { js, whens, texts, binds, shapes, canvases };
 }
 
 /** FNV-1a hash of the compiled text: the determinism gate compiles twice and compares. */

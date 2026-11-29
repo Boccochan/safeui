@@ -190,22 +190,28 @@ export function domDriver(
     }
   });
   // dragging a shape moves its x and y int keys with the pointer (clamped to their declared ranges by the app)
-  let drag: { el: El & { setPointerCapture?(id: number): void }; xKey: string; yKey: string; x0: number; y0: number; px: number; py: number } | undefined;
+  let drag: { el: El & { setPointerCapture?(id: number): void }; xKey: string | undefined; yKey: string | undefined; scale: number; x0: number; y0: number; px: number; py: number } | undefined;
   root.addEventListener("pointerdown", (e) => {
     const el = hit(e, "[data-safeui-drag]");
     if (!el) return;
     const ev = e as { clientX: number; clientY: number; pointerId?: number };
-    const xKey = el.getAttribute("data-safeui-x")!;
-    const yKey = el.getAttribute("data-safeui-y")!;
+    const xKey = el.getAttribute("data-safeui-x") ?? undefined;
+    const yKey = el.getAttribute("data-safeui-y") ?? undefined;
     const c = app().ctx();
-    drag = { el, xKey, yKey, x0: Number(c[xKey] ?? 0), y0: Number(c[yKey] ?? 0), px: ev.clientX, py: ev.clientY };
+    // inside a zoomed canvas one screen pixel is 100/zoom content units
+    const zoomKey = (el as { closest(s: string): { getAttribute(k: string): string | null } | null }).closest("[data-safeui-zoom]")?.getAttribute("data-safeui-zoom");
+    const scale = zoomKey ? Math.max(0.01, Number(c[zoomKey] ?? 100) / 100) : 1;
+    const unit = Number(el.getAttribute("data-safeui-unit") ?? 1) || 1;
+    drag = { el, xKey, yKey, x0: Number(c[xKey ?? ""] ?? 0), y0: Number(c[yKey ?? ""] ?? 0), px: ev.clientX, py: ev.clientY, scale: scale * unit };
+    const grab = el.getAttribute("data-safeui-on-grab");
+    if (grab) app().dispatch(grab, el.getAttribute("data-safeui-arg") ?? undefined);
     (el as { setPointerCapture?(id: number): void }).setPointerCapture?.(ev.pointerId ?? 0);
   });
   root.addEventListener("pointermove", (e) => {
     if (!drag) return;
     const ev = e as { clientX: number; clientY: number };
-    app().input(drag.xKey, String(Math.round(drag.x0 + ev.clientX - drag.px)));
-    app().input(drag.yKey, String(Math.round(drag.y0 + ev.clientY - drag.py)));
+    if (drag.xKey !== undefined) app().input(drag.xKey, String(Math.round(drag.x0 + (ev.clientX - drag.px) / drag.scale)));
+    if (drag.yKey !== undefined) app().input(drag.yKey, String(Math.round(drag.y0 + (ev.clientY - drag.py) / drag.scale)));
   });
   const endDrag = (): void => {
     if (!drag) return;

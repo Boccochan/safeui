@@ -774,6 +774,7 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
           if ("press" in s) app.dispatch(s.press, s.arg);
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
           else if ("tick" in s) tm.advance(s.tick);
+          else if ("key" in s) app.key(s.key);
           else if ("environment" in s) for (const [k, v] of Object.entries(s.environment)) app.environment(k, v);
         }
         assert.equal(app.state(), want.state, `${f} / ${sc.name}`);
@@ -1013,4 +1014,24 @@ test("SUI-SPEC-M-KEYS: chords normalise like the checker's, scenarios and the ap
   assert.equal(app.key("ctrl+z"), true);
   assert.equal(app.key("ctrl+q"), false);
   assert.equal(app.ctx().n, "1");
+});
+
+test("SUI-SPEC-M-CANVAS-VIEW: zoom and pan transform the content, groups nest, each repeats", async () => {
+  const { canvas, shape, each, compileView } = await import("./index.ts");
+  const view = canvas({
+    id: "c", width: 100, height: 80, contentWidth: 400, contentHeight: 300, zoom: { key: "z" }, panX: { key: "px" }, panY: { key: "py" },
+    children: [
+      shape({ id: "g", form: "group", x: 10, y: 10, w: 50, h: 30, fill: color("success"), children: [shape({ id: "in", x: 4, y: 4, w: 10, h: 10, fill: color("white") })] }),
+      ...each({ count: "n", max: 3, item: (i) => shape({ id: `s${i}`, x: i * 10, y: 0, w: 8, h: 8, fill: color("warning") }) }),
+    ],
+  });
+  const html = renderToHtml(view, undefined, { z: "200", px: "10", py: "0", n: "2" });
+  assert.match(html, /data-safeui-zoom="z"/);
+  assert.match(html, /transform:translate\(-20px,0px\) scale\(2\)/);
+  assert.match(html, /width:400px;height:300px/);
+  assert.ok(html.includes('data-safeui-id="in"'), "the group's child is inside the group");
+  assert.ok(html.includes('data-safeui-id="s1"') && !html.includes('data-safeui-id="s2"'), "each shows only `count` items");
+  const c = compileView(view);
+  assert.ok(c.canvases.length === 1 && c.canvases[0]!.zoom === "z");
+  assert.ok(c.js.includes("scale("), "the compiled client moves the transform in place");
 });

@@ -358,29 +358,58 @@ fn layout_node(n: &Node, x: f64, y: f64, fw: Option<f64>, out: &mut Vec<(String,
         }
         Kind::Canvas => {
             // shapes sit at explicit positions inside the box; what leaves the box is clipped away
-            for c in n.children.iter().filter(|c| c.kind == Kind::Shape) {
-                let (sx, sy, sw, sh) = c.shape_rect.unwrap_or((0.0, 0.0, 0.0, 0.0));
-                let (x0, y0) = ((x + sx).max(x), (y + sy).max(y));
-                let (x1, y1) = ((x + sx + sw).min(x + w), (y + sy + sh).min(y + h));
-                let r = if x1 > x0 && y1 > y0 {
-                    Rect {
-                        x: x0,
-                        y: y0,
-                        w: x1 - x0,
-                        h: y1 - y0,
-                    }
-                } else {
-                    Rect {
-                        x: x0.min(x + w),
-                        y: y0.min(y + h),
-                        w: 0.0,
-                        h: 0.0,
-                    }
-                };
-                out.push((c.id.clone(), c.kind.clone(), r));
-            }
+            // the window shows the content at the initial zoom and pan; positions are laid out in window pixels
+            let (zoom, panx, pany) = n
+                .canvas_view
+                .as_ref()
+                .map_or((1.0, 0.0, 0.0), |c| (c.zoom0 / 100.0, c.pan0.0, c.pan0.1));
+            place_shapes(
+                &n.children,
+                (x, y),
+                (x, y, x + w, y + h),
+                (zoom, panx, pany),
+                out,
+            );
         }
         _ => {}
+    }
+}
+
+/// Place shapes at `origin + (x, y)`, clipped to `clip` (x0, y0, x1, y1); a group places its children relative to itself
+/// and clips them to its own visible part.
+fn place_shapes(
+    children: &[Node],
+    origin: (f64, f64),
+    clip: (f64, f64, f64, f64),
+    (zoom, panx, pany): (f64, f64, f64),
+    out: &mut Vec<(String, Kind, Rect)>,
+) {
+    for c in children.iter().filter(|c| c.kind == Kind::Shape) {
+        let (sx, sy, sw, sh) = c.shape_rect.unwrap_or((0.0, 0.0, 0.0, 0.0));
+        let (sx, sy, sw, sh) = ((sx - panx) * zoom, (sy - pany) * zoom, sw * zoom, sh * zoom);
+        let (ax, ay) = (origin.0 + sx, origin.1 + sy);
+        let (x0, y0) = (ax.max(clip.0), ay.max(clip.1));
+        let (x1, y1) = ((ax + sw).min(clip.2), (ay + sh).min(clip.3));
+        let r = if x1 > x0 && y1 > y0 {
+            Rect {
+                x: x0,
+                y: y0,
+                w: x1 - x0,
+                h: y1 - y0,
+            }
+        } else {
+            Rect {
+                x: x0.min(clip.2),
+                y: y0.min(clip.3),
+                w: 0.0,
+                h: 0.0,
+            }
+        };
+        out.push((c.id.clone(), c.kind.clone(), r));
+        if !c.children.is_empty() {
+            let inner = (r.x, r.y, r.x + r.w, r.y + r.h);
+            place_shapes(&c.children, (ax, ay), inner, (zoom, 0.0, 0.0), out);
+        }
     }
 }
 
@@ -1257,11 +1286,16 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
-        let in_canvas: BTreeSet<&str> = all
-            .iter()
-            .filter(|n| n.kind == Kind::Canvas)
-            .flat_map(|n| n.children.iter().map(|c| c.id.as_str()))
-            .collect();
+        fn shape_ids<'a>(n: &'a Node, out: &mut BTreeSet<&'a str>) {
+            for c in n.children.iter().filter(|c| c.kind == Kind::Shape) {
+                out.insert(c.id.as_str());
+                shape_ids(c, out);
+            }
+        }
+        let mut in_canvas: BTreeSet<&str> = BTreeSet::new();
+        for cv in all.iter().filter(|n| n.kind == Kind::Canvas) {
+            shape_ids(cv, &mut in_canvas);
+        }
         for n in &all {
             if n.kind == Kind::Shape && !in_canvas.contains(n.id.as_str()) {
                 emit(
@@ -1277,6 +1311,7 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             for ev in [
                 Some(&n.on_press).filter(|e| !e.is_empty()),
                 sp.on_moved.as_ref(),
+                sp.on_grab.as_ref(),
             ]
             .into_iter()
             .flatten()
@@ -1319,23 +1354,36 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                     }
                 }
             }
-            if sp.draggable
-                && !(matches!(sp.x, crate::model::Dim::Key(_))
-                    && matches!(sp.y, crate::model::Dim::Key(_)))
-            {
-                emit(
-                    "SUI0160",
-                    Severity::Error,
-                    n.offset,
-                    format!("shape `{}` is draggable, but its x and y are not both int keys, so there is nothing to move", n.id),
-                    "write x: { key: \"ax\" }, y: { key: \"ay\" } with ints declared in `context`".into(),
-                    vec![],
-                );
+            if sp.draggable {
+                if sp.drag_x.is_none() && sp.drag_y.is_none() {
+                    emit(
+                        "SUI0160",
+                        Severity::Error,
+                        n.offset,
+                        format!("shape `{}` is draggable, but there is no int key to move (its x and y are not int keys and `draggable` names none)", n.id),
+                        "write x: { key: \"ax\" }, y: { key: \"ay\" } with ints declared in `context`, or draggable: { x: \"key\", y: \"key\" } to move other ints (a resize handle)".into(),
+                        vec![],
+                    );
+                }
+                for k in sp.drag_x.iter().chain(sp.drag_y.iter()) {
+                    if !m.ints.contains_key(k) || m.derived.contains_key(k) {
+                        emit(
+                            "SUI0160",
+                            Severity::Error,
+                            n.offset,
+                            format!("shape `{}` drags `{k}`, which is not an int the pointer can set (declare it with t.int; a derived int is computed)", n.id),
+                            "drag plain t.int keys; show derived values with other shapes".into(),
+                            vec![],
+                        );
+                    }
+                }
             }
         }
-        for cv in all.iter().filter(|n| n.kind == Kind::Canvas) {
-            let (cw, ch) = (cv.width.unwrap_or(0.0), cv.height.unwrap_or(0.0));
-            for c in cv.children.iter().filter(|c| c.kind == Kind::Shape) {
+        // the proof is the same at every level: a child stays inside its container for every value of its keys; a
+        // group's container size is the smallest its own w and h can be
+        type Emit<'a> = dyn FnMut(&str, Severity, u32, String, String, Vec<String>) + 'a;
+        fn prove(m: &Machine, name: &str, container: &Node, (cw, ch): (f64, f64), emit: &mut Emit) {
+            for c in container.children.iter().filter(|c| c.kind == Kind::Shape) {
                 let Some(sp) = &c.shape else { continue };
                 let mut range = |d: &crate::model::Dim, what: &str| -> Option<(f64, f64)> {
                     match d {
@@ -1371,12 +1419,55 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                             Severity::Error,
                             c.offset,
                             format!(
-                                "shape `{}` in canvas `{}` (state `{name}`) can leave the canvas: {axis} is {lo}..{hi} and its size up to {sh}, but the canvas is {limit} wide in {axis}",
-                                c.id, cv.id
+                                "shape `{}` in `{}` (state `{name}`) can leave it: {axis} is {lo}..{hi} and its size up to {sh}, but the container is {limit} wide in {axis}",
+                                c.id, container.id
                             ),
-                            format!("narrow the int range of the {axis} key to 0..{} (canvas size minus the shape's size), or shrink the shape", limit - sh),
+                            format!("narrow the int range of the {axis} key to 0..{} (container size minus the shape's size), or shrink the shape", limit - sh),
                             vec![],
                         );
+                    }
+                }
+                if !c.children.is_empty() {
+                    prove(m, name, c, (w.0, h.0), emit);
+                }
+            }
+        }
+        for cv in all.iter().filter(|n| n.kind == Kind::Canvas) {
+            let content = cv
+                .canvas_view
+                .as_ref()
+                .map_or((cv.width.unwrap_or(0.0), cv.height.unwrap_or(0.0)), |v| {
+                    (v.content_w, v.content_h)
+                });
+            prove(m, name, cv, content, &mut emit);
+            // zoom and pan keys are plain ints with sane ranges
+            if let Some(v) = &cv.canvas_view {
+                if let Some(z) = &v.zoom {
+                    match m.ints.get(z) {
+                        Some(i) if i.min >= 10.0 => {}
+                        _ => emit(
+                            "SUI0165",
+                            Severity::Error,
+                            cv.offset,
+                            format!("canvas `{}`: zoom is bound to `{z}`, which must be a t.int in percent with min >= 10", cv.id),
+                            "declare zoom: t.int({ value: 100, min: 25, max: 400 })".into(),
+                            vec![],
+                        ),
+                    }
+                }
+                for (k, content_size) in [(&v.pan_x, v.content_w), (&v.pan_y, v.content_h)] {
+                    if let Some(k) = k {
+                        match m.ints.get(k) {
+                            Some(i) if i.min >= 0.0 && i.max <= content_size => {}
+                            _ => emit(
+                                "SUI0165",
+                                Severity::Error,
+                                cv.offset,
+                                format!("canvas `{}`: pan is bound to `{k}`, which must be a t.int within 0..{content_size} (the content size)", cv.id),
+                                format!("declare {k}: t.int({{ value: 0, min: 0, max: {content_size} }})"),
+                                vec![],
+                            ),
+                        }
                     }
                 }
             }
@@ -1427,8 +1518,13 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
     for (name, s) in &m.states {
         let mut all = Vec::new();
         collect_all(&s.view, &mut all);
+        let mut reported: BTreeSet<(String, u64)> = BTreeSet::new();
         for n in all {
             let Some((key, max)) = &n.list else { continue };
+            // every item of an `each` carries the marker: report a count once
+            if !reported.insert((key.clone(), *max as u64)) {
+                continue;
+            }
             let problem = match m.ints.get(key) {
                 None => Some(format!("`{key}` is not an int declared in `context`")),
                 Some(i) if i.min < 0.0 => Some(format!("`{key}` can be negative (min {})", i.min)),

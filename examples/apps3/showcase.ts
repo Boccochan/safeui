@@ -20,9 +20,9 @@ const nav = (current) =>
   row({
     id: "nav", gap: space(2),
     children: [
-      button({ id: "go-home", label: "Shop", onPress: "to-home", compact: true }),
-      button({ id: "go-cart", label: "Cart", onPress: "to-cart", compact: true }),
-      button({ id: "go-about", label: "About", onPress: "to-about", compact: true }),
+      button({ id: "go-home", label: "Shop", onPress: "to-home", size: "compact" }),
+      button({ id: "go-cart", label: "Cart", onPress: "to-cart", size: "compact" }),
+      button({ id: "go-about", label: "About", onPress: "to-about", size: "compact" }),
     ].filter((b) => b.id !== `go-${current}`),
   });
 

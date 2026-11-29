@@ -85,6 +85,15 @@ pub fn refresh_shapes(m: &mut Machine) {
 
 /// Resolve every shape's rectangle at the initial values of the int keys it is bound to.
 fn resolve_shapes(n: &mut Node, ints: &BTreeMap<String, IntSpec>) {
+    if let Some(cv) = &mut n.canvas_view {
+        let init = |k: &Option<String>, d: f64| {
+            k.as_ref()
+                .and_then(|k| ints.get(k))
+                .map_or(d, |i| i.initial)
+        };
+        cv.zoom0 = init(&cv.zoom, 100.0);
+        cv.pan0 = (init(&cv.pan_x, 0.0), init(&cv.pan_y, 0.0));
+    }
     if let Some(s) = &n.shape {
         let at = |d: &Dim| match d {
             Dim::Const(v) => *v,
@@ -365,6 +374,20 @@ fn widen_texts(
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
 #[derive(Debug, Clone, PartialEq)]
+pub struct CanvasView {
+    /// The size of the content (the space shapes live in); the node's own width and height are the window onto it.
+    pub content_w: f64,
+    pub content_h: f64,
+    /// Int keys: zoom in percent, and the content point shown at the window's top-left corner.
+    pub zoom: Option<String>,
+    pub pan_x: Option<String>,
+    pub pan_y: Option<String>,
+    /// The initial zoom (percent) and pan, resolved from the ints (layouts start there).
+    pub zoom0: f64,
+    pub pan0: (f64, f64),
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub enum Dim {
     Const(f64),
     /// An int key of the context: the value moves with the context (dragging, a property panel).
@@ -385,6 +408,13 @@ pub struct ShapeSpec {
     pub fill_by: Option<String>,
     /// The user can drag it: x and y are int keys and move with the pointer.
     pub draggable: bool,
+    /// The int keys the pointer moves while dragging (default: the shape's own x and y keys).
+    pub drag_x: Option<String>,
+    pub drag_y: Option<String>,
+    /// Pixels per step of the dragged int keys (snap to a grid); default 1.
+    pub drag_unit: f64,
+    /// Event sent when a drag starts (the pointer goes down on the shape).
+    pub on_grab: Option<String>,
     /// Event sent when a drag ends.
     pub on_moved: Option<String>,
 }
@@ -930,6 +960,8 @@ pub struct Node {
     pub shape: Option<ShapeSpec>,
     /// A shape's (x, y, w, h) at the initial values of the keys it is bound to.
     pub shape_rect: Option<(f64, f64, f64, f64)>,
+    /// A canvas whose content is bigger than its window and can be zoomed and panned (SUI-SPEC-M-CANVAS-VIEW).
+    pub canvas_view: Option<CanvasView>,
     /// What a text does when data is wider than its `cols`: "clip" or "ellipsis" (SUI-SPEC-M-TEXT-POLICY).
     pub overflow: Option<String>,
     /// The text shows a bounded `t.text` value, laid out at its worst case.
@@ -979,6 +1011,287 @@ fn number(v: &Value, at: u32) -> Result<f64, Unsupported> {
     }
 }
 
+/// The parts of a text content array: strings and `val(...)` expressions.
+fn parse_parts(items: &[Value], at: u32) -> Result<Vec<Part>, Unsupported> {
+    let mut parts = Vec::new();
+    for it in items {
+        parts.push(match it {
+            Value::Str(s) => Part::Lit(s.clone()),
+            Value::Obj(_, o) if o.contains_key("terms") => {
+                let Some(Value::Arr(ts)) = o.get("terms") else {
+                    return unsupported(at, "`terms` must be an array of { key, times? }");
+                };
+                let mut terms = Vec::new();
+                for t in ts {
+                    let Value::Obj(_, to) = t else {
+                        return unsupported(at, "`terms` must be an array of { key, times? }");
+                    };
+                    terms.push((
+                        string(field(to, "key", at)?, at)?,
+                        to.get("times").map_or(Ok(1.0), |v| number(v, at))?,
+                    ));
+                }
+                Part::Sum {
+                    terms,
+                    plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
+                }
+            }
+            Value::Obj(_, o) if o.contains_key("count") => {
+                let Some(Value::Arr(ks)) = o.get("count") else {
+                    return unsupported(at, "`count` must be an array of context keys");
+                };
+                Part::Count {
+                    keys: ks.iter().map(|k| string(k, at)).collect::<Result<_, _>>()?,
+                    empty: matches!(o.get("is"), Some(Value::Str(i)) if i == "empty"),
+                }
+            }
+            Value::Obj(_, o) if o.contains_key("map") => {
+                let Some(Value::Obj(_, mo)) = o.get("map") else {
+                    return unsupported(at, "`map` must be an object of strings");
+                };
+                Part::Lookup {
+                    key: string(field(o, "key", at)?, at)?,
+                    map: mo
+                        .iter()
+                        .map(|(k, v)| Ok((k.clone(), string(v, at)?)))
+                        .collect::<Result<_, Unsupported>>()?,
+                }
+            }
+            Value::Obj(_, o) => Part::Val {
+                key: string(field(o, "key", at)?, at)?,
+                times: o.get("times").map_or(Ok(1.0), |v| number(v, at))?,
+                plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
+                div: o.get("div").map_or(Ok(1.0), |v| number(v, at))?,
+            },
+            _ => {
+                return unsupported(
+                    at,
+                    "text content parts must be strings or val({ key } | { terms } | { count })",
+                )
+            }
+        });
+    }
+    Ok(parts)
+}
+
+/// The properties each view kind accepts (generated from `packages/ui/src/view.ts`; a test keeps them in step).
+pub const ALLOWED_PROPS: &[(&str, &[&str])] = &[
+    (
+        "stack",
+        &[
+            "align",
+            "background",
+            "border",
+            "children",
+            "fill",
+            "fillHeight",
+            "gap",
+            "id",
+            "justify",
+            "kind",
+            "listCount",
+            "listMax",
+            "padding",
+            "radius",
+            "scroll",
+            "when",
+        ],
+    ),
+    (
+        "row",
+        &[
+            "align",
+            "background",
+            "border",
+            "children",
+            "fill",
+            "gap",
+            "id",
+            "justify",
+            "kind",
+            "padding",
+            "radius",
+            "when",
+        ],
+    ),
+    (
+        "text",
+        &[
+            "align", "color", "cols", "content", "id", "kind", "overflow", "variant", "when",
+            "wrap",
+        ],
+    ),
+    (
+        "button",
+        &[
+            "arg",
+            "background",
+            "color",
+            "cols",
+            "id",
+            "kind",
+            "label",
+            "onPress",
+            "radius",
+            "size",
+            "when",
+        ],
+    ),
+    (
+        "input",
+        &[
+            "bind",
+            "cols",
+            "id",
+            "kind",
+            "label",
+            "onInput",
+            "placeholder",
+            "when",
+        ],
+    ),
+    (
+        "toggle",
+        &["bind", "id", "kind", "label", "onToggle", "when"],
+    ),
+    (
+        "select",
+        &["bind", "id", "kind", "onSelect", "options", "when"],
+    ),
+    (
+        "progress",
+        &["bind", "cols", "id", "kind", "max", "value", "when"],
+    ),
+    (
+        "image",
+        &["alt", "asset", "height", "id", "kind", "when", "width"],
+    ),
+    ("icon", &["id", "kind", "label", "name", "when"]),
+    (
+        "shape",
+        &[
+            "arg",
+            "children",
+            "draggable",
+            "fill",
+            "fillBy",
+            "form",
+            "h",
+            "id",
+            "kind",
+            "label",
+            "onGrab",
+            "onMoved",
+            "onPress",
+            "w",
+            "when",
+            "x",
+            "y",
+        ],
+    ),
+    (
+        "canvas",
+        &[
+            "children",
+            "contentHeight",
+            "contentWidth",
+            "height",
+            "id",
+            "kind",
+            "label",
+            "panX",
+            "panY",
+            "when",
+            "width",
+            "zoom",
+        ],
+    ),
+    (
+        "island",
+        &[
+            "component",
+            "events",
+            "height",
+            "id",
+            "kind",
+            "label",
+            "role",
+            "tested",
+            "when",
+            "width",
+        ],
+    ),
+    (
+        "layer",
+        &[
+            "anchor",
+            "background",
+            "border",
+            "children",
+            "gap",
+            "height",
+            "id",
+            "kind",
+            "layer",
+            "mayCover",
+            "padding",
+            "place",
+            "radius",
+            "scrim",
+            "side",
+            "when",
+            "width",
+        ],
+    ),
+];
+
+/// Edit distance, for "did you mean".
+fn edit_distance(a: &str, b: &str) -> usize {
+    let (a, b): (Vec<char>, Vec<char>) = (a.chars().collect(), b.chars().collect());
+    let mut prev: Vec<usize> = (0..=b.len()).collect();
+    for i in 1..=a.len() {
+        let mut cur = vec![i];
+        for j in 1..=b.len() {
+            let cost = usize::from(a[i - 1] != b[j - 1]);
+            cur.push((prev[j] + 1).min(cur[j - 1] + 1).min(prev[j - 1] + cost));
+        }
+        prev = cur;
+    }
+    prev[b.len()]
+}
+
+/// A property a view kind does not have is an error, not a silent no-op (a typo such as `compact: true` for
+/// `size: "compact"` otherwise changes nothing and nobody notices).
+fn check_props(kind: &str, m: &BTreeMap<String, Value>, at: u32) -> Result<(), Unsupported> {
+    let Some((_, allowed)) = ALLOWED_PROPS.iter().find(|(k, _)| *k == kind) else {
+        return Ok(());
+    };
+    for k in m.keys() {
+        if matches!(k.as_str(), "_at" | "__at" | "listCount" | "listMax")
+            || allowed.contains(&k.as_str())
+        {
+            continue;
+        }
+        let hint = match (kind, k.as_str()) {
+            ("button", "compact") => Some("size"),
+            _ => allowed
+                .iter()
+                .copied()
+                .filter(|a| edit_distance(a, k) <= 2)
+                .min_by_key(|a| edit_distance(a, k)),
+        };
+        return unsupported(
+            at,
+            &format!(
+                "`{k}` is not a property of {kind}{} (accepted: {})",
+                hint.map_or(String::new(), |h| format!(", did you mean `{h}`?")),
+                allowed.join(", ")
+            ),
+        );
+    }
+    Ok(())
+}
+
 fn node(v: &Value) -> Result<Node, Unsupported> {
     let Value::Obj(at, m) = v else {
         return unsupported(0, "view node must be a stack/text/button/layer constructor");
@@ -1008,6 +1321,26 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         "shape" => Kind::Shape,
         _ => Kind::Layer,
     };
+    check_props(
+        match kind {
+            Kind::Stack => "stack",
+            Kind::Row => "row",
+            Kind::Text => "text",
+            Kind::Button => "button",
+            Kind::Input => "input",
+            Kind::Toggle => "toggle",
+            Kind::Select => "select",
+            Kind::Progress => "progress",
+            Kind::Image => "image",
+            Kind::Icon => "icon",
+            Kind::Island => "island",
+            Kind::Canvas => "canvas",
+            Kind::Shape => "shape",
+            Kind::Layer => "layer",
+        },
+        m,
+        at,
+    )?;
     let mut n = Node {
         offset: at,
         kind: kind.clone(),
@@ -1040,6 +1373,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         island: None,
         shape: None,
         shape_rect: None,
+        canvas_view: None,
         overflow: None,
         data_text: false,
         list: None,
@@ -1054,7 +1388,13 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         compact: false,
         asset: None,
     };
-    if matches!(kind, Kind::Stack | Kind::Row | Kind::Layer | Kind::Canvas) {
+    if let (Some(Value::Str(k)), Some(Value::Num(mx))) = (m.get("listCount"), m.get("listMax")) {
+        n.list = Some((k.clone(), *mx));
+    }
+    if matches!(
+        kind,
+        Kind::Stack | Kind::Row | Kind::Layer | Kind::Canvas | Kind::Shape
+    ) {
         if let Some(Value::Arr(items)) = m.get("children") {
             n.children = items.iter().map(node).collect::<Result<_, _>>()?;
         }
@@ -1073,11 +1413,6 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     return unsupported(at, "`fillHeight` is for stacks");
                 }
                 n.fill_height = *b;
-            }
-            if let (Some(Value::Str(k)), Some(Value::Num(mx))) =
-                (m.get("listCount"), m.get("listMax"))
-            {
-                n.list = Some((k.clone(), *mx));
             }
             if let Some(v) = m.get("scroll") {
                 if kind != Kind::Stack {
@@ -1118,6 +1453,28 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             if let Some(v) = m.get("label") {
                 n.label = string(v, at)?;
             }
+            let key = |name: &str| -> Result<Option<String>, Unsupported> {
+                match m.get(name) {
+                    Some(Value::Obj(_, o)) => Ok(Some(string(field(o, "key", at)?, at)?)),
+                    Some(_) => unsupported(at, "zoom, panX and panY are { key: intKey }"),
+                    None => Ok(None),
+                }
+            };
+            n.canvas_view = Some(CanvasView {
+                content_w: match m.get("contentWidth") {
+                    Some(v) => number(v, at)?,
+                    None => n.width.unwrap_or(0.0),
+                },
+                content_h: match m.get("contentHeight") {
+                    Some(v) => number(v, at)?,
+                    None => n.height.unwrap_or(0.0),
+                },
+                zoom: key("zoom")?,
+                pan_x: key("panX")?,
+                pan_y: key("panY")?,
+                zoom0: 100.0,
+                pan0: (0.0, 0.0),
+            });
         }
         Kind::Shape => {
             let dim = |name: &str| -> Result<Dim, Unsupported> {
@@ -1134,11 +1491,13 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                 Some(v) => string(v, at)?,
                 None => "rect".into(),
             };
-            if !matches!(form.as_str(), "rect" | "ellipse" | "label") {
-                return unsupported(at, "`form` must be rect, ellipse or label");
+            if !matches!(form.as_str(), "rect" | "ellipse" | "label" | "group") {
+                return unsupported(at, "`form` must be rect, ellipse, label or group");
             }
-            if let Some(v) = m.get("label") {
-                n.label = string(v, at)?;
+            match m.get("label") {
+                Some(Value::Arr(items)) => n.parts = parse_parts(items, at)?,
+                Some(v) => n.label = string(v, at)?,
+                None => {}
             }
             if let Some(v) = m.get("onPress") {
                 n.on_press = string(v, at)?;
@@ -1163,7 +1522,40 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
                     Some(Value::Obj(_, o)) => Some(string(field(o, "key", at)?, at)?),
                     _ => None,
                 },
-                draggable: matches!(m.get("draggable"), Some(Value::Bool(true))),
+                draggable: !matches!(m.get("draggable"), None | Some(Value::Bool(false))),
+                drag_unit: match m.get("draggable") {
+                    Some(Value::Obj(_, d)) => match d.get("unit") {
+                        Some(v) => number(v, at)?,
+                        None => 1.0,
+                    },
+                    _ => 1.0,
+                },
+                on_grab: match m.get("onGrab") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                },
+                drag_x: match m.get("draggable") {
+                    Some(Value::Obj(_, d)) => match d.get("x") {
+                        Some(v) => Some(string(v, at)?),
+                        None => None,
+                    },
+                    Some(Value::Bool(true)) => match field(m, "x", at)? {
+                        Value::Obj(_, o) => Some(string(field(o, "key", at)?, at)?),
+                        _ => None,
+                    },
+                    _ => None,
+                },
+                drag_y: match m.get("draggable") {
+                    Some(Value::Obj(_, d)) => match d.get("y") {
+                        Some(v) => Some(string(v, at)?),
+                        None => None,
+                    },
+                    Some(Value::Bool(true)) => match field(m, "y", at)? {
+                        Value::Obj(_, o) => Some(string(field(o, "key", at)?, at)?),
+                        _ => None,
+                    },
+                    _ => None,
+                },
                 on_moved: match m.get("onMoved") {
                     Some(v) => Some(string(v, at)?),
                     None => None,
@@ -1248,63 +1640,7 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
         Kind::Text => {
             match field(m, "content", at)? {
                 Value::Arr(items) => {
-                    for it in items {
-                        n.parts.push(match it {
-                            Value::Str(s) => Part::Lit(s.clone()),
-                            Value::Obj(_, o) if o.contains_key("terms") => {
-                                let Some(Value::Arr(ts)) = o.get("terms") else {
-                                    return unsupported(at, "`terms` must be an array of { key, times? }");
-                                };
-                                let mut terms = Vec::new();
-                                for t in ts {
-                                    let Value::Obj(_, to) = t else {
-                                        return unsupported(at, "`terms` must be an array of { key, times? }");
-                                    };
-                                    terms.push((
-                                        string(field(to, "key", at)?, at)?,
-                                        to.get("times").map_or(Ok(1.0), |v| number(v, at))?,
-                                    ));
-                                }
-                                Part::Sum {
-                                    terms,
-                                    plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
-                                }
-                            }
-                            Value::Obj(_, o) if o.contains_key("count") => {
-                                let Some(Value::Arr(ks)) = o.get("count") else {
-                                    return unsupported(at, "`count` must be an array of context keys");
-                                };
-                                Part::Count {
-                                    keys: ks.iter().map(|k| string(k, at)).collect::<Result<_, _>>()?,
-                                    empty: matches!(o.get("is"), Some(Value::Str(i)) if i == "empty"),
-                                }
-                            }
-                            Value::Obj(_, o) if o.contains_key("map") => {
-                                let Some(Value::Obj(_, mo)) = o.get("map") else {
-                                    return unsupported(at, "`map` must be an object of strings");
-                                };
-                                Part::Lookup {
-                                    key: string(field(o, "key", at)?, at)?,
-                                    map: mo
-                                        .iter()
-                                        .map(|(k, v)| Ok((k.clone(), string(v, at)?)))
-                                        .collect::<Result<_, Unsupported>>()?,
-                                }
-                            }
-                            Value::Obj(_, o) => Part::Val {
-                                key: string(field(o, "key", at)?, at)?,
-                                times: o.get("times").map_or(Ok(1.0), |v| number(v, at))?,
-                                plus: o.get("plus").map_or(Ok(0.0), |v| number(v, at))?,
-                                div: o.get("div").map_or(Ok(1.0), |v| number(v, at))?,
-                            },
-                            _ => {
-                                return unsupported(
-                                    at,
-                                    "text content parts must be strings or val({ key } | { terms } | { count })",
-                                )
-                            }
-                        });
-                    }
+                    n.parts = parse_parts(items, at)?;
                 }
                 other => n.label = string(other, at)?,
             }

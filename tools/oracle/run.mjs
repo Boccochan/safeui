@@ -33,26 +33,39 @@ ${stripTypes(readFileSync(file, "utf8"))}
   return registry;
 }
 
-// the browser rectangle of a node, clipped to scroll viewports like the prediction (SUI-SPEC-M-SCROLL)
-async function clippedBox(loc) {
-  const box = await loc.boundingBox();
-  if (!box) return null;
-  const clip = await loc.evaluate((el) => {
-    let r = null;
-    for (let p = el.parentElement; p; p = p.parentElement) {
-      if (!p.hasAttribute("data-safeui-scroll")) continue;
-      const b = p.getBoundingClientRect();
-      const cs = getComputedStyle(p);
-      const pad = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
-      const c = { x0: b.left + pad("padding-left"), y0: b.top + pad("padding-top"), x1: b.right - pad("padding-right"), y1: b.bottom - pad("padding-bottom") };
-      r = r ? { x0: Math.max(r.x0, c.x0), y0: Math.max(r.y0, c.y0), x1: Math.min(r.x1, c.x1), y1: Math.min(r.y1, c.y1) } : c;
+// Measure every node of a state in ONE round trip (a state has hundreds of nodes and the oracle checks thousands of
+// states): the rectangle clipped to the scroll viewports / canvases around it (SUI-SPEC-M-SCROLL), and whether a fixed
+// box clips its own content.
+async function measureAll(page, ids, scope) {
+  return page.evaluate(({ ids, scope }) => {
+    const out = {};
+    for (const id of ids) {
+      const el = document.querySelector(`${scope}[data-safeui-id="${id}"]`);
+      if (!el) {
+        out[id] = null;
+        continue;
+      }
+      const box = el.getBoundingClientRect();
+      let clip = null;
+      for (let p = el.parentElement; p; p = p.parentElement) {
+        if (!p.hasAttribute("data-safeui-scroll")) continue;
+        const b = p.getBoundingClientRect();
+        const cs = getComputedStyle(p);
+        const pad = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
+        const c = { x0: b.left + pad("padding-left"), y0: b.top + pad("padding-top"), x1: b.right - pad("padding-right"), y1: b.bottom - pad("padding-bottom") };
+        clip = clip ? { x0: Math.max(clip.x0, c.x0), y0: Math.max(clip.y0, c.y0), x1: Math.min(clip.x1, c.x1), y1: Math.min(clip.y1, c.y1) } : c;
+      }
+      let got = { x: box.x, y: box.y, width: box.width, height: box.height };
+      if (clip) {
+        const x0 = Math.max(box.x, clip.x0), y0 = Math.max(box.y, clip.y0);
+        const x1 = Math.min(box.x + box.width, clip.x1), y1 = Math.min(box.y + box.height, clip.y1);
+        got = x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : { x: Math.min(x0, clip.x1), y: Math.min(y0, clip.y1), width: 0, height: 0 };
+      }
+      // a canvas (or a scroll viewport) holds more than its window by design
+      out[id] = { ...got, overflows: !el.hasAttribute("data-safeui-scroll") && el.scrollWidth > el.clientWidth + 0.5 };
     }
-    return r;
-  });
-  if (!clip) return box;
-  const x0 = Math.max(box.x, clip.x0), y0 = Math.max(box.y, clip.y0);
-  const x1 = Math.min(box.x + box.width, clip.x1), y1 = Math.min(box.y + box.height, clip.y1);
-  return x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : { x: Math.min(x0, clip.x1), y: Math.min(y0, clip.y1), width: 0, height: 0 };
+    return out;
+  }, { ids, scope });
 }
 
 const browser = await chromium.launch({ channel: process.env.SAFEUI_BROWSER ?? "msedge" });
@@ -64,32 +77,12 @@ for (const st of layout.states) {
   if (!cache.has(st.file)) cache.set(st.file, loadMachines(st.file));
   const m = cache.get(st.file).find((x) => x.id === st.machine);
   await page.setContent(`<!doctype html><body style="margin:0">${ui.renderToHtml(m.states[st.state.split("[")[0]].view, theme, ctxFor(m, st))}</body>`);
+  const got = await measureAll(page, st.nodes.map((n) => n.id), "");
   for (const n of st.nodes) {
-    const box = await page.locator(`[data-safeui-id="${n.id}"]`).first().boundingBox();
     checked++;
-    const clipped = await page.locator(`[data-safeui-id="${n.id}"]`).first().evaluate((el) => el.scrollWidth > el.clientWidth + 0.5);
-    if (clipped) failures.push(`${st.machine}/${st.state}/${n.id}: content wider than its fixed box (text is clipped; pick a shorter label or widen the metric)`);
-    // what the browser lays out inside a scroll viewport is clipped to it, like the prediction (SUI-SPEC-M-SCROLL)
-    const clip = await page.locator(`[data-safeui-id="${n.id}"]`).first().evaluate((el) => {
-      let r = null;
-      for (let p = el.parentElement; p; p = p.parentElement) {
-        if (!p.hasAttribute("data-safeui-scroll")) continue;
-        const b = p.getBoundingClientRect();
-        const cs = getComputedStyle(p);
-        const pad = (k) => parseFloat(cs.getPropertyValue(k)) || 0;
-        const c = { x0: b.left + pad("padding-left"), y0: b.top + pad("padding-top"), x1: b.right - pad("padding-right"), y1: b.bottom - pad("padding-bottom") };
-        r = r ? { x0: Math.max(r.x0, c.x0), y0: Math.max(r.y0, c.y0), x1: Math.min(r.x1, c.x1), y1: Math.min(r.y1, c.y1) } : c;
-      }
-      return r;
-    });
-    let got = box ?? { x: NaN, y: NaN, width: NaN, height: NaN };
-    if (clip && box) {
-      const x0 = Math.max(box.x, clip.x0), y0 = Math.max(box.y, clip.y0);
-      const x1 = Math.min(box.x + box.width, clip.x1), y1 = Math.min(box.y + box.height, clip.y1);
-      got = x1 > x0 && y1 > y0 ? { x: x0, y: y0, width: x1 - x0, height: y1 - y0 } : { x: Math.min(x0, clip.x1), y: Math.min(y0, clip.y1), width: 0, height: 0 };
-    }
-    const diffs = [["x", n.x, got.x], ["y", n.y, got.y], ["w", n.w, got.width], ["h", n.h, got.height]]
-      .filter(([, want, have]) => !(Math.abs(want - have) <= TOL));
+    const g = got[n.id] ?? { x: NaN, y: NaN, width: NaN, height: NaN, overflows: false };
+    if (g.overflows) failures.push(`${st.machine}/${st.state}/${n.id}: content wider than its fixed box (text is clipped; pick a shorter label or widen the metric)`);
+    const diffs = [["x", n.x, g.x], ["y", n.y, g.y], ["w", n.w, g.width], ["h", n.h, g.height]].filter(([, want, have]) => !(Math.abs(want - have) <= TOL));
     if (diffs.length) {
       failures.push(`${st.machine}/${st.state}/${n.id}: ` + diffs.map(([k, w, h]) => `${k} predicted ${w} browser ${h}`).join(", "));
     }
@@ -154,12 +147,11 @@ for (const st of layout.states) {
     new Function(`${body}
 mount(document.getElementById("app"), ${JSON.stringify(ctx)});`)();
   }, { js: out.js, ctx });
+  const got = await measureAll(page, st.nodes.map((n) => n.id), "#app ");
   for (const n of st.nodes) {
-    const loc = page.locator(`#app [data-safeui-id="${n.id}"]`).first();
-    const box = (await loc.count()) ? await clippedBox(loc) : null;
-    const hidden = box === null;
+    const box = got[n.id];
     compiled++;
-    if (hidden) {
+    if (box === null) {
       failures.push(`compiled ${st.machine}/${st.state}/${n.id}: not rendered by the compiled client`);
       continue;
     }

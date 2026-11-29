@@ -27,9 +27,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 /// Builders whose call site offset is passed as a trailing argument.
-const AT_BUILDERS: [&str; 16] = [
+const AT_BUILDERS: [&str; 17] = [
     "stack", "row", "text", "button", "input", "toggle", "select", "progress", "image", "icon",
-    "layer", "machine", "list", "island", "canvas", "shape",
+    "layer", "machine", "list", "island", "canvas", "shape", "each",
 ];
 /// Maximum interrupt callbacks (QuickJS calls it about every 10k operations): the step budget.
 const STEP_BUDGET: u64 = 20_000;
@@ -218,6 +218,20 @@ var nest = function (prefix, routes, shared) {
     var path = r.path === "/" ? prefix : prefix + r.path;
     return Object.assign({}, shared, r, { path: path });
   });
+};
+var each = function (p) {
+  var max = p.max;
+  if (!(Number.isInteger(max) && max >= 1 && max <= 200)) throw new Error("each: max must be an integer in 1..=200");
+  if (typeof p.count !== "string") throw new Error("each: count must name an int key in context");
+  var out = [];
+  for (var i = 0; i < max; i++) {
+    var node = p.item(i);
+    var more = { key: p.count, is: "atLeast", n: i + 1 };
+    var ok = p.resource ? { key: p.resource, is: "equals", value: "ok" } : null;
+    var cond = ok ? { all: [ok, more] } : more;
+    out.push(Object.assign({}, node, { when: node.when ? { all: [node.when, cond] } : cond, listCount: p.count, listMax: max }));
+  }
+  return out;
 };
 var derive = function (p) { return Object.assign({ kind: "derive" }, p); };
 var t = { derive: derive, int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };

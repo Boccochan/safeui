@@ -125,9 +125,18 @@ impl Sim<'_> {
                 })
                 .collect();
             if let Ok(o) = session.call(d.fn_id, &format!("[{{{}}}]", parts.join(","))) {
-                let v = o.trim_matches('"').to_string();
-                if d.options.contains(&v) {
-                    self.ctx.insert(key.clone(), v);
+                if let Some((lo, hi)) = d.range {
+                    // a derived int: an integer inside its declared range
+                    if let Ok(n) = o.parse::<f64>() {
+                        if n.fract() == 0.0 && n >= lo && n <= hi {
+                            self.ctx.insert(key.clone(), format!("{n}"));
+                        }
+                    }
+                } else {
+                    let v = o.trim_matches('"').to_string();
+                    if d.options.contains(&v) {
+                        self.ctx.insert(key.clone(), v);
+                    }
                 }
             }
         }
