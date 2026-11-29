@@ -1,6 +1,6 @@
 # ADR 0007: JavaScript engine for the staging level (M1 spike)
 
-- Status: **proposed, needs the maintainer's approval of the new dependencies** (CLAUDE.md human decision point).
+- Status: **accepted** (maintainer, 2026-11-29: "任せる"); QuickJS via `rquickjs =0.9.0` and oxc `semantic`/`transformer`/`codegen` `=0.152.0` are in use since M1.
 - Context: ADR 0006 runs the author's TypeScript for real, in a deterministic sandbox, to produce the IR.
   Which engine?
 - Decided by (skill `safeui-design-decisions`): what is best for the engineers and AI agents who write the
