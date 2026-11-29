@@ -1589,6 +1589,32 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 );
             }
         }
+        // SUI0139: a button that starts the request is shown while it is already in flight
+        if let Some(ev) = &spec.load {
+            for (name, s) in &m.states {
+                if retry_button(&s.view, ev, res, "loading", false) {
+                    match spec.concurrency.as_deref() {
+                        None => emit(
+                            "SUI0139",
+                            Severity::Error,
+                            s.view.offset,
+                            format!("state `{name}` offers `{ev}` while `{res}` is loading, so a second request can start while one is in flight, and nothing says what happens to the two answers"),
+                            "declare resource({ concurrency: \"latest\" }) (the newest answer wins, older ones are dropped), \"cancel\", or \"queue\"; or stop showing the button while loading".into(),
+                            vec![format!("state: {name}"), format!("{res}: loading")],
+                        ),
+                        Some("ignore") => emit(
+                            "SUI0139",
+                            Severity::Error,
+                            s.view.offset,
+                            format!("state `{name}` offers `{ev}` while `{res}` is loading, but the policy `ignore` drops it: the button does nothing"),
+                            "hide the button while loading (show it only for ok, empty, error and timeout), or choose latest, cancel or queue".into(),
+                            vec![format!("state: {name}"), format!("{res}: loading")],
+                        ),
+                        Some(_) => {}
+                    }
+                }
+            }
+        }
         for (need, ev) in spec.recoveries() {
             let (need, ev) = (need.as_str(), ev.unwrap_or_default());
             let ev = &ev;
