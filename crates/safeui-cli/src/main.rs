@@ -3,6 +3,7 @@
 
 mod components;
 mod diff;
+mod ledger;
 mod mcp;
 
 use rayon::prelude::*;
@@ -26,15 +27,18 @@ struct Options {
     rules: Option<PathBuf>,
     json: bool,
     sarif: bool,
+    ledger: Option<PathBuf>,
     paths: Vec<String>,
 }
 
 fn parse_flags(args: Vec<String>) -> Result<Options, String> {
     let mut it = args.into_iter();
     let (mut rules, mut json, mut sarif, mut paths) = (None, false, false, Vec::new());
+    let mut ledger = None;
     while let Some(a) = it.next() {
         match a.as_str() {
             "--rules" => rules = Some(PathBuf::from(it.next().ok_or("--rules needs a value")?)),
+            "--ledger" => ledger = Some(PathBuf::from(it.next().ok_or("--ledger needs a value")?)),
             "--format" => match it.next().as_deref() {
                 Some("json") => json = true,
                 Some("sarif") => sarif = true,
@@ -48,6 +52,7 @@ fn parse_flags(args: Vec<String>) -> Result<Options, String> {
         rules,
         json,
         sarif,
+        ledger,
         paths,
     })
 }
@@ -59,14 +64,21 @@ pub fn load_rules(path: &Path) -> Result<Rules, String> {
 }
 
 fn run(args: Vec<String>) -> Result<u8, String> {
-    let usage = "usage: safeui <check|explain|rules|components|trust|mcp> ...";
+    let usage = "usage: safeui <check|explain|rules|components|trust|ledger-template|mcp> ...";
     let (cmd, rest) = args.split_first().ok_or(usage)?;
     let opts = parse_flags(rest.to_vec())?;
     let rules_path = || opts.rules.clone().ok_or("--rules <file> is required");
     match cmd.as_str() {
         "check" => {
             let rules = load_rules(&rules_path()?)?;
-            let (diags, files) = check_paths(&rules, &opts.paths)?;
+            let (mut diags, files) = check_paths(&rules, &opts.paths)?;
+            if let Some(l) = &opts.ledger {
+                let text = std::fs::read_to_string(l)
+                    .map_err(|e| format!("cannot read {}: {e}", l.display()))?;
+                let led = ledger::parse(&text)?;
+                ledger::apply(&mut diags, &led, &read_texts(&opts.paths)?);
+                sort_diagnostics(&mut diags);
+            }
             if opts.sarif {
                 println!("{}", to_sarif(&diags));
             } else if opts.json {
@@ -118,6 +130,12 @@ fn run(args: Vec<String>) -> Result<u8, String> {
             let changes = diff::diff(&read(a)?, &read(b)?, all)?;
             println!("{}", serde_json::json!({ "changes": changes }));
             Ok(u8::from(!changes.is_empty()))
+        }
+        "ledger-template" => {
+            let rules = load_rules(&rules_path()?)?;
+            let (diags, _) = check_paths(&rules, &opts.paths)?;
+            println!("{}", ledger::template(&diags, &read_texts(&opts.paths)?));
+            Ok(0)
         }
         "trust" => {
             println!("{}", trust_json(&opts.paths)?);
@@ -172,6 +190,21 @@ fn hook_decision(input: &str, rules: &Rules) -> u8 {
 
 /// Predicted layout as JSON (SUI-SPEC-ORACLE): file -> machine -> state -> node rects.
 /// `safeui trust <paths>`: the islands (trusted, unchecked components) of the app, as deterministic JSON.
+/// Source text of every file under `paths`, by the name diagnostics use.
+fn read_texts(paths: &[String]) -> Result<std::collections::BTreeMap<String, String>, String> {
+    let mut files = Vec::new();
+    for p in paths {
+        collect(Path::new(p), &mut files);
+    }
+    let mut out = std::collections::BTreeMap::new();
+    for f in files {
+        let text =
+            std::fs::read_to_string(&f).map_err(|e| format!("cannot read {}: {e}", f.display()))?;
+        out.insert(f.to_string_lossy().replace('\\', "/"), text);
+    }
+    Ok(out)
+}
+
 fn trust_json(paths: &[String]) -> Result<String, String> {
     let mut files = Vec::new();
     for p in paths {
