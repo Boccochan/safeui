@@ -113,7 +113,7 @@ export function renderToHtml(
     }
     case "input": {
       const css = `display:block;box-sizing:border-box;width:${8 * (v.cols ?? 20) + 16}px;height:40px;margin:0;padding:0 8px;border:1px solid #9aa0a6;background:#fff;${FONT}`;
-      const ph = v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "";
+      const ph = (v.placeholder ? ` placeholder="${esc(v.placeholder)}"` : "") + ((v.label ?? v.placeholder) ? ` aria-label="${esc(v.label ?? v.placeholder ?? "")}"` : "");
       const on = v.onInput ? ` data-safeui-on-input="${esc(v.onInput)}"` : "";
       const bound = v.bind ? ` data-safeui-bind="${esc(v.bind)}" value="${esc(ctx[v.bind] ?? "")}"` : "";
       return `<input ${id} style="${css};anchor-name:${dashed(v.id)}"${ph}${on}${bound}>`;

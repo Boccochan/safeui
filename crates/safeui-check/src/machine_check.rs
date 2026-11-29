@@ -1132,6 +1132,32 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0150 / SUI0151: every control has an accessible name (SUI-SPEC-M-A11Y).
+    for (name, s) in &m.states {
+        let mut all = Vec::new();
+        collect_all(&s.view, &mut all);
+        for n in all {
+            match n.kind {
+                Kind::Button if n.label.is_empty() && n.parts.is_empty() => emit(
+                    "SUI0150",
+                    Severity::Error,
+                    n.offset,
+                    format!("button `{}` has no label in state `{name}`: a screen reader announces nothing", n.id),
+                    "give the button a `label` that says what it does (\"Delete\", not \"\")".into(),
+                    vec![],
+                ),
+                Kind::Input if n.label.is_empty() => emit(
+                    "SUI0151",
+                    Severity::Error,
+                    n.offset,
+                    format!("input `{}` has no accessible name in state `{name}`: placeholder text disappears and is not a label", n.id),
+                    "add `label: \"Email\"` (announced by screen readers) or at least a `placeholder`".into(),
+                    vec![],
+                ),
+                _ => {}
+            }
+        }
+    }
     // SUI0138: a list's length is an int that cannot exceed the number of items the list has (SUI-SPEC-M-LIST).
     for (name, s) in &m.states {
         let mut all = Vec::new();

@@ -906,6 +906,14 @@ fn node(v: &Value) -> Result<Node, Unsupported> {
             n.on_input = Some(string(field(m, "onToggle", at)?, at)?);
         }
         Kind::Input => {
+            // the accessible name: `label`, else the placeholder (SUI-SPEC-M-A11Y)
+            for k in ["label", "placeholder"] {
+                if let Some(Value::Str(s)) = m.get(k) {
+                    if n.label.is_empty() && !s.is_empty() {
+                        n.label = s.clone();
+                    }
+                }
+            }
             if let Some(v) = m.get("cols") {
                 n.cols = Some(number(v, at)?);
             }
