@@ -1,4 +1,4 @@
-use safeui_check::{staged_machines, static_machines};
+use safeui_check::staged_machines;
 
 fn read(rel: &str) -> String {
     std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../").to_owned() + rel)
@@ -24,10 +24,10 @@ fn ts_files(dir: &str) -> Vec<String> {
 }
 
 #[test]
-fn staged_machines_equal_the_statically_evaluated_ones_on_every_example() {
-    // SUI-SPEC-STAGE: the differential gate that lets the static evaluator be retired
+fn every_example_stages_and_declares_machines() {
+    // SUI-SPEC-STAGE: the staged IR replaced the static evaluator (retired after the differential gate)
     let mut checked = 0;
-    let mut mismatches = Vec::new();
+    let mut failures = Vec::new();
     for dir in [
         "examples/screens",
         "examples/guide",
@@ -42,41 +42,21 @@ fn staged_machines_equal_the_statically_evaluated_ones_on_every_example() {
         "examples/probe",
     ] {
         for f in ts_files(dir) {
-            let src = read(&f);
-            let stat = static_machines(&f, &src);
-            let staged = match staged_machines(&f, &src) {
-                Ok(m) => m,
-                Err(e) => {
-                    mismatches.push(format!(
-                        "{f}: staging failed: {} (at {})",
-                        e.message, e.offset
-                    ));
-                    continue;
-                }
-            };
-            checked += 1;
-            // where the static evaluator could analyse a machine, staging must produce the same one
-            for m in &stat {
-                if !staged.iter().any(|s| s == m) {
-                    let close = staged.iter().find(|s| s.id == m.id);
-                    mismatches.push(format!(
-                        "{f}: machine `{}` differs{}",
-                        m.id,
-                        if close.is_none() {
-                            " (not staged at all)"
-                        } else {
-                            ""
-                        }
-                    ));
-                }
+            match staged_machines(&f, &read(&f)) {
+                Ok(_) => checked += 1,
+                Err(e) => failures.push(format!("{f}: {} (at {})", e.message, e.offset)),
             }
         }
     }
     assert!(
-        mismatches.is_empty(),
-        "{} mismatches:\n{}",
-        mismatches.len(),
-        mismatches.join("\n")
+        failures.is_empty(),
+        "{} failures:
+{}",
+        failures.len(),
+        failures.join(
+            "
+"
+        )
     );
     assert!(checked > 30, "only {checked} files checked");
 }

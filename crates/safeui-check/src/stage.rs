@@ -7,7 +7,7 @@
 //! timers or host objects, a memory limit and a step budget. Its only output is the declared machines as
 //! JSON, converted to the checker's [`Value`] tree. Nothing is evaluated "statically" any more.
 
-use crate::eval::Value;
+use crate::value::Value;
 use oxc_allocator::Allocator;
 use oxc_ast::ast::{
     Argument, CallExpression, ExportDeclaration, ExportDefaultDeclaration, ExportNamedDeclaration,
