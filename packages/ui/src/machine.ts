@@ -90,6 +90,10 @@ export type Machine<S extends string, E extends string> = {
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   /** Environment-owned states (network, time): every state that shows one must render all of them. */
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
+  readonly routes?: readonly { readonly path: string; readonly state: string }[];
+  /** The state an unknown URL shows. */
+  readonly notFound?: string;
   /** Deterministic scripts the checker runs against this machine (SUI-SPEC-M-SCENARIO). */
   readonly scenarios?: readonly Scenario[];
   readonly states: Readonly<Record<S, StateDef<E, S>>>;

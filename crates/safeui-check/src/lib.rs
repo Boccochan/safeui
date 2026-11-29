@@ -5,6 +5,7 @@ pub mod explain;
 pub mod fn_check;
 pub mod machine_check;
 pub mod model;
+pub mod route;
 pub mod sim;
 pub mod stage;
 pub mod value;
@@ -263,6 +264,7 @@ impl Checker<'_, '_> {
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
                     self.out.extend(d);
                     self.out.extend(self.run_scenarios(&m, &session));
+                    self.out.extend(route::check_routes(self.file, self.source, &m));
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));
                 }
                 Err(u) => self.out.push(Diagnostic {

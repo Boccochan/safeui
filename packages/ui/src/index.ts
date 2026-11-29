@@ -3,3 +3,4 @@ export * from "./view.ts";
 export * from "./machine.ts";
 export * from "./render.ts";
 export * from "./scenario.ts";
+export * from "./route.ts";
