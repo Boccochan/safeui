@@ -1463,7 +1463,8 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             if shown.is_empty() {
                 continue;
             }
-            for need in crate::model::RESOURCE_RENDERED {
+            for need in m.resources[res].rendered() {
+                let need = need.as_str();
                 if !shown.iter().any(|v| v == need) {
                     emit(
                         "SUI0134",
@@ -1519,12 +1520,29 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
                 );
             }
         }
-        if let Some(ev) = &spec.load {
-            for (name, s) in &m.states {
-                if !reads(s) {
-                    continue;
-                }
-                for need in ["error", "timeout"] {
+        for (need, ev) in spec.recoveries() {
+            let (need, ev) = (need.as_str(), ev.unwrap_or_default());
+            let ev = &ev;
+            if ev.is_empty() {
+                continue; // reported above: no `load` event
+            }
+            if !m.states.values().any(|s| s.on.contains_key(ev)) && spec.load.as_ref() != Some(ev) {
+                emit(
+                    "SUI0135",
+                    Severity::Error,
+                    m.offset,
+                    format!(
+                        "the recovery event `{ev}` of `{res}` ({need}) is not handled by any state"
+                    ),
+                    format!("add `{ev}: \"<state>\"` to `on` of the state that shows `{res}`"),
+                    vec![],
+                );
+            }
+            {
+                for (name, s) in &m.states {
+                    if !reads(s) {
+                        continue;
+                    }
                     if !retry_button(&s.view, ev, res, need, false) {
                         emit(
                             "SUI0136",

@@ -22,7 +22,13 @@ export type DeriveSpec = {
 export const derive = (p: Omit<DeriveSpec, "kind">): DeriveSpec => ({ kind: "derive", ...p });
 /** A value owned by the environment: idle | loading | empty | ok | error | timeout (SUI-SPEC-M-RESOURCE). */
 /** `load` is the event that starts the request; `retry.max` bounds automatic retries (SUI-SPEC-M-RESOURCE-PROTOCOL). */
-export type ResourceSpec = { readonly kind: "resource"; readonly load?: string; readonly retry?: { readonly max: number } };
+export type ResourceSpec = {
+  readonly kind: "resource";
+  readonly load?: string;
+  readonly retry?: { readonly max: number };
+  /** Named failure kinds (SUI-SPEC-M-RESOURCE-ERRORS): the value becomes `error.<kind>`; `recover` is the event that gets out of it (default `load`). */
+  readonly errors?: Readonly<Record<string, { readonly recover?: string }>>;
+};
 export const resource = (p: Omit<ResourceSpec, "kind"> = {}): ResourceSpec => ({ kind: "resource", ...p });
 export const RESOURCE_STATES = ["idle", "loading", "empty", "ok", "error", "timeout"] as const;
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
