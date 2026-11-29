@@ -86,8 +86,22 @@ pub fn check(
             continue;
         }
         for (mid, res, spec) in owners {
-            let Some((outcome, (_, body))) = spec.responses.iter().find(|(_, (s, _))| *s == status)
-            else {
+            // several outcomes can share a status (ok and empty are both 200): the body must fit one of them
+            let mut candidates: Vec<(&String, &String)> = spec
+                .responses
+                .iter()
+                .filter(|(_, (s, _))| *s == status)
+                .map(|(o, (_, b))| (o, b))
+                .collect();
+            // an explicit JSON Schema is the contract: outcomes that have one decide, the shape of an
+            // example (which a loosely declared `empty` would satisfy) only counts when none has a schema
+            if candidates
+                .iter()
+                .any(|(o, _)| spec.schemas.contains_key(*o))
+            {
+                candidates.retain(|(o, _)| spec.schemas.contains_key(*o));
+            }
+            if candidates.is_empty() {
                 out.push(format!(
                     "{request} -> {status}: `{mid}.{res}` declares no response with this status (declared: {})",
                     spec.responses
@@ -97,12 +111,37 @@ pub fn check(
                         .join(", ")
                 ));
                 continue;
-            };
-            let declared: Value = serde_json::from_str(body).unwrap_or(Value::Null);
-            if let Some(why) = shape_diff(&declared, &it["body"], "body") {
-                out.push(format!(
-                    "{request} -> {status} ({mid}.{res}, outcome `{outcome}`): {why}"
-                ));
+            }
+            let mut failures: Vec<String> = Vec::new();
+            let mut fits = false;
+            for (outcome, body) in &candidates {
+                // a declared JSON Schema is the contract; without one, the shape of the declared example is
+                let why = if let Some(schema) = spec.schemas.get(*outcome) {
+                    let errors = safeui_check::schema::validate(schema, &it["body"].to_string());
+                    errors.first().map(|w| {
+                        let more = if errors.len() > 1 {
+                            format!(" (+{} more)", errors.len() - 1)
+                        } else {
+                            String::new()
+                        };
+                        format!("schema: {w}{more}")
+                    })
+                } else {
+                    let declared: Value = serde_json::from_str(body).unwrap_or(Value::Null);
+                    shape_diff(&declared, &it["body"], "body")
+                };
+                match why {
+                    None => {
+                        fits = true;
+                        break;
+                    }
+                    Some(w) => failures.push(format!(
+                        "{request} -> {status} ({mid}.{res}, outcome `{outcome}`): {w}"
+                    )),
+                }
+            }
+            if !fits {
+                out.extend(failures);
             }
         }
     }

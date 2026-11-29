@@ -101,6 +101,13 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0157",
+        title: "a response example breaks its schema",
+        why: "A response can carry a JSON Schema for its body. The example body (what scenarios and the generated MSW handlers serve) must satisfy it, and the schema must itself be valid; contract tests then validate recorded traffic against the same schema.",
+        bad: "ok: { status: 200, body: { items: \"x\" }, schema: { type: \"object\", properties: { items: { type: \"array\" } } } }",
+        good: "body: { items: [\"x\"] }",
+    },
+    Explanation {
         code: "SUI0156",
         title: "a state mounts too many nodes",
         why: "Mounting a state creates every node of its view once, and every `when` is re-evaluated when its keys change. rules.yaml `max_nodes` bounds that cost; a list's `max` counts in full (every item is a node).",
@@ -456,10 +463,10 @@ mod tests {
             "SUI0127", "SUI0128", "SUI0129", "SUI0130", "SUI0131", "SUI0132", "SUI0133", "SUI0134",
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
-            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }
