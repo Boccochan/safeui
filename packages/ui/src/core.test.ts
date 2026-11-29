@@ -459,3 +459,20 @@ test("SUI-SPEC-M-DERIVED: derived keys are computed initially and after every ev
   assert.equal(c0.level, "low");
   assert.equal(applyEvent(m, "a", c0, "up").ctx.level, "high");
 });
+
+test("SUI-SPEC-M-DERIVED: applyInput/applyToggle recompute derived keys when given the machine", async () => {
+  const { t, fn, applyInput, applyToggle, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { name: "", agree: "" },
+    derived: { ok: t.derive({ from: ["name", "agree"], options: ["no", "yes"], fn: fn((c: Readonly<Record<string, string | number>>) => (c.name !== "" && c.agree !== "" ? "yes" : "no")) }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} } },
+  });
+  let c = initialContext(m);
+  assert.equal(c.ok, "no");
+  c = applyInput(c, "name", "ann", m);
+  assert.equal(c.ok, "no");
+  c = applyToggle(c, "agree", m);
+  assert.equal(c.ok, "yes");
+});

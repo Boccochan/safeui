@@ -1942,3 +1942,30 @@ fn derived_values_are_checked_over_the_domain_of_their_inputs() {
     assert_eq!(codes(&d), vec!["SUI0132"], "{d:?}");
     assert_eq!(d[0].severity, Severity::NeedsReview);
 }
+
+#[test]
+fn booking_form_checks_every_error_state_of_a_cross_field_validation() {
+    // SUI-SPEC-M-DERIVED, SUI-SPEC-M-FN-SET
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let run_ex = |s: &str| check_source("booking-form.ts", s, &rules);
+    let src = read("examples/apps2/booking-form.ts");
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // an error state the function can no longer produce is reported (the message would never be shown)
+    let dead = src.replace("c.nights < 2", "c.nights < 0");
+    assert!(
+        run_ex(&dead)
+            .iter()
+            .any(|d| d.code == "SUI0133" && d.message.contains("suiteMinTwoNights")),
+        "{:?}",
+        run_ex(&dead)
+    );
+    // a decrement that can leave the range is caught with the failing input
+    let wild = src.replace("Math.max(1, cur - 1)", "cur - 1");
+    assert!(
+        run_ex(&wild)
+            .iter()
+            .any(|d| d.code == "SUI0131" && d.message.contains("[1,null]")),
+        "{:?}",
+        run_ex(&wild)
+    );
+}
