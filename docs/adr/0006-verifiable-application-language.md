@@ -185,7 +185,12 @@ is verifiable only if that something is an explicit, typed, **injected dependenc
    responses and failures (status classes, schema-violating body, network error, timeout, aborted),
    and a timing model (latency classes, ordering guarantees). For HTTP it is imported from OpenAPI /
    JSON Schema or written with the schema builders; for WebSocket/SSE it is the message union.
-3. **Providers are interchangeable:** *production* (real network/clock), *scenario* (deterministic
+3. **Standards at full fidelity (decision: best for the engineers who already have these assets).**
+   OpenAPI 3.1, JSON Schema 2020-12, MSW handlers, HAR and GraphQL SDL are read and written completely, with
+   established libraries, not a subset. Determinism is protected by version pins, vendoring, lockfiles,
+   `cargo deny` and differential tests that fail CI if a library's behaviour changes. Adding each library
+   remains a maintainer-approved dependency.
+3b. **Providers are interchangeable:** *production* (real network/clock), *scenario* (deterministic
    doubles used by the checker, unit tests and dev), *record/replay* (HAR-like captures turned into
    fixtures), and an *MSW adapter* (scenarios exported as MSW handlers so browser/e2e tests and Storybook
    -like viewers use the very same doubles; importing existing MSW handlers is supported as input,
@@ -233,6 +238,25 @@ Consequences for the milestones: M3 grows (ports + contracts + scenario engine +
 record/replay + race explorer + contract tests); M6 owns the environment parameters (viewport, theme,
 locale, motion, forced colours) as ports; M8 adds mutation testing of the scenario generator itself
 ("does the matrix catch a deliberately broken loading state?").
+
+### 3.11 Developer workflow and combinatorial reduction (decision: best for the engineers and AIs who use it)
+Large environment matrices (flags x viewports x themes x locales x scenarios) are reduced soundly, in
+this order:
+1. **Proven independence (exact).** Two conditions that read disjoint store fields, affect disjoint
+   parts of the tree and cannot change each other's geometry are not multiplied; the proof is computed
+   from the IR (partial-order-style reduction).
+2. **Declared interaction.** Conditions that are not proven independent are checked exhaustively within a
+   declared group (`interacts: [a, b]`); without a declaration the checker falls back to pairwise
+   coverage and emits a Warning (3.9).
+3. **Incremental, cached verification.** A change re-checks only the screens it can affect (the IR knows
+   the dependency graph) and results are cached by content hash; the watch mode gives diagnostics in
+   seconds on save; the full matrix runs in a scheduled job.
+4. **Budget in time, not in count.** CI runs combinations by risk (previously failing, most used first)
+   within a time budget and prints a coverage report; uncovered remainder is a Warning.
+Tooling for the engineer/AI: every diagnostic carries a **runnable repro scenario**; a viewer (Storybook-like)
+lets one pick screen, scenario, viewport, theme and locale; visual diffs show only changed screens and
+approvals go to the review ledger; one set of scenarios/mocks serves the checker, unit tests, the dev
+server and e2e.
 
 ## 4. Non-goals (stated so nobody asks AI to "just allow it")
 Server-side rendering, static generation, hydration, server components, virtual DOM. Arbitrary JS at run time, `eval`, raw CSS/HTML escape hatches, unbounded recursion, floating point in
