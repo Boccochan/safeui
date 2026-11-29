@@ -1870,3 +1870,75 @@ machine({ id: "m", initial: "a", context: { n: t.int({ value: 0, min: 0, max: 9 
     );
     assert_eq!(codes(&run(&unguarded)), vec!["SUI0131"]);
 }
+
+fn derived_src(fnbody: &str, options: &str, from_ctx: &str, from: &str, extra: &str) -> String {
+    format!(
+        "const f = fn({fnbody});\nmachine({{ id: \"m\", initial: \"a\", context: {{ {from_ctx} }}, derived: {{ status: t.derive({{ from: [{from}], options: [{options}], fn: f }}) }}, states: {{ a: {{ view: stack({{ id: \"root\", gap: space(1), children: [text({{ id: \"lbl\", content: \"Low\", cols: 6, when: {{ key: \"status\", is: \"equals\", value: \"low\" }} }}), text({{ id: \"lbl2\", content: \"High\", cols: 6, when: {{ key: \"status\", is: \"equals\", value: \"high\" }} }}, ), button({{ id: \"b\", label: \"Go\", onPress: \"go\" }})] }}), on: {{ go: {extra} }} }} }} }});"
+    )
+}
+
+#[test]
+fn derived_values_are_checked_over_the_domain_of_their_inputs() {
+    // SUI-SPEC-M-DERIVED
+    let ctx = "qty: t.int({ value: 0, min: 0, max: 9 })";
+    let ok = derived_src(
+        "(c: { qty: number }) => (c.qty < 5 ? \"low\" : \"high\")",
+        "\"low\", \"high\"",
+        ctx,
+        "\"qty\"",
+        "\"a\"",
+    );
+    assert!(run(&ok).is_empty(), "{:?}", run(&ok));
+    // an option nothing produces
+    let dead = derived_src(
+        "(c: { qty: number }) => \"low\"",
+        "\"low\", \"high\"",
+        ctx,
+        "\"qty\"",
+        "\"a\"",
+    );
+    let d = run(&dead);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0133" && x.message.contains("`high`")),
+        "{d:?}"
+    );
+    // a result outside the options
+    let wild = derived_src(
+        "(c: { qty: number }) => (c.qty > 7 ? \"huge\" : \"low\")",
+        "\"low\", \"high\"",
+        ctx,
+        "\"qty\"",
+        "\"a\"",
+    );
+    let d = run(&wild);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0131" && x.message.contains("\"qty\":8")),
+        "{d:?}"
+    );
+    // a derived key cannot be set
+    let set = derived_src(
+        "(c: { qty: number }) => (c.qty < 5 ? \"low\" : \"high\")",
+        "\"low\", \"high\"",
+        ctx,
+        "\"qty\"",
+        "{ to: \"a\", set: { status: \"low\" } }",
+    );
+    assert!(
+        run(&set).iter().any(|x| x.code == "SUI0123"),
+        "{:?}",
+        run(&set)
+    );
+    // a text input cannot be enumerated: the check is sampled and says so
+    let txt = derived_src(
+        "(c: { name: string }) => (c.name.length < 3 ? \"low\" : \"high\")",
+        "\"low\", \"high\"",
+        "name: t.text({ value: \"\", maxLen: 12 })",
+        "\"name\"",
+        "\"a\"",
+    );
+    let d = run(&txt);
+    assert_eq!(codes(&d), vec!["SUI0132"], "{d:?}");
+    assert_eq!(d[0].severity, Severity::NeedsReview);
+}

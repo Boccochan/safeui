@@ -231,7 +231,8 @@ impl Checker<'_, '_> {
         };
         for v in &values {
             match model::machine_from_value(v) {
-                Ok(m) => {
+                Ok(mut m) => {
+                    self.out.extend(fn_check::check_derived(self.file, self.source, &mut m, &session));
                     let d = machine_check::check_machine(self.file, self.source, self.rules, &m);
                     self.out.extend(d);
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));

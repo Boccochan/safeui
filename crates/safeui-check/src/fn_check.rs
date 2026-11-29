@@ -182,3 +182,223 @@ pub fn check_fn_sets(file: &str, source: &str, m: &Machine, session: &Session) -
     }
     out
 }
+
+fn json_str(s: &str) -> String {
+    let mut o = String::from("\"");
+    for c in s.chars() {
+        match c {
+            '"' => o.push_str("\\\""),
+            '\\' => o.push_str("\\\\"),
+            c if (c as u32) < 0x20 => o.push_str(&format!("\\u{:04x}", c as u32)),
+            c => o.push(c),
+        }
+    }
+    o.push('"');
+    o
+}
+
+/// Representative strings for a text of unbounded content: the cases validators care about.
+fn text_samples(max_len: usize) -> Vec<String> {
+    let mut v: Vec<String> = [
+        "", " ", "a", "ab", "abcdefgh", "a@b", "a@b.co", "123", "全角",
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
+    v.push("x".repeat(max_len));
+    v.retain(|s| s.chars().count() <= max_len);
+    v.sort();
+    v.dedup();
+    v
+}
+
+/// SUI0123/SUI0131/SUI0132/SUI0133 for `derived` keys (SUI-SPEC-M-DERIVED): the function is run over the
+/// domain of the keys it reads (ints and choices exhaustively, texts on representative samples); every
+/// result must be one of `options`, and every option must be produced when the domain was exhaustive.
+/// Sets the derived keys' initial values from the initial context.
+pub fn check_derived(
+    file: &str,
+    source: &str,
+    m: &mut Machine,
+    session: &Session,
+) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let loc = locate(file, source, m.offset);
+    let mut diag = |code: &str, severity: Severity, message: String, help: String| {
+        out.push(Diagnostic {
+            code: code.into(),
+            severity,
+            message,
+            location: loc.clone(),
+            expected: None,
+            found: None,
+            help: Some(help),
+            repro_path: vec![],
+        });
+    };
+    let keys: Vec<String> = m.derived.keys().cloned().collect();
+    for k in keys {
+        let spec = m.derived[&k].clone();
+        // the domain of every key the function reads, as JSON values
+        let mut lists: Vec<(String, Vec<String>)> = Vec::new();
+        let mut exhaustive = true;
+        let mut ok = true;
+        for from in &spec.from {
+            if let Some(i) = m.ints.get(from) {
+                let (lo, hi) = (i.min.ceil() as i64, i.max.floor() as i64);
+                let vals: Vec<i64> = if hi - lo < 64 {
+                    (lo..=hi).collect()
+                } else {
+                    exhaustive = false;
+                    let mut v = vec![lo, hi, (lo + hi) / 2, i.initial as i64, lo + 1, hi - 1];
+                    v.sort_unstable();
+                    v.dedup();
+                    v
+                };
+                lists.push((from.clone(), vals.iter().map(|v| v.to_string()).collect()));
+            } else if let Some(c) = m.choices.get(from) {
+                lists.push((
+                    from.clone(),
+                    c.options.iter().map(|o| json_str(o)).collect(),
+                ));
+            } else if m.context.contains_key(from) {
+                exhaustive = false;
+                let max = m.strings.get(from).map_or(20.0, |s| s.max_len).min(64.0) as usize;
+                lists.push((
+                    from.clone(),
+                    text_samples(max).iter().map(|s| json_str(s)).collect(),
+                ));
+            } else {
+                diag(
+                    "SUI0123",
+                    Severity::Error,
+                    format!("derived `{k}` reads `{from}`, which is not declared in `context`"),
+                    "declare the key in `context` (t.int, t.choice or t.text) or remove it from `from`".into(),
+                );
+                ok = false;
+            }
+        }
+        if !ok {
+            continue;
+        }
+        let mut combos: Vec<String> = vec![String::new()];
+        for (key, vals) in &lists {
+            combos = combos
+                .iter()
+                .flat_map(|prefix| {
+                    vals.iter().map(move |v| {
+                        let sep = if prefix.is_empty() { "" } else { "," };
+                        format!("{prefix}{sep}{}:{v}", json_str(key))
+                    })
+                })
+                .collect();
+            if combos.len() > MAX_INPUTS * 8 {
+                break;
+            }
+        }
+        if combos.len() > MAX_INPUTS {
+            exhaustive = false;
+            let stride = combos.len().div_ceil(MAX_INPUTS);
+            combos = combos.into_iter().step_by(stride).collect();
+        }
+        let inputs: Vec<String> = combos.iter().map(|c| format!("[{{{c}}}]")).collect();
+        let accept = |_: &str, o: &str| -> Option<String> {
+            let v: Option<String> = o
+                .strip_prefix('"')
+                .and_then(|x| x.strip_suffix('"'))
+                .map(String::from);
+            match v {
+                Some(s) if spec.options.contains(&s) => None,
+                _ => Some(format!(
+                    "not one of the options: {}",
+                    spec.options.join(", ")
+                )),
+            }
+        };
+        let report = session.check_fn(spec.fn_id, &inputs, exhaustive, &accept);
+        if let Some(v) = report.violation {
+            diag(
+                "SUI0131",
+                Severity::Error,
+                format!(
+                    "derived `{k}`: the function fails on input {}: {}",
+                    v.input, v.what
+                ),
+                "make the function total and return only values listed in `options`".into(),
+            );
+            continue;
+        }
+        let mut seen = std::collections::BTreeSet::new();
+        for i in &inputs {
+            if let Ok(o) = session.call(spec.fn_id, i) {
+                seen.insert(o.trim_matches('"').to_string());
+            }
+        }
+        if exhaustive {
+            for o in &spec.options {
+                if !seen.contains(o) {
+                    diag(
+                        "SUI0133",
+                        Severity::Error,
+                        format!(
+                            "derived `{k}`: the option `{o}` is never produced over the whole domain of {}",
+                            spec.from.join(", ")
+                        ),
+                        "remove the option (and the view that shows it) or fix the function; a state that can never happen is dead code".into(),
+                    );
+                }
+            }
+        } else {
+            diag(
+                "SUI0132",
+                Severity::NeedsReview,
+                format!(
+                    "derived `{k}` was checked on {} representative inputs (texts cannot be enumerated), so which options are reachable is not proven",
+                    report.inputs_run
+                ),
+                "read only ints/choices (exhaustive), bound the text (t.text maxLen) and keep the function simple, or record a review".into(),
+            );
+        }
+        // the initial value: the function applied to the initial context
+        let mut parts = Vec::new();
+        for from in &spec.from {
+            let v = if m.ints.contains_key(from) {
+                m.context.get(from).cloned().unwrap_or_default()
+            } else {
+                json_str(m.context.get(from).map_or("", String::as_str))
+            };
+            parts.push(format!("{}:{v}", json_str(from)));
+        }
+        if let Ok(o) = session.call(spec.fn_id, &format!("[{{{}}}]", parts.join(","))) {
+            let v = o.trim_matches('"').to_string();
+            if spec.options.contains(&v) {
+                m.context.insert(k.clone(), v.clone());
+                if let Some(c) = m.choices.get_mut(&k) {
+                    c.initial = v;
+                }
+            }
+        }
+    }
+    // a derived key is computed, never set
+    for (name, s) in &m.states {
+        let branch = s.guards.values().flatten().map(|b| &b.set);
+        for set in s.sets.values().chain(branch) {
+            for key in set.keys().filter(|k| m.derived.contains_key(*k)) {
+                out.push(Diagnostic {
+                    code: "SUI0123".into(),
+                    severity: Severity::Error,
+                    message: format!(
+                        "`set` in state `{name}` assigns `{key}`, which is derived (computed from {})",
+                        m.derived[key].from.join(", ")
+                    ),
+                    location: locate(file, source, s.offset),
+                    expected: None,
+                    found: None,
+                    help: Some("set the keys it is computed from instead".into()),
+                    repro_path: vec![],
+                });
+            }
+        }
+    }
+    out
+}
