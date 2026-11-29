@@ -593,3 +593,19 @@ test("SUI-SPEC-M-SCENARIO: runScenario reports the failing step", async () => {
   assert.equal(runScenario(m, { name: "orphan", steps: [{ respond: "todos" }] }).ok, false);
   assert.equal(runScenario(m, { name: "unhandled", steps: [{ press: "nope" }] }).ok, false);
 });
+
+test("SUI-SPEC-M-ROUTE: printRoute and matchRoute are inverse over the declared domain", async () => {
+  const { matchRoute, printRoute } = await import("./index.ts");
+  const m = (await machinesOf(fileURLToPath(new URL("../../../examples/screens/routed-shop.ts", import.meta.url))))[0]!;
+  const detail = m.routes![1]!;
+  for (let id = 1; id <= 20; id++) {
+    const url = printRoute(detail, { id: String(id) });
+    assert.equal(url, `/items/${id}`);
+    assert.deepEqual(matchRoute(m, url), { state: "detail", ctx: { id: String(id) } });
+  }
+  assert.equal(matchRoute(m, "/items/007")?.state, "missing", "non-canonical integers are not accepted");
+  assert.equal(matchRoute(m, "/items/21")?.state, "missing", "out of range");
+  assert.deepEqual(matchRoute(m, "/shop/sale?x=1#top"), { state: "tabs", ctx: { tab: "sale" } });
+  assert.equal(matchRoute(m, "/nope")?.state, "missing");
+  assert.deepEqual(matchRoute(m, "/"), { state: "home", ctx: {} });
+});

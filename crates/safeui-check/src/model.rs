@@ -343,6 +343,12 @@ fn widen_texts(
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
 #[derive(Debug, Clone, PartialEq)]
+pub struct RouteDecl {
+    pub path: String,
+    pub state: String,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct ResourceSpec {
     /// The event that starts (or restarts) the request.
     pub load: Option<String>,
@@ -578,6 +584,10 @@ pub struct Machine {
     pub resources: BTreeMap<String, ResourceSpec>,
     /// Scripts of what the user and the environment do, with expectations (SUI-SPEC-M-SCENARIO).
     pub scenarios: Vec<crate::sim::Scenario>,
+    /// URL patterns that lead to states (SUI-SPEC-M-ROUTE): (path, state).
+    pub routes: Vec<RouteDecl>,
+    /// The state an unknown URL shows.
+    pub not_found: Option<String>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1320,6 +1330,26 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(v) => crate::sim::parse(v, at)?,
         None => Vec::new(),
     };
+    let mut routes = Vec::new();
+    match m.get("routes") {
+        Some(Value::Arr(items)) => {
+            for it in items {
+                let Value::Obj(_, o) = it else {
+                    return unsupported(at, "a route is { path, state }");
+                };
+                routes.push(RouteDecl {
+                    path: string(field(o, "path", at)?, at)?,
+                    state: string(field(o, "state", at)?, at)?,
+                });
+            }
+        }
+        Some(_) => return unsupported(at, "`routes` must be an array of { path, state }"),
+        None => {}
+    }
+    let not_found = match m.get("notFound") {
+        Some(v) => Some(string(v, at)?),
+        None => None,
+    };
     for st in out.values_mut() {
         widen_texts(&mut st.view, &ints, &choices, &strings);
     }
@@ -1334,6 +1364,8 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         derived,
         resources,
         scenarios,
+        routes,
+        not_found,
         states: out,
     })
 }

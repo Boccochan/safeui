@@ -469,6 +469,19 @@ fn paths(m: &Machine) -> BTreeMap<String, Vec<String>> {
     }
     out.insert(m.initial.clone(), vec![format!("initial: {}", m.initial)]);
     let mut queue = VecDeque::from([m.initial.clone()]);
+    // a URL is another way in: every routed state (and the not-found page) is an entry point
+    for r in &m.routes {
+        if m.states.contains_key(&r.state) && !out.contains_key(&r.state) {
+            out.insert(r.state.clone(), vec![format!("url: {}", r.path)]);
+            queue.push_back(r.state.clone());
+        }
+    }
+    if let Some(nf) = &m.not_found {
+        if m.states.contains_key(nf) && !out.contains_key(nf) {
+            out.insert(nf.clone(), vec!["url: (unknown address)".to_string()]);
+            queue.push_back(nf.clone());
+        }
+    }
     while let Some(s) = queue.pop_front() {
         let mut edges: Vec<(String, String)> = m.states[&s]
             .on

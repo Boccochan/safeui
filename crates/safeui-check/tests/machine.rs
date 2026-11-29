@@ -2446,3 +2446,58 @@ machine({ id: "m", initial: "a",
         .iter()
         .any(|x| x.code == "SUI0140" && x.message.contains("expected state `b`")));
 }
+
+#[test]
+fn routes_are_proven_to_correspond_to_states() {
+    // SUI-SPEC-M-ROUTE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/screens/routed-shop.ts");
+    let run_ex = |s: &str| check_source("routed-shop.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a literal that a choice param also accepts is ambiguous, with the URL named
+    let amb = src.replace(
+        "{ path: \"/about\", state: \"about\" },",
+        "{ path: \"/about\", state: \"about\" },\n    { path: \"/shop/new\", state: \"about\" },",
+    );
+    let d = run_ex(&amb);
+    assert!(
+        d.iter()
+            .any(|x| x.code == "SUI0142" && x.message.contains("/shop/new")),
+        "{d:?}"
+    );
+    // a param that is not declared
+    let undeclared = src.replace(
+        "{ path: \"/items/:id\", state: \"detail\" }",
+        "{ path: \"/items/:slug\", state: \"detail\" }",
+    );
+    assert!(
+        run_ex(&undeclared)
+            .iter()
+            .any(|x| x.code == "SUI0141" && x.message.contains(":slug")),
+        "{:?}",
+        run_ex(&undeclared)
+    );
+    // an unknown state, a malformed path
+    let ghost = src.replace("state: \"about\" }", "state: \"ghost\" }");
+    assert!(run_ex(&ghost)
+        .iter()
+        .any(|x| x.code == "SUI0141" && x.message.contains("ghost")));
+    let bad = src.replace("\"/about\"", "\"about\"");
+    assert!(run_ex(&bad)
+        .iter()
+        .any(|x| x.code == "SUI0141" && x.message.contains("starts with `/`")));
+    // no page for unknown URLs
+    let no_nf = src.replace("  notFound: \"missing\",\n", "");
+    assert!(
+        run_ex(&no_nf).iter().any(|x| x.code == "SUI0143"),
+        "{:?}",
+        run_ex(&no_nf)
+    );
+    // a bounded text param survives awkward characters
+    let slug = src
+        .replace("    tab: t.choice", "    slug: t.text({ value: \"a\", maxLen: 8 }),\n    tab: t.choice")
+        .replace("{ path: \"/about\", state: \"about\" },", "{ path: \"/about\", state: \"about\" },\n    { path: \"/p/:slug\", state: \"about\" },");
+    assert!(run_ex(&slug).is_empty(), "{:?}", run_ex(&slug));
+    // a routed state is reachable by URL (no SUI0101 for `tabs`, which no button leads to)
+    assert!(!run_ex(&src).iter().any(|x| x.code == "SUI0101"));
+}
