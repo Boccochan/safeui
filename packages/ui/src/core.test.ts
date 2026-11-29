@@ -445,3 +445,17 @@ test("SUI-SPEC-M-FN-SET: a set function updates an int and out-of-range results 
   assert.equal(applyEvent(m, "a", c1, "good").ctx.n, "9", "10 is outside 0..9: rejected");
   assert.equal(applyEvent(m, "a", c0, "wild").ctx.n, "8");
 });
+
+test("SUI-SPEC-M-DERIVED: derived keys are computed initially and after every event", async () => {
+  const { t, fn, applyEvent, initialContext } = await import("./index.ts");
+  const m = machine({
+    id: "s",
+    initial: "a",
+    context: { qty: t.int({ value: 4, min: 0, max: 9 }) },
+    derived: { level: t.derive({ from: ["qty"], options: ["low", "high"], fn: fn((c: Readonly<Record<string, string | number>>) => ((c.qty as number) < 5 ? "low" : "high")) }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { up: { to: "a", set: { qty: "+1" } } } } },
+  });
+  const c0 = initialContext(m);
+  assert.equal(c0.level, "low");
+  assert.equal(applyEvent(m, "a", c0, "up").ctx.level, "high");
+});

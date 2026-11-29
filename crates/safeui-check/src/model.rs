@@ -307,6 +307,16 @@ fn widen_texts(
 
 /// A closed set of string values (an enum) in `context`, changed by `set` (SUI-SPEC-M-CHOICE).
 #[derive(Debug, Clone, PartialEq)]
+pub struct DerivedSpec {
+    /// Context keys the function reads.
+    pub from: Vec<String>,
+    /// The closed set of values it may return; the key behaves like a choice.
+    pub options: Vec<String>,
+    /// Id of the registered pure function (`fn:<id>`), called with the object of the `from` keys.
+    pub fn_id: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct StringSpec {
     pub initial: String,
     pub max_len: f64,
@@ -467,6 +477,8 @@ pub struct Machine {
     pub choices: BTreeMap<String, ChoiceSpec>,
     /// Declared bounded texts (`t.text({ value, maxLen })`); also in `context` with their initial value.
     pub strings: BTreeMap<String, StringSpec>,
+    /// Values computed by a pure function from other keys (`derived`); also in `choices` and `context`.
+    pub derived: BTreeMap<String, DerivedSpec>,
     pub states: BTreeMap<String, State>,
 }
 
@@ -1060,6 +1072,48 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         }
         None => {}
     }
+    let mut derived = BTreeMap::new();
+    if let Some(d) = m.get("derived") {
+        let Value::Obj(_, d) = d else {
+            return unsupported(
+                at,
+                "`derived` must be an object of derive({ from, options, fn })",
+            );
+        };
+        for (k, v) in d {
+            let Value::Obj(_, o) = v else {
+                return unsupported(at, "`derived` values are derive({ from, options, fn })");
+            };
+            let strs = |name: &str| -> Result<Vec<String>, Unsupported> {
+                match field(o, name, at)? {
+                    Value::Arr(xs) => xs.iter().map(|x| string(x, at)).collect(),
+                    _ => unsupported(at, "`from` and `options` of derive() are arrays of strings"),
+                }
+            };
+            let fn_id = match o.get("fn") {
+                Some(Value::Obj(_, f)) => match f.get("id") {
+                    Some(Value::Num(n)) => *n as u32,
+                    _ => return unsupported(at, "derive() needs `fn: fn(...)`"),
+                },
+                _ => return unsupported(at, "derive() needs `fn: fn(...)`"),
+            };
+            let spec = DerivedSpec {
+                from: strs("from")?,
+                options: strs("options")?,
+                fn_id,
+            };
+            let first = spec.options.first().cloned().unwrap_or_default();
+            context.insert(k.clone(), first.clone());
+            choices.insert(
+                k.clone(),
+                ChoiceSpec {
+                    initial: first,
+                    options: spec.options.clone(),
+                },
+            );
+            derived.insert(k.clone(), spec);
+        }
+    }
     for st in out.values_mut() {
         widen_texts(&mut st.view, &ints, &choices);
     }
@@ -1071,6 +1125,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         ints,
         choices,
         strings,
+        derived,
         states: out,
     })
 }

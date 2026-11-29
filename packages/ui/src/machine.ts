@@ -12,8 +12,17 @@ export type StringSpec = { readonly kind: "string"; readonly value: string; read
 /** A pure function registered for verification (SUI-SPEC-M-FN): the checker runs it over the declared domain. */
 export type Fn<A extends readonly unknown[], R> = { readonly kind: "fn"; readonly run: (...args: A) => R };
 export const fn = <A extends readonly unknown[], R>(run: (...args: A) => R): Fn<A, R> => ({ kind: "fn", run });
+/** A value computed by a pure function from other keys (SUI-SPEC-M-DERIVED); behaves like a choice of `options`. */
+export type DeriveSpec = {
+  readonly kind: "derive";
+  readonly from: readonly string[];
+  readonly options: readonly string[];
+  readonly fn: Fn<[Readonly<Record<string, string | number>>], string>;
+};
+export const derive = (p: Omit<DeriveSpec, "kind">): DeriveSpec => ({ kind: "derive", ...p });
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
 export const t = {
+  derive,
   int,
   choice,
   text: (p: Omit<StringSpec, "kind">): StringSpec => ({ kind: "string", ...p }),
@@ -47,6 +56,8 @@ export type Machine<S extends string, E extends string> = {
   readonly initial: S;
   /** Initial values of the machine's data; inputs bind to these keys (SUI-SPEC-M-BIND). */
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
+  /** Computed values (SUI-SPEC-M-DERIVED): recomputed after every event; never set. */
+  readonly derived?: Readonly<Record<string, DeriveSpec>>;
   readonly states: Readonly<Record<S, StateDef<E, S>>>;
 };
 
@@ -111,7 +122,7 @@ export function applyEvent<S extends string, E extends string>(
   if (raw0 === undefined) return { state, ctx };
   // a guard may test the pressed button's arg through the reserved key `$arg` (SUI-SPEC-M-GUARD-ARG)
   const t = resolve(raw0, arg === undefined ? ctx : { ...ctx, $arg: String(arg) });
-  if (t.set === undefined) return { state: t.to, ctx };
+  if (t.set === undefined) return { state: t.to, ctx: withDerived(m, ctx) };
   const next: Record<string, string> = { ...ctx };
   for (const [key, op] of Object.entries(t.set)) {
     const spec = m.context?.[key];
@@ -142,7 +153,7 @@ export function applyEvent<S extends string, E extends string>(
             : Number(op);
     next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
   }
-  return { state: t.to, ctx: next };
+  return { state: t.to, ctx: withDerived(m, next) };
 }
 
 /** States reachable from `initial`, sorted. Unreachable declared states are a bug. */
@@ -167,12 +178,38 @@ export function reachable<S extends string, E extends string>(m: Machine<S, E>):
 
 export type Context = Readonly<Record<string, string>>;
 
+/** Recompute the derived keys of `m` from `ctx` (ints are passed as numbers); a result outside `options` is ignored. */
+export function withDerived(
+  m: { readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>; readonly derived?: Readonly<Record<string, DeriveSpec>> },
+  ctx: Context,
+): Context {
+  if (m.derived === undefined) return ctx;
+  const next: Record<string, string> = { ...ctx };
+  for (const [key, d] of Object.entries(m.derived)) {
+    const args = Object.fromEntries(
+      d.from.map((k) => {
+        const spec = m.context?.[k];
+        const v = next[k] ?? "";
+        return [k, typeof spec === "object" && spec.kind === "int" ? Number(v) : v];
+      }),
+    );
+    const r = d.fn.run(args);
+    if (d.options.includes(r)) next[key] = r;
+  }
+  return next;
+}
+
 /** Initial context of a machine (empty if none declared). */
 export const initialContext = (m: {
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
+  readonly derived?: Readonly<Record<string, DeriveSpec>>;
 }): Context =>
-  Object.fromEntries(
-    Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)]),
+  withDerived(
+    m,
+    Object.fromEntries([
+      ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options[0] ?? ""] as const),
+      ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),
+    ]),
   );
 
 /** Pure update: flip a toggle bound to `key` between off ("") and on ("on"). */
