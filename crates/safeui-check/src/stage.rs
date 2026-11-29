@@ -182,6 +182,17 @@ var __mk = function (kind) { return function (p, at) { var r = Object.assign({ k
 var stack = __mk("stack"), row = __mk("row"), text = __mk("text"), button = __mk("button"), input = __mk("input"),
   toggle = __mk("toggle"), select = __mk("select"), progress = __mk("progress"), image = __mk("image"), icon = __mk("icon"),
   layer = __mk("layer"), int = __mk("int"), choice = __mk("choice"), val = __mk("val");
+var __fns = [];
+var fn = function (f) { if (typeof f !== "function") throw new Error("fn() takes a function"); __fns.push(f); return { kind: "fn", id: __fns.length - 1 }; };
+var __freeze = function (x) { if (x && typeof x === "object") { Object.freeze(x); Object.values(x).forEach(__freeze); } return x; };
+var __call = function (id, args) {
+  var f = __fns[id];
+  if (f === undefined) throw new Error("no function " + id);
+  var r = f.apply(null, __freeze(JSON.parse(args)));
+  var s = JSON.stringify(r);
+  if (s === undefined) throw new Error("the function returned undefined");
+  return s;
+};
 var t = { int: int, choice: choice, text: function (p) { return Object.assign({ kind: "string" }, p); } };
 var space = function (n) { return n * 4; }, radius = function (n) { return n * 4; }, color = function (s) { return s; };
 var machine = function (m, at) { var r = Object.assign({}, m); if (at !== undefined) r._at = at; __machines.push(r); return m; };
@@ -190,6 +201,11 @@ Object.defineProperty(Math, "random", { value: undefined });
 
 /// Run `source` (TypeScript) and return the machines it declares, each as the checker's value tree.
 pub fn stage(file: &str, source: &str) -> Result<Vec<Value>, StageError> {
+    stage_session(file, source).map(|(v, _)| v)
+}
+
+/// Like [`stage`], but keeps the sandbox alive so the author's `fn(...)` functions can be run.
+pub fn stage_session(file: &str, source: &str) -> Result<(Vec<Value>, Session), StageError> {
     let allocator = Allocator::default();
     let st = SourceType::from_path(Path::new(file)).unwrap_or_else(|_| SourceType::ts());
     let parsed = Parser::new(&allocator, source, st).parse();
@@ -201,18 +217,18 @@ pub fn stage(file: &str, source: &str) -> Result<Vec<Value>, StageError> {
     }
     let instrumented = instrument(source, &parsed.program)?;
     let js = strip_types(file, &instrumented)?;
-    let json = run_sandboxed(&js)?;
+    let (json, session) = run_sandboxed(&js)?;
     let parsed: Json = Json::parse(&json).map_err(|m| StageError {
         message: format!("internal: staged output is not JSON: {m}"),
         offset: 0,
     })?;
     match parsed {
-        Json::Arr(items) => Ok(items.into_iter().map(to_value).collect()),
+        Json::Arr(items) => Ok((items.into_iter().map(to_value).collect(), session)),
         _ => err("internal: staged output is not an array", 0),
     }
 }
 
-fn run_sandboxed(js: &str) -> Result<String, StageError> {
+fn run_sandboxed(js: &str) -> Result<(String, Session), StageError> {
     let rt = Runtime::new().map_err(|e| StageError {
         message: format!("internal: cannot start the sandbox: {e}"),
         offset: 0,
@@ -241,18 +257,12 @@ fn run_sandboxed(js: &str) -> Result<String, StageError> {
         message: format!("internal: cannot create the sandbox context: {e}"),
         offset: 0,
     })?;
-    let source = format!("{PRELUDE}\n(function () {{\n{js}\n}})();\nJSON.stringify(__machines);");
-    ctx.with(|ctx| {
+    let source = format!(
+        "{PRELUDE}\n(function () {{ \"use strict\";\n{js}\n}})();\nJSON.stringify(__machines);"
+    );
+    let json = ctx.with(|ctx| {
         ctx.eval::<String, _>(source.as_str()).map_err(|e| {
-            let detail = match e {
-                rquickjs::Error::Exception => {
-                    let v = ctx.catch();
-                    v.as_exception()
-                        .map(|x| x.message().unwrap_or_default())
-                        .unwrap_or_else(|| format!("{v:?}"))
-                }
-                other => other.to_string(),
-            };
+            let detail = exception_text(&ctx, e);
             let budget = steps.load(Ordering::Relaxed) > STEP_BUDGET;
             StageError {
                 message: if budget {
@@ -263,7 +273,126 @@ fn run_sandboxed(js: &str) -> Result<String, StageError> {
                 offset: 0,
             }
         })
-    })
+    })?;
+    Ok((
+        json,
+        Session {
+            ctx,
+            _rt: rt,
+            steps,
+        },
+    ))
+}
+
+fn exception_text(ctx: &rquickjs::Ctx<'_>, e: rquickjs::Error) -> String {
+    match e {
+        rquickjs::Error::Exception => {
+            let v = ctx.catch();
+            v.as_exception()
+                .map(|x| x.message().unwrap_or_default())
+                .unwrap_or_else(|| format!("{v:?}"))
+        }
+        other => other.to_string(),
+    }
+}
+
+/// The staging sandbox kept alive after staging so the checker can run the author's pure functions
+/// (`fn(...)`) over declared domains (ADR 0008). Calls take and return JSON text.
+pub struct Session {
+    ctx: Context,
+    _rt: Runtime,
+    steps: Arc<AtomicU64>,
+}
+
+/// How strongly a function was verified: every input of the declared domain, or a sample of it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Assurance {
+    Proven,
+    Sampled,
+}
+
+/// A function that broke a rule on one input: what was passed and what went wrong.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Violation {
+    pub input: String,
+    pub what: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FnReport {
+    pub assurance: Assurance,
+    pub inputs_run: usize,
+    pub violation: Option<Violation>,
+}
+
+impl Session {
+    /// Call function `id` with `args` (a JSON array). Inputs are deep-frozen and the script runs in
+    /// strict mode, so a function that mutates its input throws. The step budget is per call.
+    pub fn call(&self, id: u32, args: &str) -> Result<String, String> {
+        self.steps.store(0, Ordering::Relaxed);
+        let src = format!("__call({id}, __args)");
+        self.ctx.with(|ctx| {
+            ctx.globals()
+                .set("__args", args)
+                .map_err(|e| format!("internal: {e}"))?;
+            ctx.eval::<String, _>(src.as_str()).map_err(|e| {
+                if self.steps.load(Ordering::Relaxed) > STEP_BUDGET {
+                    "exceeded the step budget (an endless or very long loop?)".to_string()
+                } else {
+                    format!("threw: {}", exception_text(&ctx, e))
+                }
+            })
+        })
+    }
+
+    /// Run function `id` over every input in `inputs` (each a JSON args array). A function must not
+    /// throw, must return the same output when called twice, and `accept` (the schema check on the
+    /// output, e.g. "inside the int's range") must hold. `exhaustive` says the inputs are the whole
+    /// declared domain (proof) rather than a sample.
+    pub fn check_fn(
+        &self,
+        id: u32,
+        inputs: &[String],
+        exhaustive: bool,
+        accept: &dyn Fn(&str, &str) -> Option<String>,
+    ) -> FnReport {
+        let assurance = if exhaustive {
+            Assurance::Proven
+        } else {
+            Assurance::Sampled
+        };
+        for (n, input) in inputs.iter().enumerate() {
+            let bad = |what: String| FnReport {
+                assurance,
+                inputs_run: n + 1,
+                violation: Some(Violation {
+                    input: input.clone(),
+                    what,
+                }),
+            };
+            let first = match self.call(id, input) {
+                Ok(o) => o,
+                Err(e) => return bad(e),
+            };
+            match self.call(id, input) {
+                Ok(second) if second == first => {}
+                Ok(second) => {
+                    return bad(format!(
+                        "not deterministic: returned {first} and then {second} for the same input"
+                    ))
+                }
+                Err(e) => return bad(e),
+            }
+            if let Some(why) = accept(input, &first) {
+                return bad(format!("returned {first}: {why}"));
+            }
+        }
+        FnReport {
+            assurance,
+            inputs_run: inputs.len(),
+            violation: None,
+        }
+    }
 }
 
 // ---- a tiny JSON reader (the checker has no serde dependency) --------------------------------

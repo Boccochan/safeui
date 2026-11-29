@@ -9,6 +9,9 @@ export const choice = (p: Omit<ChoiceSpec, "kind">): ChoiceSpec => ({ kind: "cho
 export const int = (p: Omit<IntSpec, "kind">): IntSpec => ({ kind: "int", ...p });
 /** Text whose length is bounded by declaration (SUI-SPEC-M-TEXT-BOUND); the run-time rejects longer input. */
 export type StringSpec = { readonly kind: "string"; readonly value: string; readonly maxLen: number };
+/** A pure function registered for verification (SUI-SPEC-M-FN): the checker runs it over the declared domain. */
+export type Fn<A extends readonly unknown[], R> = { readonly kind: "fn"; readonly run: (...args: A) => R };
+export const fn = <A extends readonly unknown[], R>(run: (...args: A) => R): Fn<A, R> => ({ kind: "fn", run });
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
 export const t = {
   int,
