@@ -4,6 +4,7 @@
 import { applyAfter, applyEvent, initialContext, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
 import { whenHolds, type View } from "./view.ts";
 import { normalizeChord } from "./keys.ts";
+import { restore, serialize } from "./storage.ts";
 
 export type ScenarioResult =
   | { readonly ok: true; readonly state: string; readonly ctx: Context }
@@ -36,10 +37,26 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
   let state: string = m.initial;
   let ctx: Context = initialContext(m);
   let elapsed = 0;
+  let stored: string | null = null; // what the storage port holds
+  let full = false; // the port refuses writes
+  const persist = (): void => {
+    const sp = m.storage;
+    if (sp === undefined) return;
+    if (full) {
+      if (sp.status !== undefined) ctx = { ...ctx, [sp.status]: "failed" };
+      return;
+    }
+    stored = serialize(m, ctx);
+    if (sp.status !== undefined) ctx = { ...ctx, [sp.status]: "ok" };
+  };
   const fail = (step: number, message: string): ScenarioResult => ({ ok: false, step, message });
+  let dirty = false;
   for (const [i, s] of sc.steps.entries()) {
     const n = i + 1;
     const step: ScenarioStep = s;
+    // the previous step changed state: write the persisted keys now, so an expectation sees the status key
+    if (dirty) persist();
+    dirty = !("expect" in step) && !("reload" in step);
     if ("press" in step) {
       const handled = m.states[state]!.on[step.press] !== undefined;
       if (!handled) return fail(n, `the event \`${step.press}\` is not handled in state \`${state}\``);
@@ -61,6 +78,15 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
         next = r.ctx;
       }
       ctx = withDerived(m, next);
+    } else if ("reload" in step) {
+      const r = step.reload;
+      full = r === "full";
+      const raw = r === "stored" || r === "full" ? stored : r === "empty" ? null : r === "corrupt" ? "{not json" : JSON.stringify({ v: r.version, values: r.values });
+      state = m.initial;
+      elapsed = 0;
+      ctx = initialContext(m);
+      for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+      ctx = withDerived(m, { ...ctx, ...restore(m, raw) });
     } else if ("key" in step) {
       const norm = normalizeChord(step.key);
       if (norm === undefined) return fail(n, `\`${step.key}\` is not a chord`);
@@ -96,5 +122,6 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
       for (const id of e.hidden ?? []) if (vis.has(id)) return fail(n, `expected \`${id}\` to be hidden, but it is shown`);
     }
   }
+  if (dirty) persist();
   return { ok: true, state, ctx };
 }

@@ -6,6 +6,7 @@ import { compileView, type Compiled } from "./compile.ts";
 import { defaultTheme, type Theme } from "./render.ts";
 import { matchRoute, printRoute } from "./route.ts";
 import { chordOf, normalizeChord } from "./keys.ts";
+import { restore, serialize, type StoragePort } from "./storage.ts";
 import { resourceStates } from "./scenario.ts";
 
 /** What shows a state: the DOM in a browser, a recorder in tests. */
@@ -23,6 +24,8 @@ export type Ports = {
   navigate?(url: string): void;
   /** The page title should now be `title` (SUI-SPEC-M-ROUTE-EXTRAS). */
   setTitle?(title: string): void;
+  /** Persisted keys are read at start and written when they change (SUI-SPEC-M-STORAGE). */
+  storage?: StoragePort;
   /** A resource's request started: the host performs it and later calls `respond`. */
   request?(resource: string, event: string, seq?: number): void;
   /** The request `seq` of `resource` was superseded (policy `cancel`): the host may abort it. */
@@ -55,6 +58,8 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
   let state: string = m.initial;
   let ctx: Context = initialContext(m);
   for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+  // what the user saved last time (held to the declared domains, migrated if it is old)
+  if (m.storage !== undefined && ports.storage !== undefined) ctx = withDerived(m, { ...ctx, ...restore(m, ports.storage.get(m.storage.name)) });
   // requests per resource: the newest sequence number, and how many started while one was in flight (policy queue)
   const seqs: Record<string, { current: number; queued: number }> = {};
   let timer: unknown;
@@ -79,6 +84,11 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
     const moved = next.state !== state;
     state = next.state;
     ctx = next.ctx;
+    // persisted keys that changed are written through the port; a failed write is visible in the status key
+    if (m.storage !== undefined && ports.storage !== undefined && m.storage.keys.some((k) => (prev[k] ?? "") !== (ctx[k] ?? ""))) {
+      const ok = ports.storage.set(m.storage.name, serialize(m, ctx));
+      if (m.storage.status !== undefined) ctx = { ...ctx, [m.storage.status]: ok ? "ok" : "failed" };
+    }
     if (moved) {
       driver.mount(state, ctx);
       arm();

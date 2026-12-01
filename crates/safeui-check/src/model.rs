@@ -472,6 +472,27 @@ pub struct GuardSpec {
 }
 
 #[derive(Debug, Clone, PartialEq)]
+pub struct Migration {
+    /// The stored version this migrates from (to the next one).
+    pub from: u32,
+    /// Recorded old snapshots (JSON objects of the old keys): the domain the migration is verified on.
+    pub samples: Vec<String>,
+    pub fn_id: u32,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct StorageSpec {
+    pub name: String,
+    pub keys: Vec<String>,
+    pub version: u32,
+    pub migrations: Vec<Migration>,
+    /// Older versions are dropped instead of migrated.
+    pub discard_older: bool,
+    /// A choice key (ok | failed) the app sets from the outcome of a write.
+    pub status: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
 pub struct RouteDecl {
     pub path: String,
     /// The state it shows; empty for a redirect.
@@ -830,6 +851,8 @@ pub struct Machine {
     /// Keys the environment owns (connectivity, role, feature flags): choices nothing in the app can set.
     pub environment: std::collections::BTreeSet<String>,
     pub scenarios: Vec<crate::sim::Scenario>,
+    /// Context keys that survive a reload, through the host's storage port (SUI-SPEC-M-STORAGE).
+    pub storage: Option<StorageSpec>,
     /// URL patterns that lead to states (SUI-SPEC-M-ROUTE): (path, state).
     pub routes: Vec<RouteDecl>,
     /// The state an unknown URL shows.
@@ -2113,6 +2136,61 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(v) => crate::sim::parse(v, at)?,
         None => Vec::new(),
     };
+    let storage = match m.get("storage") {
+        Some(Value::Obj(_, s)) => {
+            let keys = match s.get("keys") {
+                Some(Value::Arr(xs)) => xs
+                    .iter()
+                    .map(|x| string(x, at))
+                    .collect::<Result<Vec<_>, _>>()?,
+                _ => return unsupported(at, "`storage.keys` is an array of context keys"),
+            };
+            let mut migrations = Vec::new();
+            if let Some(Value::Arr(ms)) = s.get("migrate") {
+                for mv in ms {
+                    let Value::Obj(_, mo) = mv else {
+                        return unsupported(at, "a migration is { from, samples, fn }");
+                    };
+                    let fn_id = match mo.get("fn") {
+                        Some(Value::Obj(_, f)) => match f.get("id") {
+                            Some(Value::Num(n)) => *n as u32,
+                            _ => return unsupported(at, "a migration needs `fn: fn(...)`"),
+                        },
+                        _ => return unsupported(at, "a migration needs `fn: fn(...)`"),
+                    };
+                    migrations.push(Migration {
+                        from: number(field(mo, "from", at)?, at)? as u32,
+                        samples: match mo.get("samples") {
+                            Some(Value::Arr(xs)) => xs.iter().map(json_of).collect(),
+                            _ => Vec::new(),
+                        },
+                        fn_id,
+                    });
+                }
+            }
+            Some(StorageSpec {
+                name: string(field(s, "name", at)?, at)?,
+                keys,
+                version: match s.get("version") {
+                    Some(v) => number(v, at)? as u32,
+                    None => 1,
+                },
+                migrations,
+                discard_older: matches!(s.get("discardOlder"), Some(Value::Bool(true))),
+                status: match s.get("status") {
+                    Some(v) => Some(string(v, at)?),
+                    None => None,
+                },
+            })
+        }
+        Some(_) => {
+            return unsupported(
+                at,
+                "`storage` is { name, keys, version, migrate?, status? }",
+            )
+        }
+        None => None,
+    };
     let mut routes = Vec::new();
     match m.get("routes") {
         Some(Value::Arr(items)) => {
@@ -2188,6 +2266,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         derived,
         resources,
         scenarios,
+        storage,
         environment,
         routes,
         not_found,
