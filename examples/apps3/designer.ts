@@ -101,8 +101,17 @@ const designer = machine({
     ca: t.choice({ value: "primary", options: ["primary", "danger", "success"] }),
     cb: t.choice({ value: "danger", options: ["primary", "danger", "success"] }),
     va: "on", vb: "on", vc: "on", vg: "on",
+    saved: t.choice({ value: "ok", options: ["ok", "failed"] }),
   },
   derived: derivedPx,
+  // the layout, colours, title and zoom survive a reload. Version 1 stored the zoom as a factor (1.5); version 2 as a percent.
+  storage: {
+    name: "designer",
+    version: 2,
+    keys: [...gridKeys.map(([k]) => k), "zoom", "stars", "ttl", "ca", "cb"],
+    status: "saved",
+    migrate: [{ from: 1, samples: [{ zoom: 1.5, ttl: "Old" }, { zoom: 0.5 }, { ttl: "Only a title" }], fn: fn((old) => ({ ...(typeof old.zoom === "number" ? { zoom: Math.max(25, Math.min(200, Math.round(old.zoom * 100))) } : {}), ...(typeof old.ttl === "string" ? { ttl: old.ttl.slice(0, 12) } : {}) })) }],
+  },
   scenarios: [
     {
       name: "select the card, nudge it, undo the nudge",
@@ -148,6 +157,27 @@ const designer = machine({
       ],
     },
     {
+      name: "the work survives a reload, old data is migrated, bad data is ignored, a full disk is reported",
+      steps: [
+        { press: "pick", arg: "b" }, { press: "right" }, { press: "right" },
+        { key: "ctrl+=" },
+        { press: "more-stars" },
+        { reload: "stored" },
+        { expect: { ctx: { bx: "22", zoom: "125", stars: "3", selected: "none", saved: "ok" } } },
+        { reload: "empty" },
+        { expect: { ctx: { bx: "20", zoom: "100", stars: "2" } } },
+        { reload: { version: 1, values: { zoom: 1.5, ttl: "Old" } } },
+        { expect: { ctx: { zoom: "150", ttl: "Old", bx: "20" } } },
+        { reload: { version: 2, values: { zoom: 9999, bx: 7, ttl: "a title that is far too long" } } },
+        { expect: { ctx: { zoom: "100", bx: "7", ttl: "Hello" } } },
+        { reload: "corrupt" },
+        { expect: { ctx: { zoom: "100", bx: "20" } } },
+        { reload: "full" },
+        { press: "more-stars" },
+        { expect: { ctx: { saved: "failed" }, visible: ["not-saved"] } },
+      ],
+    },
+    {
       name: "stars and the group",
       steps: [
         { expect: { visible: ["star-0", "star-1", "badge-bar"], hidden: ["star-2"] } },
@@ -169,6 +199,7 @@ const designer = machine({
             zoom: key("zoom"), panX: key("panx"), panY: key("pany"), children: canvasShapes,
           }),
           text({ id: "zoom-label", content: ["Zoom ", val({ key: "zoom" }), "%"], cols: 10, variant: "caption" }),
+          text({ id: "not-saved", content: "Could not save your work", cols: 26, color: color("danger"), variant: "caption", when: { key: "saved", is: "equals", value: "failed" } }),
           row({
             id: "layers", gap: space(1),
             children: SHAPES.flatMap((s) => [

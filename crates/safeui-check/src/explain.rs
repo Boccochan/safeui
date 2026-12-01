@@ -101,6 +101,20 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0166",
+        title: "a persisted key is not persistable",
+        why: "Storage keeps context keys across reloads. They must be declared, plain values (not derived, owned by a resource or by the environment, which come back by themselves), and a `status` key must be a choice with ok and failed.",
+        bad: "storage: { name: \"p\", keys: [\"hx\"] } where hx is derived",
+        good: "storage: { name: \"p\", keys: [\"ax\", \"ay\"], status: \"saved\" }",
+    },
+    Explanation {
+        code: "SUI0167",
+        title: "stored data of an older version would be lost",
+        why: "Users have saved data from every version you shipped. A version bump needs a migration from each older version (with recorded samples of what it wrote, so the checker can run it), or an explicit `discardOlder: true`.",
+        bad: "version: 3 with migrations from 1 only",
+        good: "migrate: [{ from: 1, ... }, { from: 2, ... }]",
+    },
+    Explanation {
         code: "SUI0165",
         title: "a canvas zoom or pan key is not usable",
         why: "A canvas zoom is an int in percent (min 10 or more) and its pan keys are ints inside the content size, so every value the user can reach shows a sensible part of the content.",
@@ -506,10 +520,10 @@ mod tests {
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
             "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
-            "SUI0165", "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0165", "SUI0166", "SUI0167", "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

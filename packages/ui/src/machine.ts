@@ -89,6 +89,7 @@ export type ScenarioStep =
   | { readonly respond: string; readonly as?: string; readonly with?: Readonly<Record<string, string | number>> }
   | { readonly tick: number }
   | { readonly key: string }
+  | { readonly reload: "stored" | "empty" | "corrupt" | "full" | { readonly version: number; readonly values: Readonly<Record<string, string | number>> } }
   | { readonly environment: Readonly<Record<string, string>> }
   | {
       readonly expect: {
@@ -118,6 +119,8 @@ export type Machine<S extends string, E extends string> = {
   readonly routes?: readonly ({ readonly path: string; readonly state: string; readonly title?: string; readonly guard?: RouteGuard } | { readonly path: string; readonly redirect: string })[];
   /** The state an unknown URL shows. */
   readonly notFound?: string;
+  /** Context keys that survive a reload through the host's storage port (SUI-SPEC-M-STORAGE). */
+  readonly storage?: import("./storage.ts").StorageSpec;
   /** Deterministic scripts the checker runs against this machine (SUI-SPEC-M-SCENARIO). */
   readonly scenarios?: readonly Scenario[];
   readonly states: Readonly<Record<S, StateDef<E, S>>>;

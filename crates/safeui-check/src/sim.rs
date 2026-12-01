@@ -33,6 +33,8 @@ pub enum Step {
     },
     /// Time passes (milliseconds).
     Tick(f64),
+    /// The app starts again with this in storage.
+    Reload(Seed),
     /// The user presses a keyboard shortcut (a chord such as `ctrl+z`).
     Key(String),
     /// The environment changes (the network drops, the role changes, a flag flips).
@@ -67,6 +69,7 @@ fn describe(s: &Step) -> String {
         } => format!("{resource} answers {outcome}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
         Step::Key(k) => format!("key {k}"),
+        Step::Reload(_) => "the app restarts".into(),
         Step::Environment(_) => "environment changes".into(),
         Step::Expect(_) => "expect".into(),
     }
@@ -78,6 +81,24 @@ struct Sim<'a> {
     state: String,
     ctx: BTreeMap<String, String>,
     elapsed: f64,
+    /// What the storage port holds: (version, persisted values), as last written.
+    stored: Option<(u32, BTreeMap<String, String>)>,
+    /// The storage port refuses writes (quota exceeded).
+    storage_full: bool,
+}
+
+/// What the host's storage holds when the app starts again (SUI-SPEC-M-STORAGE).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Seed {
+    /// Whatever the app wrote last.
+    Stored,
+    Empty,
+    /// Unparseable data.
+    Corrupt,
+    /// A full disk: reads work, every write fails.
+    Full,
+    /// A recorded snapshot of some version.
+    Data(u32, BTreeMap<String, String>),
 }
 
 fn json_str(s: &str) -> String {
@@ -294,6 +315,7 @@ impl Sim<'_> {
             }
         }
         self.recompute_derived();
+        self.persist();
         Ok(())
     }
 
@@ -346,6 +368,10 @@ impl Sim<'_> {
                 self.recompute_derived();
                 Ok(())
             }
+            Step::Reload(seed) => {
+                self.reload(seed);
+                Ok(())
+            }
             Step::Key(chord) => {
                 let norm = crate::model::normalize_chord(chord)
                     .map_err(|why| format!("`{chord}` is not a chord: {why}"))?;
@@ -374,6 +400,97 @@ impl Sim<'_> {
             }
             Step::Expect(e) => self.expect(e),
         }
+    }
+
+    /// Write the persisted keys through the storage port (a full disk makes the write fail).
+    fn persist(&mut self) {
+        let Some(sp) = &self.m.storage else { return };
+        if self.storage_full {
+            if let Some(s) = &sp.status {
+                self.ctx.insert(s.clone(), "failed".into());
+            }
+            return;
+        }
+        let values = sp
+            .keys
+            .iter()
+            .filter_map(|k| self.ctx.get(k).map(|v| (k.clone(), v.clone())))
+            .collect();
+        self.stored = Some((sp.version, values));
+        if let Some(s) = &sp.status {
+            self.ctx.insert(s.clone(), "ok".into());
+        }
+    }
+
+    /// Start again: defaults first, then whatever storage holds, migrated and held to the declared domains.
+    fn reload(&mut self, seed: &Seed) {
+        let m = self.m;
+        self.state = m.initial.clone();
+        self.elapsed = 0.0;
+        self.ctx = m.context.clone().into_iter().collect();
+        for k in m.resources.keys() {
+            self.ctx.insert(k.clone(), "idle".into());
+        }
+        for (k, i) in &m.ints {
+            self.ctx.insert(k.clone(), format!("{}", i.initial));
+        }
+        self.storage_full = matches!(seed, Seed::Full);
+        let data = match seed {
+            Seed::Stored | Seed::Full => self.stored.clone(),
+            Seed::Data(v, vals) => Some((*v, vals.clone())),
+            Seed::Empty | Seed::Corrupt => None,
+        };
+        if let (Some(sp), Some((mut version, mut values))) = (&m.storage, data) {
+            // older data goes through the migrations, one version at a time; newer data is not understood
+            while version < sp.version {
+                let Some(mg) = sp.migrations.iter().find(|g| g.from == version) else {
+                    break;
+                };
+                let Some(session) = self.session else { break };
+                let obj: Vec<String> = values
+                    .iter()
+                    .map(|(k, v)| {
+                        if v.parse::<f64>().is_ok() {
+                            format!("{}:{v}", json_str(k))
+                        } else {
+                            format!("{}:{}", json_str(k), json_str(v))
+                        }
+                    })
+                    .collect();
+                let Ok(o) = session.call(mg.fn_id, &format!("[{{{}}}]", obj.join(","))) else {
+                    break;
+                };
+                if let Ok(serde_json::Value::Object(patch)) =
+                    serde_json::from_str::<serde_json::Value>(&o)
+                {
+                    for (k, v) in patch {
+                        let text = match &v {
+                            serde_json::Value::String(s) => s.clone(),
+                            other => other.to_string(),
+                        };
+                        values.insert(k, text);
+                    }
+                }
+                version += 1;
+            }
+            // data of an older version that could not be migrated (or is discarded) restores nothing
+            if version == sp.version {
+                for k in &sp.keys {
+                    let Some(v) = values.get(k) else { continue };
+                    let jv = if m.ints.contains_key(k) {
+                        v.parse::<f64>()
+                            .ok()
+                            .map_or(serde_json::Value::Null, |n| serde_json::json!(n))
+                    } else {
+                        serde_json::Value::String(v.clone())
+                    };
+                    if crate::fn_check::value_problem(m, k, &jv).is_none() {
+                        self.ctx.insert(k.clone(), v.clone());
+                    }
+                }
+            }
+        }
+        self.recompute_derived();
     }
 
     fn visible_ids(&self) -> BTreeSet<String> {
@@ -437,6 +554,8 @@ pub fn run(m: &Machine, session: Option<&Session>, sc: &Scenario) -> Result<Outc
         state: m.initial.clone(),
         ctx: m.context.clone().into_iter().collect(),
         elapsed: 0.0,
+        stored: None,
+        storage_full: false,
     };
     for k in m.resources.keys() {
         sim.ctx.insert(k.clone(), "idle".into());
@@ -524,6 +643,29 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     }
                 }
                 Step::Environment(vals)
+            } else if let Some(r) = so.get("reload") {
+                Step::Reload(match r {
+                    Value::Str(s) if s == "stored" => Seed::Stored,
+                    Value::Str(s) if s == "empty" => Seed::Empty,
+                    Value::Str(s) if s == "corrupt" => Seed::Corrupt,
+                    Value::Str(s) if s == "full" => Seed::Full,
+                    Value::Obj(_, d) => {
+                        let version = match d.get("version") {
+                            Some(Value::Num(n)) => *n as u32,
+                            _ => 1,
+                        };
+                        let mut vals = BTreeMap::new();
+                        if let Some(Value::Obj(_, vs)) = d.get("values") {
+                            for (k, v) in vs {
+                                if let Some(t) = text(v) {
+                                    vals.insert(k.clone(), t);
+                                }
+                            }
+                        }
+                        Seed::Data(version, vals)
+                    }
+                    _ => return unsupported(at, "`reload` is \"stored\", \"empty\", \"corrupt\", \"full\" or { version, values }"),
+                })
             } else if let Some(k) = so.get("key") {
                 Step::Key(text(k).unwrap_or_default())
             } else if let Some(t) = so.get("tick") {

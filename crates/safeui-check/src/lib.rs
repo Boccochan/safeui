@@ -307,6 +307,7 @@ impl Checker<'_, '_> {
                     self.out.extend(self.run_scenarios(&m, &session));
                     self.out.extend(route::check_routes(self.file, self.source, &m));
                     self.out.extend(schema::check_schemas(self.file, self.source, &m));
+                    self.out.extend(fn_check::check_storage(self.file, self.source, &m, &session));
                     self.out.extend(fn_check::check_updates(self.file, self.source, &m, &session));
                     self.out.extend(fn_check::check_route_guards(self.file, self.source, &m, &session));
                     self.out.extend(fn_check::check_fn_sets(self.file, self.source, &m, &session));

@@ -516,7 +516,7 @@ pub fn check_route_guards(
 
 /// Is `v` a legal value for the context key `key`? `None` when it is, else why not (the checker's and the run
 /// time's one definition of "inside the declared domain").
-fn value_problem(m: &Machine, key: &str, v: &serde_json::Value) -> Option<String> {
+pub(crate) fn value_problem(m: &Machine, key: &str, v: &serde_json::Value) -> Option<String> {
     if let Some(i) = m.ints.get(key) {
         return match v.as_f64() {
             Some(n) if n.fract() == 0.0 && n >= i.min && n <= i.max => None,
@@ -719,4 +719,120 @@ pub fn apply_derived_initials(m: &mut Machine, session: &Session) {
         }
     }
     crate::model::refresh_shapes(m);
+}
+
+/// SUI0166 / SUI0167 / SUI0131: the declaration of persisted keys, and that every migration, run on the recorded old
+/// snapshots, produces only persisted keys with values inside their declared domains (SUI-SPEC-M-STORAGE).
+pub fn check_storage(file: &str, source: &str, m: &Machine, session: &Session) -> Vec<Diagnostic> {
+    let mut out = Vec::new();
+    let Some(sp) = &m.storage else { return out };
+    let loc = locate(file, source, m.offset);
+    let mut diag = |code: &str, severity: Severity, message: String, help: String| {
+        out.push(Diagnostic {
+            code: code.into(),
+            severity,
+            message,
+            location: loc.clone(),
+            expected: None,
+            found: None,
+            help: Some(help),
+            repro_path: vec![],
+        });
+    };
+    if sp.keys.is_empty() || sp.version == 0 {
+        diag(
+            "SUI0166",
+            Severity::Error,
+            format!(
+                "storage `{}` needs at least one key and a version of 1 or more",
+                sp.name
+            ),
+            "storage: { name: \"prefs\", keys: [\"zoom\"], version: 1 }".into(),
+        );
+    }
+    for k in &sp.keys {
+        let declared = m.ints.contains_key(k)
+            || m.choices.contains_key(k)
+            || m.strings.contains_key(k)
+            || m.context.contains_key(k);
+        if m.derived.contains_key(k) || m.resources.contains_key(k) || m.environment.contains(k) {
+            diag(
+                "SUI0166",
+                Severity::Error,
+                format!("storage `{}` persists `{k}`, which is computed or owned by the environment", sp.name),
+                "persist the keys it is computed from; derived and environment values come back by themselves".into(),
+            );
+        } else if !declared {
+            diag(
+                "SUI0166",
+                Severity::Error,
+                format!(
+                    "storage `{}` persists `{k}`, which is not declared in `context`",
+                    sp.name
+                ),
+                "declare the key (t.int, t.choice, t.text) or remove it from `keys`".into(),
+            );
+        }
+    }
+    if let Some(s) = &sp.status {
+        match m.choices.get(s) {
+            Some(c) if c.options.iter().any(|o| o == "ok") && c.options.iter().any(|o| o == "failed") => {}
+            _ => diag(
+                "SUI0166",
+                Severity::Error,
+                format!("storage `{}`: `status` is `{s}`, which must be a choice with the options ok and failed", sp.name),
+                format!("declare {s}: t.choice({{ value: \"ok\", options: [\"ok\", \"failed\"] }})"),
+            ),
+        }
+    }
+    // data written by an older version must be migrated (or the author says it is discarded)
+    if !sp.discard_older {
+        for v in 1..sp.version {
+            if !sp.migrations.iter().any(|mg| mg.from == v) {
+                diag(
+                    "SUI0167",
+                    Severity::Error,
+                    format!("storage `{}` is at version {} but nothing migrates data written by version {v}: users' saved values would be lost", sp.name, sp.version),
+                    format!("add migrate: [{{ from: {v}, samples: [<a recorded old snapshot>], fn: fn((old) => ({{ ... }})) }}] or declare discardOlder: true"),
+                );
+            }
+        }
+    }
+    for mg in &sp.migrations {
+        if mg.samples.is_empty() {
+            diag(
+                "SUI0167",
+                Severity::Error,
+                format!("the migration from version {} of storage `{}` has no samples, so it cannot be verified", mg.from, sp.name),
+                "add `samples`: recorded snapshots of what that version really wrote".into(),
+            );
+            continue;
+        }
+        let inputs: Vec<String> = mg.samples.iter().map(|s| format!("[{s}]")).collect();
+        let accept = |_: &str, o: &str| -> Option<String> {
+            let v: serde_json::Value = serde_json::from_str(o).ok()?;
+            let Some(patch) = v.as_object() else {
+                return Some("a migration returns an object of new values".into());
+            };
+            for (k, val) in patch {
+                if !sp.keys.contains(k) {
+                    return Some(format!("it returned `{k}`, which storage does not persist"));
+                }
+                if let Some(why) = value_problem(m, k, val) {
+                    return Some(format!("`{k}`: {why}"));
+                }
+            }
+            None
+        };
+        let report = session.check_fn(mg.fn_id, &inputs, true, &accept);
+        if let Some(v) = report.violation {
+            diag(
+                "SUI0131",
+                Severity::Error,
+                format!("the migration from version {} of storage `{}` fails on the sample {}: {}", mg.from, sp.name, v.input, v.what),
+                "return only persisted keys with values inside their declared domains; keep what cannot be converted out of the patch".into(),
+            );
+        }
+    }
+    out
 }

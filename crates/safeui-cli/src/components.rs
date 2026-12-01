@@ -26,6 +26,7 @@ pub const SPEC: &str = r#"{
     ]
   },
   "features": [
+    "storage: { name, keys, version, migrate?: [{ from, samples, fn }], discardOlder?, status? } on the machine: the listed keys survive a reload through the host's storage port; stored data is migrated from older versions, held to the declared domains and ignored when corrupt (SUI0166, SUI0167); scenarios restart the app with { reload: \"stored\" | \"empty\" | \"corrupt\" | \"full\" | { version, values } }",
     "update: on a transition `{ to, update: { reads: [keys], writes: [keys], fn: fn((ctx, arg) => patch) } }` is a whole-store reducer (undo, copying one key into another, moving several keys together); the patch is held to the declared domains (SUI0131) and is checked over everything it reads (SUI0132 when only sampled)",
     "derived ints: t.derive({ from, min, max, fn }) is a number computed from other keys with a declared range; shapes, lists and texts use it like any int, and every range proof uses the declared range",
     "keys: on a state, `keys: { \"ctrl+z\": \"undo\", Delete: \"del\", ArrowLeft: \"left\" }` binds keyboard chords to events (SUI0163, SUI0164); scenarios press them with { key }",

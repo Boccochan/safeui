@@ -769,9 +769,20 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
         assert.ok(want.ok);
         const { driver } = recorder();
         const tm = fakeTimers();
-        const app = createApp(m, driver, tm.ports);
+        // an in-memory storage port: what the app wrote, what a reload is seeded with, and a full disk
+        let mem: string | null = null;
+        let seeded: string | null | undefined;
+        let full = false;
+        const ports = { ...tm.ports, storage: { get: () => (seeded !== undefined ? seeded : mem), set: (_n: string, j: string) => (full ? false : ((mem = j), (seeded = undefined), true)) } };
+        let app = createApp(m, driver, ports);
         for (const s of sc.steps) {
-          if ("press" in s) app.dispatch(s.press, s.arg);
+          if ("reload" in s) {
+            const r = s.reload;
+            full = r === "full";
+            seeded = r === "stored" || r === "full" ? mem : r === "empty" ? null : r === "corrupt" ? "{not json" : JSON.stringify({ v: r.version, values: r.values });
+            app.stop();
+            app = createApp(m, driver, ports);
+          } else if ("press" in s) app.dispatch(s.press, s.arg);
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
           else if ("tick" in s) tm.advance(s.tick);
           else if ("key" in s) app.key(s.key);
@@ -1034,4 +1045,32 @@ test("SUI-SPEC-M-CANVAS-VIEW: zoom and pan transform the content, groups nest, e
   const c = compileView(view);
   assert.ok(c.canvases.length === 1 && c.canvases[0]!.zoom === "z");
   assert.ok(c.js.includes("scale("), "the compiled client moves the transform in place");
+});
+
+test("SUI-SPEC-M-STORAGE: what is stored is migrated, held to the declared domains and written back when it changes", async () => {
+  const { t, fn, serialize, restore, createApp } = await import("./index.ts");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { zoom: t.int({ value: 100, min: 25, max: 200 }), theme: t.choice({ value: "light", options: ["light", "dark"] }), saved: t.choice({ value: "ok", options: ["ok", "failed"] }) },
+    storage: { name: "p", version: 2, keys: ["zoom", "theme"], status: "saved", migrate: [{ from: 1, samples: [{ zoom: 1.5 }], fn: fn((o: Readonly<Record<string, string | number>>) => ({ zoom: Math.round((o.zoom as number) * 100) })) }] },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { z: { to: "a", set: { zoom: "+25" } } } } },
+  }) as unknown as Machine<string, string>;
+  assert.deepEqual(restore(m, null), {});
+  assert.deepEqual(restore(m, "{not json"), {});
+  assert.deepEqual(restore(m, JSON.stringify({ v: 2, values: { zoom: 150, theme: "dark" } })), { zoom: "150", theme: "dark" });
+  assert.deepEqual(restore(m, JSON.stringify({ v: 1, values: { zoom: 1.5 } })), { zoom: "150" }, "version 1 is migrated");
+  assert.deepEqual(restore(m, JSON.stringify({ v: 2, values: { zoom: 9999, theme: "pink" } })), {}, "values outside the declared domains are ignored");
+  assert.deepEqual(restore(m, JSON.stringify({ v: 3, values: { zoom: 100 } })), {}, "data from a newer version is not understood");
+  let mem: string | null = null;
+  let full = false;
+  const tm = { setTimer: () => 0, clearTimer: () => {}, storage: { get: () => mem, set: (_n: string, j: string) => (full ? false : ((mem = j), true)) } };
+  const app = createApp(m, { mount: () => {}, update: () => {} }, tm);
+  app.dispatch("z");
+  assert.equal(mem, serialize(m, app.ctx()));
+  assert.equal(JSON.parse(mem!).values.zoom, 125);
+  full = true;
+  app.dispatch("z");
+  assert.equal(app.ctx().saved, "failed", "a failed write is visible");
+  assert.equal(createApp(m, { mount: () => {}, update: () => {} }, tm).ctx().zoom, "125", "a new app starts from what was stored");
 });

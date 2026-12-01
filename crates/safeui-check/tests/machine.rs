@@ -3365,3 +3365,92 @@ fn a_canvas_can_zoom_nest_and_repeat_and_still_proves_every_shape_inside() {
         (20.0, 20.0)
     );
 }
+
+#[test]
+fn persisted_keys_are_declared_migrated_and_held_to_their_domains() {
+    // SUI-SPEC-M-STORAGE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/designer.ts");
+    let run_ex = |s: &str| check_source("designer.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a version bump without a migration loses the users' saved work
+    let bump = src.replace("version: 2,", "version: 3,");
+    assert!(
+        run_ex(&bump)
+            .iter()
+            .any(|d| d.code == "SUI0167" && d.message.contains("version 2")),
+        "{:?}",
+        run_ex(&bump)
+    );
+    // unless older data is discarded on purpose
+    let discard = bump.replace("version: 3,", "version: 3, discardOlder: true,");
+    assert!(
+        !run_ex(&discard)
+            .iter()
+            .any(|d| d.code == "SUI0167" && d.message.contains("nothing migrates")),
+        "{:?}",
+        run_ex(&discard)
+    );
+    // a migration that returns a value outside the declared range, run on the recorded sample
+    let wild = src.replace(
+        "Math.max(25, Math.min(200, Math.round(old.zoom * 100)))",
+        "Math.round(old.zoom * 1000)",
+    );
+    assert!(
+        run_ex(&wild)
+            .iter()
+            .any(|d| d.code == "SUI0131" && d.message.contains("zoom")),
+        "{:?}",
+        run_ex(&wild)
+    );
+    // a migration with no recorded data cannot be verified
+    let blind = src.replace(
+        "samples: [{ zoom: 1.5, ttl: \"Old\" }, { zoom: 0.5 }, { ttl: \"Only a title\" }]",
+        "samples: []",
+    );
+    assert!(
+        run_ex(&blind)
+            .iter()
+            .any(|d| d.code == "SUI0167" && d.message.contains("no samples")),
+        "{:?}",
+        run_ex(&blind)
+    );
+    // computed and undeclared keys cannot be persisted
+    let derived = src.replace("\"zoom\", \"stars\"", "\"zoom\", \"hx\", \"stars\"");
+    assert!(
+        run_ex(&derived)
+            .iter()
+            .any(|d| d.code == "SUI0166" && d.message.contains("hx")),
+        "{:?}",
+        run_ex(&derived)
+    );
+    let ghost = src.replace("\"zoom\", \"stars\"", "\"zoom\", \"ghost\", \"stars\"");
+    assert!(
+        run_ex(&ghost)
+            .iter()
+            .any(|d| d.code == "SUI0166" && d.message.contains("ghost")),
+        "{:?}",
+        run_ex(&ghost)
+    );
+    // the status key must be an ok/failed choice
+    let status = src.replace(
+        "saved: t.choice({ value: \"ok\", options: [\"ok\", \"failed\"] }),",
+        "saved: \"\",",
+    );
+    assert!(
+        run_ex(&status)
+            .iter()
+            .any(|d| d.code == "SUI0166" && d.message.contains("status")),
+        "{:?}",
+        run_ex(&status)
+    );
+    // the scenario is real: a wrong expectation about what survives is named
+    let off = src.replace("{ expect: { ctx: { bx: \"22\", zoom: \"125\", stars: \"3\", selected: \"none\", saved: \"ok\" } } }", "{ expect: { ctx: { bx: \"20\" } } }");
+    assert!(
+        run_ex(&off)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("survives a reload")),
+        "{:?}",
+        run_ex(&off)
+    );
+}
