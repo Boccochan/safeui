@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-APP. The run time of a compiled app: event wiring, transition execution, timeouts, resource
 // requests and URL sync. Everything outside the pure core is a port the host injects (a driver that shows the
 // state, a timer, a navigator); the app never touches `window`, `Date` or `fetch` itself.
-import { applyAfter, applyEvent, applyInput, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
+import { applyAfter, applyEvent, applyInput, applyMessage, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
 import { compileView, type Compiled } from "./compile.ts";
 import { defaultTheme, type Theme } from "./render.ts";
 import { matchRoute, printRoute } from "./route.ts";
@@ -26,6 +26,8 @@ export type Ports = {
   setTitle?(title: string): void;
   /** Persisted keys are read at start and written when they change (SUI-SPEC-M-STORAGE). */
   storage?: StoragePort;
+  /** A socket should connect (attempt 0) or reconnect (attempt n): the host opens it and reports `socket`. */
+  connect?(socket: string, attempt: number): void;
   /** A resource's request started: the host performs it and later calls `respond`. */
   request?(resource: string, event: string, seq?: number): void;
   /** The request `seq` of `resource` was superseded (policy `cancel`): the host may abort it. */
@@ -43,6 +45,10 @@ export type App = {
   toggle(key: string): void;
   /** The environment answers the request in flight. */
   respond(resource: string, outcome: string, values?: Readonly<Record<string, string | number>>, seq?: number): void;
+  /** The connection of `socket` changed: opened, was dropped (reconnects up to `retry.max` times, then fails) or was closed by the server. */
+  socket(socket: string, what: "open" | "drop" | "close"): void;
+  /** A message of `kind` arrived on `socket`: dropped unless the socket is open and the payload is inside its declaration. */
+  message(socket: string, kind: string, payload?: string | number): void;
   /** A keyboard chord was pressed (`ctrl+z`): runs the current state's shortcut, if it has one. Returns whether one ran. */
   key(chord: string): boolean;
   /** The environment changed `key` (the network dropped, the role changed). */
@@ -58,6 +64,8 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
   let state: string = m.initial;
   let ctx: Context = initialContext(m);
   for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+  for (const k of Object.keys(m.sockets ?? {})) ctx = { ...ctx, [k]: "idle" };
+  const attempts: Record<string, number> = {}; // reconnection attempts used since a socket last opened
   // what the user saved last time (held to the declared domains, migrated if it is old)
   if (m.storage !== undefined && ports.storage !== undefined) ctx = withDerived(m, { ...ctx, ...restore(m, ports.storage.get(m.storage.name)) });
   // requests per resource: the newest sequence number, and how many started while one was in flight (policy queue)
@@ -123,7 +131,38 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
           ports.request?.(k, event, s.current);
         }
       }
+      for (const [k, spec] of Object.entries(m.sockets ?? {})) {
+        if (spec.open === event && ["idle", "closed", "failed"].includes(ctx[k] ?? "idle")) {
+          next = { ...next, [k]: "connecting" };
+          attempts[k] = 0;
+          ports.connect?.(k, 0);
+        }
+      }
       apply({ state: r.state, ctx: withDerived(m, next) });
+    },
+    socket(name, what) {
+      const spec = m.sockets?.[name];
+      const now = ctx[name];
+      if (spec === undefined) return;
+      let next: string;
+      if (what === "open" && (now === "connecting" || now === "reconnecting")) {
+        attempts[name] = 0;
+        next = "open";
+      } else if (what === "drop" && (now === "connecting" || now === "open" || now === "reconnecting")) {
+        const used = attempts[name] ?? 0;
+        if (used < spec.retry.max) {
+          attempts[name] = used + 1;
+          next = "reconnecting";
+          ports.connect?.(name, used + 1);
+        } else next = "failed";
+      } else if (what === "close" && now === "open") next = "closed";
+      else return;
+      apply({ state, ctx: withDerived(m, { ...ctx, [name]: next }) });
+    },
+    message(name, kind, payload) {
+      if (ctx[name] !== "open") return;
+      const next = applyMessage(m, ctx, name, kind, payload);
+      if (next !== undefined) apply({ state, ctx: next });
     },
     input: (key, value) => apply({ state, ctx: applyInput(ctx, key, value, m) }),
     toggle: (key) => apply({ state, ctx: applyToggle(ctx, key, m) }),

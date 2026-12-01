@@ -194,6 +194,7 @@ var __call = function (id, args) {
   return s;
 };
 var resource = function (p) { return Object.assign({ kind: "resource" }, p || {}); };
+var socket = function (p) { return Object.assign({ kind: "socket" }, p || {}); };
 var list = function (p, at) {
   var max = p.max;
   if (!(Number.isInteger(max) && max >= 1 && max <= 200)) throw new Error("list: max must be an integer in 1..=200");

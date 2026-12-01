@@ -480,6 +480,46 @@ pub struct Migration {
     pub fn_id: u32,
 }
 
+/// The one value a socket message carries, with its declared domain (SUI-SPEC-M-SOCKET).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Payload {
+    Int(f64, f64),
+    Choice(Vec<String>),
+    Text(f64),
+}
+
+/// One kind of message a socket may deliver: its payload and the reducer that applies it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct MessageSpec {
+    pub payload: Option<Payload>,
+    pub update: UpdateSpec,
+}
+
+/// A live connection owned by the environment (SUI-SPEC-M-SOCKET).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SocketSpec {
+    /// The event that starts the connection.
+    pub open: Option<String>,
+    /// Declared upper bound on reconnection attempts after a drop.
+    pub retry_max: Option<f64>,
+    pub messages: BTreeMap<String, MessageSpec>,
+}
+
+impl SocketSpec {
+    /// Every value the connection can have.
+    pub const STATES: [&'static str; 6] = [
+        "idle",
+        "connecting",
+        "open",
+        "reconnecting",
+        "closed",
+        "failed",
+    ];
+    /// The values every view that shows the socket must render (`idle` may be blank).
+    pub const RENDERED: [&'static str; 5] =
+        ["connecting", "open", "reconnecting", "closed", "failed"];
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct StorageSpec {
     pub name: String,
@@ -847,6 +887,8 @@ pub struct Machine {
     pub derived: BTreeMap<String, DerivedSpec>,
     /// Resource keys (SUI-SPEC-M-RESOURCE): choices over `ResourceSpec::states` that the environment owns.
     pub resources: BTreeMap<String, ResourceSpec>,
+    /// Live connections (SUI-SPEC-M-SOCKET): environment-owned choices over `SocketSpec::STATES`.
+    pub sockets: BTreeMap<String, SocketSpec>,
     /// Scripts of what the user and the environment do, with expectations (SUI-SPEC-M-SCENARIO).
     /// Keys the environment owns (connectivity, role, feature flags): choices nothing in the app can set.
     pub environment: std::collections::BTreeSet<String>,
@@ -2102,7 +2144,106 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(_) => return unsupported(at, "`resources` must be an object of resource({ ... })"),
         None => {}
     }
+    let mut sockets = BTreeMap::new();
+    let mut socket_keys = Vec::new();
+    match m.get("sockets") {
+        Some(Value::Obj(_, ss)) => {
+            for (k, sv) in ss {
+                let Value::Obj(_, o) = sv else {
+                    return unsupported(at, "a socket is socket({ open, retry?, messages })");
+                };
+                let mut messages = BTreeMap::new();
+                match o.get("messages") {
+                    Some(Value::Obj(_, ms)) => {
+                        for (kind, mv) in ms {
+                            let Value::Obj(_, mo) = mv else {
+                                return unsupported(
+                                    at,
+                                    "a message is { payload?, update: { reads, writes, fn } }",
+                                );
+                            };
+                            let payload = match mo.get("payload") {
+                                None => None,
+                                Some(Value::Obj(_, p)) => Some(match p.get("kind") {
+                                    Some(Value::Str(s)) if s == "choice" => {
+                                        let Value::Arr(opts) = field(p, "options", at)? else {
+                                            return unsupported(
+                                                at,
+                                                "`options` must be an array of strings",
+                                            );
+                                        };
+                                        Payload::Choice(
+                                            opts.iter()
+                                                .map(|x| string(x, at))
+                                                .collect::<Result<_, _>>()?,
+                                        )
+                                    }
+                                    Some(Value::Str(s)) if s == "string" => {
+                                        Payload::Text(number(field(p, "maxLen", at)?, at)?)
+                                    }
+                                    _ => Payload::Int(
+                                        number(field(p, "min", at)?, at)?,
+                                        number(field(p, "max", at)?, at)?,
+                                    ),
+                                }),
+                                Some(_) => {
+                                    return unsupported(
+                                        at,
+                                        "`payload` is t.int, t.choice or t.text",
+                                    )
+                                }
+                            };
+                            let Some(Value::Obj(_, u)) = mo.get("update") else {
+                                return unsupported(
+                                    at,
+                                    "a message needs `update: { reads, writes, fn }`",
+                                );
+                            };
+                            messages.insert(
+                                kind.clone(),
+                                MessageSpec {
+                                    payload,
+                                    update: parse_update(u, at)?,
+                                },
+                            );
+                        }
+                    }
+                    Some(_) => return unsupported(at, "`messages` is an object of message kinds"),
+                    None => {}
+                }
+                sockets.insert(
+                    k.clone(),
+                    SocketSpec {
+                        open: match o.get("open") {
+                            Some(v) => Some(string(v, at)?),
+                            None => None,
+                        },
+                        retry_max: match o.get("retry") {
+                            Some(Value::Obj(_, rt)) => match rt.get("max") {
+                                Some(v) => Some(number(v, at)?),
+                                None => None,
+                            },
+                            _ => None,
+                        },
+                        messages,
+                    },
+                );
+                context.insert(k.clone(), "idle".into());
+                choices.insert(
+                    k.clone(),
+                    ChoiceSpec {
+                        initial: "idle".into(),
+                        options: SocketSpec::STATES.iter().map(|s| s.to_string()).collect(),
+                    },
+                );
+                socket_keys.push(k.clone());
+            }
+        }
+        Some(_) => return unsupported(at, "`sockets` must be an object of socket({ ... })"),
+        None => {}
+    }
     let mut environment = std::collections::BTreeSet::new();
+    environment.extend(socket_keys);
     match m.get("environment") {
         Some(Value::Obj(_, e)) => {
             for (k, v) in e {
@@ -2265,6 +2406,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         strings,
         derived,
         resources,
+        sockets,
         scenarios,
         storage,
         environment,

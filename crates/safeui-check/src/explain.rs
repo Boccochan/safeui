@@ -101,6 +101,27 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0170",
+        title: "a screen that shows a live connection does not render all of its states",
+        why: "A socket is connecting, open, reconnecting, closed or failed, whatever the network does. A screen that shows it must say something in every one of them; the dropped connection is where users lose trust.",
+        bad: "a node shown only when the socket is `open`",
+        good: "one node per value: a spinner when connecting, the data when open, a warning when reconnecting, a way to join again when closed or failed",
+    },
+    Explanation {
+        code: "SUI0171",
+        title: "nothing connects the socket",
+        why: "A socket stays idle until its `open` event fires. Without the event, or when no state handles it, the connection never starts.",
+        bad: "socket({ retry: { max: 2 } }) with no `open`",
+        good: "socket({ open: \"join\", retry: { max: 2 } }) and `on: { join: \"live\" }`",
+    },
+    Explanation {
+        code: "SUI0172",
+        title: "reconnection is not bounded",
+        why: "A dead server must end in `failed`, where the user can decide. `retry.max` must be an integer from 0 to 10.",
+        bad: "retry: { max: 50 } or no retry at all",
+        good: "retry: { max: 3 }",
+    },
+    Explanation {
         code: "SUI0166",
         title: "a persisted key is not persistable",
         why: "Storage keeps context keys across reloads. They must be declared, plain values (not derived, owned by a resource or by the environment, which come back by themselves), and a `status` key must be a choice with ok and failed.",
@@ -520,10 +541,11 @@ mod tests {
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
             "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
-            "SUI0165", "SUI0166", "SUI0167", "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111",
-            "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
-            "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0165", "SUI0166", "SUI0167", "SUI0170", "SUI0171", "SUI0172", "SUI0160", "SUI0161",
+            "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
+            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
+            "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

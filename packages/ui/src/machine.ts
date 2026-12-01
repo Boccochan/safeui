@@ -38,6 +38,18 @@ export type ResourceSpec = {
   readonly errors?: Readonly<Record<string, { readonly recover?: string }>>;
 };
 export const resource = (p: Omit<ResourceSpec, "kind"> = {}): ResourceSpec => ({ kind: "resource", ...p });
+/**
+ * A live connection owned by the environment (SUI-SPEC-M-SOCKET): idle | connecting | open | reconnecting | closed | failed.
+ * `open` is the event that connects; `retry.max` bounds reconnection after a drop; each message kind declares the one
+ * `payload` it carries (a bounded value) and the reducer that applies it.
+ */
+export type SocketSpec = {
+  readonly kind: "socket";
+  readonly open: string;
+  readonly retry: { readonly max: number };
+  readonly messages?: Readonly<Record<string, { readonly payload?: IntSpec | ChoiceSpec | StringSpec; readonly update: Update }>>;
+};
+export const socket = (p: Omit<SocketSpec, "kind">): SocketSpec => ({ kind: "socket", ...p });
 export const RESOURCE_STATES = ["idle", "loading", "empty", "ok", "error", "timeout"] as const;
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
 export const t = {
@@ -88,6 +100,8 @@ export type ScenarioStep =
   | { readonly press: string; readonly arg?: string | number }
   | { readonly respond: string; readonly as?: string; readonly with?: Readonly<Record<string, string | number>> }
   | { readonly tick: number }
+  | { readonly socket: string; readonly as?: "open" | "drop" | "close" }
+  | { readonly message: string; readonly with?: string | number }
   | { readonly key: string }
   | { readonly reload: "stored" | "empty" | "corrupt" | "full" | { readonly version: number; readonly values: Readonly<Record<string, string | number>> } }
   | { readonly environment: Readonly<Record<string, string>> }
@@ -113,6 +127,8 @@ export type Machine<S extends string, E extends string> = {
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   /** Environment-owned states (network, time): every state that shows one must render all of them. */
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  /** Live connections (SUI-SPEC-M-SOCKET): every state that shows one renders every state of its connection. */
+  readonly sockets?: Readonly<Record<string, SocketSpec>>;
   /** Keys the environment owns (connectivity, role, feature flags): choices nothing in the app sets (SUI-SPEC-M-ENVIRONMENT). */
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
   /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
@@ -175,6 +191,53 @@ function resolve<S extends string>(t: TransitionValue<S>, ctx: Readonly<Record<s
 const targetsOf = <S extends string>(t: TransitionValue<S>): S[] =>
   typeof t === "string" ? [t] : Array.isArray(t) ? (t as readonly Branch<S>[]).map((b) => b.to) : [(t as Transition<S>).to];
 
+/** Run a whole-store reducer on `ctx` and write what it returns (and may write, inside the declared domains) into `next`. */
+function runUpdate<S extends string, E extends string>(m: Machine<S, E>, ctx: Context, next: Record<string, string>, update: Update, arg: string | number | undefined): void {
+  // the reducer reads the context from before the transition; values outside a key's declared domain are rejected
+  const read = Object.fromEntries(
+    update.reads.map((k) => {
+      const s = m.context?.[k];
+      const v = ctx[k] ?? "";
+      return [k, typeof s === "object" && s.kind === "int" ? Number(v) : v] as const;
+    }),
+  );
+  const patch = update.fn.run(read, arg);
+  for (const [k, v] of Object.entries(patch)) {
+    if (!update.writes.includes(k)) continue;
+    const value = typeof v === "number" ? String(v) : v;
+    const spec = m.context?.[k];
+    if (spec === undefined || (m.derived !== undefined && k in m.derived) || (m.resources !== undefined && k in m.resources) || (m.environment !== undefined && k in m.environment)) continue;
+    if (typeof spec === "object" && spec.kind === "int" && !(Number.isInteger(Number(value)) && Number(value) >= spec.min && Number(value) <= spec.max)) continue;
+    if (typeof spec === "object" && spec.kind === "string" && [...value].length > spec.maxLen) continue; // rejected, not cut
+    const accepted = typeof spec === "object" && spec.kind === "int" ? value : acceptValue(m, k, value);
+    if (accepted !== undefined) next[k] = accepted;
+  }
+}
+
+/**
+ * A message arrived on an open socket (SUI-SPEC-M-SOCKET): `undefined` when its kind or payload is outside the
+ * declaration (the message is dropped), else the context after the kind's reducer ran.
+ */
+export function applyMessage<S extends string, E extends string>(m: Machine<S, E>, ctx: Context, socket: string, kind: string, payload?: string | number): Context | undefined {
+  const msg = m.sockets?.[socket]?.messages?.[kind];
+  if (msg === undefined || payloadProblem(msg.payload, payload) !== undefined) return undefined;
+  const next: Record<string, string> = { ...ctx };
+  runUpdate(m, ctx, next, msg.update, payload);
+  return withDerived(m, next);
+}
+
+/** Why a payload is outside what a message declares (`undefined` when it is inside). */
+export function payloadProblem(p: IntSpec | ChoiceSpec | StringSpec | undefined, v: string | number | undefined): string | undefined {
+  if (p === undefined) return v === undefined ? undefined : "the message carries no payload";
+  if (v === undefined) return "the message needs a payload";
+  if (p.kind === "int") return Number.isInteger(Number(v)) && Number(v) >= p.min && Number(v) <= p.max ? undefined : `${v} is not an integer in ${p.min}..${p.max}`;
+  if (p.kind === "choice") return p.options.includes(String(v)) ? undefined : `${v} is not one of: ${p.options.join(", ")}`;
+  return [...String(v)].length <= p.maxLen ? undefined : `longer than maxLen ${p.maxLen}`;
+}
+
+/** The values of a socket's connection (SUI-SPEC-M-SOCKET). */
+export const SOCKET_STATES = ["idle", "connecting", "open", "reconnecting", "closed", "failed"] as const;
+
 /** Pure transition that also applies `set` to the int context, clamped to each int's range. */
 export function applyEvent<S extends string, E extends string>(
   m: Machine<S, E>,
@@ -218,27 +281,7 @@ export function applyEvent<S extends string, E extends string>(
             : Number(op);
     next[key] = String(Math.min(spec.max, Math.max(spec.min, raw)));
   }
-  if (t.update !== undefined) {
-    // the reducer reads the context from before the transition; values outside a key's declared domain are rejected
-    const read = Object.fromEntries(
-      t.update.reads.map((k) => {
-        const s = m.context?.[k];
-        const v = ctx[k] ?? "";
-        return [k, typeof s === "object" && s.kind === "int" ? Number(v) : v] as const;
-      }),
-    );
-    const patch = t.update.fn.run(read, arg);
-    for (const [k, v] of Object.entries(patch)) {
-      if (!t.update.writes.includes(k)) continue;
-      const value = typeof v === "number" ? String(v) : v;
-      const spec = m.context?.[k];
-      if (spec === undefined || (m.derived !== undefined && k in m.derived) || (m.resources !== undefined && k in m.resources) || (m.environment !== undefined && k in m.environment)) continue;
-      if (typeof spec === "object" && spec.kind === "int" && !(Number.isInteger(Number(value)) && Number(value) >= spec.min && Number(value) <= spec.max)) continue;
-      if (typeof spec === "object" && spec.kind === "string" && [...value].length > spec.maxLen) continue; // rejected, not cut
-      const accepted = typeof spec === "object" && spec.kind === "int" ? value : acceptValue(m, k, value);
-      if (accepted !== undefined) next[k] = accepted;
-    }
-  }
+  if (t.update !== undefined) runUpdate(m, ctx, next, t.update, arg);
   return { state: t.to, ctx: withDerived(m, next) };
 }
 
@@ -294,12 +337,14 @@ export const initialContext = (m: {
   readonly context?: Readonly<Record<string, string | IntSpec | ChoiceSpec | StringSpec>>;
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
+  readonly sockets?: Readonly<Record<string, SocketSpec>>;
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
 }): Context =>
   withDerived(
     m,
     Object.fromEntries([
       ...Object.keys(m.resources ?? {}).map((k) => [k, "idle"] as const),
+      ...Object.keys(m.sockets ?? {}).map((k) => [k, "idle"] as const),
       ...Object.entries(m.environment ?? {}).map(([k, v]) => [k, v.value] as const),
       ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options !== undefined ? (d.options[0] ?? "") : String(d.min ?? 0)] as const),
       ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),

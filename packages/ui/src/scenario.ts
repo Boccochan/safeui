@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-SCENARIO. Runs the scenarios of a machine with the run-time rules (applyEvent, applyAfter,
 // derived keys, resource requests); the checker runs the same scripts in Rust (sim.rs) and a differential test
 // keeps the two engines in agreement.
-import { applyAfter, applyEvent, initialContext, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
+import { applyAfter, applyEvent, applyMessage, initialContext, payloadProblem, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
 import { whenHolds, type View } from "./view.ts";
 import { normalizeChord } from "./keys.ts";
 import { restore, serialize } from "./storage.ts";
@@ -51,6 +51,7 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
   };
   const fail = (step: number, message: string): ScenarioResult => ({ ok: false, step, message });
   let dirty = false;
+  const attempts: Record<string, number> = {}; // reconnection attempts used since a socket last opened
   for (const [i, s] of sc.steps.entries()) {
     const n = i + 1;
     const step: ScenarioStep = s;
@@ -65,6 +66,12 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
       ctx = r.ctx;
       const loading: Record<string, string> = {};
       for (const [k, spec] of Object.entries(m.resources ?? {})) if (spec.load === step.press) loading[k] = "loading";
+      for (const [k, spec] of Object.entries(m.sockets ?? {})) {
+        if (spec.open === step.press && ["idle", "closed", "failed"].includes(ctx[k] ?? "idle")) {
+          loading[k] = "connecting";
+          attempts[k] = 0;
+        }
+      }
       ctx = withDerived(m, { ...ctx, ...loading });
     } else if ("respond" in step) {
       const spec = m.resources?.[step.respond];
@@ -78,6 +85,36 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
         next = r.ctx;
       }
       ctx = withDerived(m, next);
+    } else if ("socket" in step) {
+      const spec = m.sockets?.[step.socket];
+      if (spec === undefined) return fail(n, `\`${step.socket}\` is not a socket of this machine`);
+      const now = ctx[step.socket] ?? "";
+      const as = step.as ?? "open";
+      const used = attempts[step.socket] ?? 0;
+      let next: string;
+      if (as === "open" && (now === "connecting" || now === "reconnecting")) {
+        attempts[step.socket] = 0;
+        next = "open";
+      } else if (as === "drop" && (now === "connecting" || now === "open" || now === "reconnecting")) {
+        if (used < spec.retry.max) {
+          attempts[step.socket] = used + 1;
+          next = "reconnecting";
+        } else next = "failed";
+      } else if (as === "close" && now === "open") next = "closed";
+      else if (as === "open" || as === "drop" || as === "close") return fail(n, `\`${step.socket}\` cannot ${as} while it is \`${now}\``);
+      else return fail(n, `\`${as}\` is not something a socket does (open, drop or close)`);
+      ctx = withDerived(m, { ...ctx, [step.socket]: next });
+    } else if ("message" in step) {
+      const [sock = "", kind = ""] = step.message.split(".");
+      const spec = m.sockets?.[sock];
+      if (spec === undefined) return fail(n, `\`${sock}\` is not a socket of this machine`);
+      if (ctx[sock] !== "open") return fail(n, `protocol error: \`${kind}\` arrived on \`${sock}\` while it is \`${ctx[sock] ?? ""}\`, not open`);
+      const msg = spec.messages?.[kind];
+      if (msg === undefined) return fail(n, `\`${sock}\` declares no message \`${kind}\``);
+      const why = payloadProblem(msg.payload, step.with);
+      if (why !== undefined) return fail(n, `the payload of \`${kind}\` is rejected: ${why}`);
+      ctx = applyMessage(m, ctx, sock, kind, step.with) ?? ctx;
+      dirty = true;
     } else if ("reload" in step) {
       const r = step.reload;
       full = r === "full";
@@ -86,6 +123,7 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
       elapsed = 0;
       ctx = initialContext(m);
       for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
+      for (const k of Object.keys(attempts)) delete attempts[k];
       ctx = withDerived(m, { ...ctx, ...restore(m, raw) });
     } else if ("key" in step) {
       const norm = normalizeChord(step.key);
