@@ -541,6 +541,24 @@ pub(crate) fn value_problem(m: &Machine, key: &str, v: &serde_json::Value) -> Op
     }
 }
 
+/// Why the patch `o` returned by a reducer is not acceptable (`None` when it is): an object that names only the keys
+/// the reducer declares as `writes`, with values inside those keys' declared domains.
+fn patch_problem(m: &Machine, writes: &[String], o: &str) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_str(o).ok()?;
+    let Some(patch) = v.as_object() else {
+        return Some("an update returns an object of new values".into());
+    };
+    for (k, val) in patch {
+        if !writes.contains(k) {
+            return Some(format!("it returned `{k}`, which is not in `writes`"));
+        }
+        if let Some(why) = value_problem(m, k, val) {
+            return Some(format!("`{k}`: {why}"));
+        }
+    }
+    None
+}
+
 /// SUI0131 / SUI0132 / SUI0123: whole-store reducers (`update: { reads, writes, fn }`, SUI-SPEC-M-UPDATE) are run over
 /// the domain of the keys they read (and the args of the senders of the event); the patch they return may only name
 /// keys they declare as `writes`, with values inside those keys' declared domains.
@@ -642,21 +660,7 @@ pub fn check_updates(file: &str, source: &str, m: &Machine, session: &Session) -
                 let stride = inputs.len().div_ceil(MAX_INPUTS);
                 inputs = inputs.into_iter().step_by(stride).collect();
             }
-            let accept = |_: &str, o: &str| -> Option<String> {
-                let v: serde_json::Value = serde_json::from_str(o).ok()?;
-                let Some(patch) = v.as_object() else {
-                    return Some("an update returns an object of new values".into());
-                };
-                for (k, val) in patch {
-                    if !u.writes.contains(k) {
-                        return Some(format!("it returned `{k}`, which is not in `writes`"));
-                    }
-                    if let Some(why) = value_problem(m, k, val) {
-                        return Some(format!("`{k}`: {why}"));
-                    }
-                }
-                None
-            };
+            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, o);
             let report = session.check_fn(u.fn_id, &inputs, exhaustive, &accept);
             match report.violation {
                 Some(v) => diag(
@@ -832,6 +836,122 @@ pub fn check_storage(file: &str, source: &str, m: &Machine, session: &Session) -
                 format!("the migration from version {} of storage `{}` fails on the sample {}: {}", mg.from, sp.name, v.input, v.what),
                 "return only persisted keys with values inside their declared domains; keep what cannot be converted out of the patch".into(),
             );
+        }
+    }
+    out
+}
+
+/// SUI0123 / SUI0131 / SUI0132: the reducer of every message kind of every socket (SUI-SPEC-M-SOCKET) is run over the
+/// domain of the keys it reads times the domain of the payload it receives, with the same acceptance as `update`.
+pub fn check_sockets(file: &str, source: &str, m: &Machine, session: &Session) -> Vec<Diagnostic> {
+    use crate::model::Payload;
+    let mut out = Vec::new();
+    for (name, sp) in &m.sockets {
+        for (kind, msg) in &sp.messages {
+            let u = &msg.update;
+            let loc = locate(file, source, m.offset);
+            let mut diag = |code: &str, severity: Severity, message: String, help: String| {
+                out.push(Diagnostic {
+                    code: code.into(),
+                    severity,
+                    message,
+                    location: loc.clone(),
+                    expected: None,
+                    found: None,
+                    help: Some(help),
+                    repro_path: vec![format!("socket: {name}"), format!("message: {kind}")],
+                });
+            };
+            let mut bad = false;
+            for k in &u.writes {
+                if m.derived.contains_key(k)
+                    || m.resources.contains_key(k)
+                    || m.environment.contains(k)
+                {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the message `{kind}` of socket `{name}` writes `{k}`, which is computed or owned by the environment"),
+                        "write the keys it is computed from instead".into(),
+                    );
+                    bad = true;
+                } else if !(m.context.contains_key(k) || m.ints.contains_key(k)) {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the message `{kind}` of socket `{name}` writes `{k}`, which is not declared in `context`"),
+                        "declare the key (t.int, t.choice, t.text) or remove it from `writes`".into(),
+                    );
+                    bad = true;
+                }
+            }
+            if bad {
+                continue;
+            }
+            let (base, mut exhaustive) = match domain_inputs(m, &u.reads) {
+                Ok(x) => x,
+                Err(k) => {
+                    diag(
+                        "SUI0123",
+                        Severity::Error,
+                        format!("the message `{kind}` of socket `{name}` reads `{k}`, which is not declared in `context`"),
+                        "declare the key or remove it from `reads`".into(),
+                    );
+                    continue;
+                }
+            };
+            let payloads: Vec<String> = match &msg.payload {
+                None => vec!["null".into()],
+                Some(Payload::Int(lo, hi)) => {
+                    let (lo, hi) = (lo.ceil() as i64, hi.floor() as i64);
+                    if hi - lo < 64 {
+                        (lo..=hi).map(|n| n.to_string()).collect()
+                    } else {
+                        exhaustive = false;
+                        let mut v = vec![lo, hi, (lo + hi) / 2, lo + 1, hi - 1];
+                        v.sort_unstable();
+                        v.dedup();
+                        v.iter().map(|n| n.to_string()).collect()
+                    }
+                }
+                Some(Payload::Choice(opts)) => opts.iter().map(|o| json_str(o)).collect(),
+                Some(Payload::Text(max)) => {
+                    exhaustive = false;
+                    text_samples((*max).min(64.0) as usize)
+                        .iter()
+                        .map(|s| json_str(s))
+                        .collect()
+                }
+            };
+            let mut inputs: Vec<String> = base
+                .iter()
+                .flat_map(|b| {
+                    let head = b.strip_suffix(']').unwrap_or(b).to_string();
+                    payloads.iter().map(move |a| format!("{head},{a}]"))
+                })
+                .collect();
+            if inputs.len() > MAX_INPUTS {
+                exhaustive = false;
+                let stride = inputs.len().div_ceil(MAX_INPUTS);
+                inputs = inputs.into_iter().step_by(stride).collect();
+            }
+            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, o);
+            let report = session.check_fn(u.fn_id, &inputs, exhaustive, &accept);
+            match report.violation {
+                Some(v) => diag(
+                    "SUI0131",
+                    Severity::Error,
+                    format!("the message `{kind}` of socket `{name}` fails on input {}: {}", v.input, v.what),
+                    "return only keys listed in `writes`, with values inside their declared ranges; a message that does not apply must return {} (a reducer must be total)".into(),
+                ),
+                None if report.assurance == Assurance::Sampled => diag(
+                    "SUI0132",
+                    Severity::NeedsReview,
+                    format!("the message `{kind}` of socket `{name}` was checked on {} sampled inputs, not the whole domain", report.inputs_run),
+                    "narrow the payload or what it reads, or record a review".into(),
+                ),
+                None => {}
+            }
         }
     }
     out

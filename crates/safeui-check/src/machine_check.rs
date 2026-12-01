@@ -1950,6 +1950,76 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0170: every state that shows a socket renders every state of its connection (SUI-SPEC-M-SOCKET).
+    for (name, s) in &m.states {
+        let mut atoms = BTreeSet::new();
+        collect_when_keys(&s.view, &mut atoms);
+        for sock in m.sockets.keys() {
+            let shown: Vec<String> = atoms
+                .iter()
+                .filter_map(|a| match crate::model::Atom::parse(a) {
+                    crate::model::Atom::Equals(k, v) if &k == sock => Some(v),
+                    _ => None,
+                })
+                .collect();
+            if shown.is_empty() {
+                continue;
+            }
+            for need in crate::model::SocketSpec::RENDERED {
+                if !shown.iter().any(|v| v == need) {
+                    emit(
+                        "SUI0170",
+                        Severity::Error,
+                        s.view.offset,
+                        format!("state `{name}` shows the socket `{sock}` but renders nothing when it is `{need}`"),
+                        format!("add a node with `when: {{ key: \"{sock}\", is: \"equals\", value: \"{need}\" }}` (connecting: a spinner; reconnecting: say the data may be old; closed and failed: a way to connect again)"),
+                        vec![format!("state: {name}"), format!("{sock}: {need}")],
+                    );
+                }
+            }
+        }
+    }
+    // SUI0171 / SUI0172: a socket is started by an event someone handles, and reconnection is bounded.
+    for (sock, spec) in &m.sockets {
+        match &spec.open {
+            None => emit(
+                "SUI0171",
+                Severity::Error,
+                m.offset,
+                format!("socket `{sock}` declares no `open` event, so nothing ever connects it and it stays idle"),
+                format!("write socket({{ open: \"connect-{sock}\", ... }}) and handle that event in `on` of the state that shows it"),
+                vec![],
+            ),
+            Some(ev) if !m.states.values().any(|s| s.on.contains_key(ev)) => emit(
+                "SUI0171",
+                Severity::Error,
+                m.offset,
+                format!("socket `{sock}` is connected by the event `{ev}`, but no state handles it in `on`"),
+                format!("add `{ev}: \"<state>\"` to `on` of the state that shows `{sock}`"),
+                vec![],
+            ),
+            Some(_) => {}
+        }
+        match spec.retry_max {
+            None => emit(
+                "SUI0172",
+                Severity::Error,
+                m.offset,
+                format!("socket `{sock}` does not say how often it reconnects"),
+                "add `retry: { max: 3 }` (0 for never); reconnection must be bounded so a dead server ends in `failed`".into(),
+                vec![],
+            ),
+            Some(n) if !(0.0..=10.0).contains(&n) || n.fract() != 0.0 => emit(
+                "SUI0172",
+                Severity::Error,
+                m.offset,
+                format!("socket `{sock}` has retry.max {n}, which is not an integer in 0..=10"),
+                "use a small integer, or 0 for none".into(),
+                vec![],
+            ),
+            Some(_) => {}
+        }
+    }
     // SUI0135 / SUI0136 / SUI0137: the protocol of a resource (SUI-SPEC-M-RESOURCE-PROTOCOL).
     for (res, spec) in &m.resources {
         let reads = |s: &crate::model::State| {
