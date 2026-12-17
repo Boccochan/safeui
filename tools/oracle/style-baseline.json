@@ -943,6 +943,7 @@
  "examples/apps3/showcase.ts|shop|missing[online==offline=yes]|{\"online\":\"offline\"}": "2ba88de4",
  "examples/apps3/showcase.ts|shop|orders[online==offline=no]|{\"online\":\"online\"}": "c6650d13",
  "examples/apps3/showcase.ts|shop|orders[online==offline=yes]|{\"online\":\"offline\"}": "b28cb937",
+ "examples/apps3/tasks.ts|tasks|list|{}": "5fbc3231",
  "examples/dynamic-bad/checkout.ts|checkout|idle|{}": "775f1109",
  "examples/dynamic-bad/checkout.ts|checkout|orphan|{}": "5500c363",
  "examples/dynamic-bad/checkout.ts|checkout|toast|{}": "0394edab",

@@ -195,6 +195,33 @@ check(await page.evaluate(() => document.activeElement?.closest("[data-safeui-id
 await page.locator('#app [data-safeui-id="copy-title"]').click();
 check((await page.evaluate(() => window.__copied)) === "Hello", "design: Copy title puts the title on the clipboard");
 
+// a reorderable list: a real drag moves the row, the others shift, and the positions stay a permutation
+const tasksBody = strip(readFileSync(resolve("examples/apps3/tasks.ts"), "utf8"));
+await page.evaluate(async (body) => {
+  const ui = await import("/index.ts");
+  const registry = [];
+  const env = { ...ui, machine: (m) => (registry.push(m), m) };
+  const names = Object.keys(env);
+  new Function(...names, `(function () {
+${body}
+})();`)(...names.map((n) => env[n]));
+  const root = document.getElementById("app");
+  root.innerHTML = "";
+  let app;
+  const driver = ui.domDriver(registry[0], root, () => app);
+  app = ui.createApp(registry[0], driver, { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h) });
+  window.__tasks = app;
+}, tasksBody);
+const r0 = await center("tasks-row-0");
+await page.mouse.move(r0.x, r0.y);
+await page.mouse.down();
+await page.mouse.move(r0.x, r0.y + 64, { steps: 6 });
+await page.mouse.up();
+const order = await page.evaluate(() => { const c = window.__tasks.ctx(); return [c["tasks-0"], c["tasks-1"], c["tasks-2"]].join(","); });
+check(order === "2,0,1", `tasks: dragging the first row two rows down gives positions 2,0,1, got ${order}`);
+const r1 = await page.locator('#app [data-safeui-id="tasks-row-1"]').boundingBox();
+check(r1.y < (await page.locator('#app [data-safeui-id="tasks-row-0"]').boundingBox()).y, "tasks: the row that was second is now above the dragged one");
+
 await browser.close();
 if (failures.length) {
   console.error(`e2e: ${failures.length} failure(s)`);

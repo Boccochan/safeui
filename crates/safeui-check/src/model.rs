@@ -690,6 +690,8 @@ pub struct Branch {
 pub struct UpdateSpec {
     pub reads: Vec<String>,
     pub writes: Vec<String>,
+    /// The values the reducer writes are all different (a permutation stays a permutation).
+    pub distinct: bool,
     pub fn_id: u32,
 }
 
@@ -775,6 +777,7 @@ fn parse_update(u: &BTreeMap<String, Value>, at: u32) -> Result<UpdateSpec, Unsu
     Ok(UpdateSpec {
         reads: keys("reads")?,
         writes: keys("writes")?,
+        distinct: matches!(u.get("distinct"), Some(Value::Bool(true))),
         fn_id,
     })
 }

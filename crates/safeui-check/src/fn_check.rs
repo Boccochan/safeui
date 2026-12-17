@@ -543,7 +543,7 @@ pub(crate) fn value_problem(m: &Machine, key: &str, v: &serde_json::Value) -> Op
 
 /// Why the patch `o` returned by a reducer is not acceptable (`None` when it is): an object that names only the keys
 /// the reducer declares as `writes`, with values inside those keys' declared domains.
-fn patch_problem(m: &Machine, writes: &[String], o: &str) -> Option<String> {
+fn patch_problem(m: &Machine, writes: &[String], distinct: bool, o: &str) -> Option<String> {
     let v: serde_json::Value = serde_json::from_str(o).ok()?;
     let Some(patch) = v.as_object() else {
         return Some("an update returns an object of new values".into());
@@ -554,6 +554,15 @@ fn patch_problem(m: &Machine, writes: &[String], o: &str) -> Option<String> {
         }
         if let Some(why) = value_problem(m, k, val) {
             return Some(format!("`{k}`: {why}"));
+        }
+    }
+    if distinct {
+        let mut seen = Vec::new();
+        for (k, val) in patch {
+            if seen.contains(&val) {
+                return Some(format!("`{k}` is given the value {val} that another key was given too, but the update says its values are all different"));
+            }
+            seen.push(val);
         }
     }
     None
@@ -660,7 +669,7 @@ pub fn check_updates(file: &str, source: &str, m: &Machine, session: &Session) -
                 let stride = inputs.len().div_ceil(MAX_INPUTS);
                 inputs = inputs.into_iter().step_by(stride).collect();
             }
-            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, o);
+            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, u.distinct, o);
             let report = session.check_fn(u.fn_id, &inputs, exhaustive, &accept);
             match report.violation {
                 Some(v) => diag(
@@ -935,7 +944,7 @@ pub fn check_sockets(file: &str, source: &str, m: &Machine, session: &Session) -
                 let stride = inputs.len().div_ceil(MAX_INPUTS);
                 inputs = inputs.into_iter().step_by(stride).collect();
             }
-            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, o);
+            let accept = |_: &str, o: &str| patch_problem(m, &u.writes, u.distinct, o);
             let report = session.check_fn(u.fn_id, &inputs, exhaustive, &accept);
             match report.violation {
                 Some(v) => diag(

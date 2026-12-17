@@ -9,3 +9,4 @@ export * from "./app.ts";
 export * from "./explore.ts";
 export * from "./keys.ts";
 export * from "./storage.ts";
+export * from "./reorder.ts";

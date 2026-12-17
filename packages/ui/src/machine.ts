@@ -66,6 +66,8 @@ export const t = {
 export type Update = {
   readonly reads: readonly string[];
   readonly writes: readonly string[];
+  /** The values it writes are all different; a patch that repeats one is ignored (SUI-SPEC-M-REORDER). */
+  readonly distinct?: boolean;
   readonly fn: Fn<[Readonly<Record<string, string | number>>, string | number | undefined], Readonly<Record<string, string | number>>>;
 };
 export type Transition<S extends string> = {
@@ -107,6 +109,7 @@ export type ScenarioStep =
   | { readonly socket: string; readonly as?: "open" | "drop" | "close" }
   | { readonly message: string; readonly with?: string | number }
   | { readonly key: string }
+  | { readonly input: Readonly<Record<string, string | number>> }
   | { readonly reload: "stored" | "empty" | "corrupt" | "full" | { readonly version: number; readonly values: Readonly<Record<string, string | number>> } }
   | { readonly environment: Readonly<Record<string, string>> }
   | {
@@ -208,6 +211,10 @@ function runUpdate<S extends string, E extends string>(m: Machine<S, E>, ctx: Co
     }),
   );
   const patch = update.fn.run(read, arg);
+  if (update.distinct === true) {
+    const vals = Object.values(patch).map(String);
+    if (new Set(vals).size !== vals.length) return;
+  }
   for (const [k, v] of Object.entries(patch)) {
     if (!update.writes.includes(k)) continue;
     const value = typeof v === "number" ? String(v) : v;

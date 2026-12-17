@@ -3609,3 +3609,46 @@ fn focus_and_clipboard_commands_name_things_that_exist_and_are_visible() {
         run_ex(&wrong)
     );
 }
+
+#[test]
+fn reordering_rows_keeps_a_permutation_and_is_proved_over_every_drop() {
+    // SUI-SPEC-M-REORDER
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/tasks.ts");
+    let run_ex = |s: &str| check_source("tasks.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a reducer that puts two rows in one slot is caught, whatever it was meant to do
+    let dup = src.replace(
+        "on: { ...rows.on },",
+        "on: { \"tasks-grab\": rows.on[\"tasks-grab\"], \"tasks-moved\": { to: \"list\", update: { ...rows.on[\"tasks-moved\"].update, fn: fn((c) => ({ \"tasks-0\": 0, \"tasks-1\": 0, \"tasks-2\": 1 })) } } },",
+    );
+    assert!(
+        run_ex(&dup)
+            .iter()
+            .any(|d| d.code == "SUI0131" && d.message.contains("all different")),
+        "{:?}",
+        run_ex(&dup)
+    );
+    // dropping a row where it was changes nothing; a wrong expectation about the new order is named
+    let wrong = src.replace(
+        "{ expect: { ctx: { \"tasks-0\": \"2\", \"tasks-1\": \"0\", \"tasks-2\": \"1\" } } }",
+        "{ expect: { ctx: { \"tasks-0\": \"2\", \"tasks-1\": \"1\", \"tasks-2\": \"0\" } } }",
+    );
+    assert!(
+        run_ex(&wrong).iter().any(|d| d.code == "SUI0140"),
+        "{:?}",
+        run_ex(&wrong)
+    );
+    // typing into something the user cannot edit
+    let derived = src.replace(
+        "{ input: { \"tasks-0\": \"2\" } },",
+        "{ input: { \"tasks-y0\": \"2\" } },",
+    );
+    assert!(
+        run_ex(&derived)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("not a key the user can edit")),
+        "{:?}",
+        run_ex(&derived)
+    );
+}

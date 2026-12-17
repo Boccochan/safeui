@@ -786,6 +786,7 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
           else if ("socket" in s) app.socket(s.socket, s.as ?? "open");
           else if ("message" in s) app.message(s.message.split(".")[0]!, s.message.split(".")[1]!, s.with);
+          else if ("input" in s) for (const [k, v] of Object.entries(s.input)) app.input(k, String(v));
           else if ("tick" in s) tm.advance(s.tick);
           else if ("key" in s) app.key(s.key);
           else if ("environment" in s) for (const [k, v] of Object.entries(s.environment)) app.environment(k, v);
