@@ -115,6 +115,20 @@ pub const ALL: &[Explanation] = &[
         good: "copy: \"ttl\"",
     },
     Explanation {
+        code: "SUI0175",
+        title: "a screen that shows a file pick does not render every outcome",
+        why: "A picked file is ready, of the wrong type or too big. A screen that shows the pick must tell the user which, or a rejected file looks like nothing happened.",
+        bad: "a node shown only when the pick is `ready`",
+        good: "one node per outcome: ready, rejected.type (say what is accepted), rejected.size (say the limit)",
+    },
+    Explanation {
+        code: "SUI0176",
+        title: "a file pick is not declared completely",
+        why: "The pick needs the event that opens the picker (handled by some state), the media types it accepts and its size limit; without them the app has no contract for what it receives.",
+        bad: "fileInput({ pick: \"choose\", accept: [\"*\"] })",
+        good: "fileInput({ pick: \"choose\", accept: [\"image/png\", \"image/jpeg\"], maxKb: 512 })",
+    },
+    Explanation {
         code: "SUI0170",
         title: "a screen that shows a live connection does not render all of its states",
         why: "A socket is connecting, open, reconnecting, closed or failed, whatever the network does. A screen that shows it must say something in every one of them; the dropped connection is where users lose trust.",
@@ -556,10 +570,10 @@ mod tests {
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
             "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
             "SUI0165", "SUI0166", "SUI0167", "SUI0170", "SUI0171", "SUI0172", "SUI0173", "SUI0174",
-            "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
-            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
-            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0175", "SUI0176", "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111",
+            "SUI0112", "SUI0113", "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112",
+            "SUI0113", "SUI0116", "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0117", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

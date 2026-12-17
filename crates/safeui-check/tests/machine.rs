@@ -3652,3 +3652,66 @@ fn reordering_rows_keeps_a_permutation_and_is_proved_over_every_drop() {
         run_ex(&derived)
     );
 }
+
+#[test]
+fn a_file_pick_is_judged_by_its_declaration_and_every_outcome_is_rendered() {
+    // SUI-SPEC-M-FILE
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/avatar.ts");
+    let run_ex = |s: &str| check_source("avatar.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a screen that says nothing about a rejected size
+    let silent = src.replace("value: \"rejected.size\" } }),", "value: \"idle\" } }),");
+    assert!(
+        run_ex(&silent)
+            .iter()
+            .any(|d| d.code == "SUI0175" && d.message.contains("rejected.size")),
+        "{:?}",
+        run_ex(&silent)
+    );
+    // no size limit, or accepting a nonsense type
+    let no_max = src.replace(", maxKb: 512", "");
+    assert!(
+        run_ex(&no_max)
+            .iter()
+            .any(|d| d.code == "SUI0176" && d.message.contains("maxKb")),
+        "{:?}",
+        run_ex(&no_max)
+    );
+    let any = src.replace("accept: [\"image/png\", \"image/jpeg\"]", "accept: [\"*\"]");
+    assert!(
+        run_ex(&any)
+            .iter()
+            .any(|d| d.code == "SUI0176" && d.message.contains("media types")),
+        "{:?}",
+        run_ex(&any)
+    );
+    // nothing opens the picker
+    let idle = src.replace("on: { choose: \"profile\", save:", "on: { save:");
+    assert!(
+        run_ex(&idle)
+            .iter()
+            .any(|d| d.code == "SUI0176" && d.message.contains("no state handles")),
+        "{:?}",
+        run_ex(&idle)
+    );
+    // the app may not decide the outcome itself
+    let sets = src.replace(
+        "save: { to: \"profile\", set: { saved: \"yes\" } }",
+        "save: { to: \"profile\", set: { photo: \"ready\" } }",
+    );
+    assert!(
+        run_ex(&sets)
+            .iter()
+            .any(|d| d.code == "SUI0123" && d.message.contains("photo")),
+        "{:?}",
+        run_ex(&sets)
+    );
+    // the limit is exact: 513 kB is too big (the scenario says so), and a wrong expectation is named
+    let off = src.replace("kb: 513", "kb: 512");
+    assert!(
+        run_ex(&off).iter().any(|d| d.code == "SUI0140"),
+        "{:?}",
+        run_ex(&off)
+    );
+}

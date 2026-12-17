@@ -786,6 +786,7 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
           else if ("socket" in s) app.socket(s.socket, s.as ?? "open");
           else if ("message" in s) app.message(s.message.split(".")[0]!, s.message.split(".")[1]!, s.with);
+          else if ("file" in s) app.file(s.file, s.type, s.kb);
           else if ("input" in s) for (const [k, v] of Object.entries(s.input)) app.input(k, String(v));
           else if ("tick" in s) tm.advance(s.tick);
           else if ("key" in s) app.key(s.key);
@@ -1124,4 +1125,28 @@ test("SUI-SPEC-M-COMMANDS: a transition asks the host to copy text and to focus 
   const app = createApp(m, { mount: (s: string) => log.push(`mount ${s}`), update: () => {} }, { setTimer: () => 0, clearTimer: () => {}, copy: (x: string) => log.push(`copy ${x}`), focus: (id: string) => log.push(`focus ${id}`) });
   app.dispatch("go");
   assert.deepEqual(log, ["mount a", "mount b", "copy Hi", "focus f"]);
+});
+
+test("SUI-SPEC-M-FILE: the host reports a picked file and the library judges it by the declaration", async () => {
+  const { fileInput, fileVerdict, createApp } = await import("./index.ts");
+  const spec = fileInput({ pick: "choose", accept: ["image/png", "video/*"], maxKb: 100 });
+  assert.equal(fileVerdict(spec, "image/png", 100), "ready");
+  assert.equal(fileVerdict(spec, "image/png", 101), "rejected.size");
+  assert.equal(fileVerdict(spec, "video/mp4", 5), "ready", "a wildcard accepts any subtype");
+  assert.equal(fileVerdict(spec, "videos/x", 5), "rejected.type");
+  assert.equal(fileVerdict(spec, "image/gif", 5), "rejected.type");
+  assert.equal(fileVerdict(spec, "image/gif", 500), "rejected.type", "the type is judged before the size");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    files: { photo: spec },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { choose: "a" } } },
+  }) as unknown as Machine<string, string>;
+  const asked: string[] = [];
+  const app = createApp(m, { mount: () => {}, update: () => {} }, { setTimer: () => 0, clearTimer: () => {}, pickFile: (n: string, a: readonly string[], k: number) => asked.push(`${n} ${a.join("|")} ${k}`) });
+  assert.equal(app.ctx().photo, "idle");
+  app.dispatch("choose");
+  assert.deepEqual(asked, ["photo image/png|video/* 100"]);
+  app.file("photo", "image/png", 50);
+  assert.equal(app.ctx().photo, "ready");
 });

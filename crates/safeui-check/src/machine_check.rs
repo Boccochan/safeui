@@ -2001,6 +2001,76 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0175 / SUI0176: a file pick is rendered in every outcome and is declared completely (SUI-SPEC-M-FILE).
+    for (name, s) in &m.states {
+        let mut atoms = BTreeSet::new();
+        collect_when_keys(&s.view, &mut atoms);
+        for pick in m.files.keys() {
+            let shown: Vec<String> = atoms
+                .iter()
+                .filter_map(|a| match crate::model::Atom::parse(a) {
+                    crate::model::Atom::Equals(k, v) if &k == pick => Some(v),
+                    _ => None,
+                })
+                .collect();
+            if shown.is_empty() {
+                continue;
+            }
+            for need in crate::model::FileSpec::RENDERED {
+                if !shown.iter().any(|v| v == need) {
+                    emit(
+                        "SUI0175",
+                        Severity::Error,
+                        s.view.offset,
+                        format!("state `{name}` shows the file pick `{pick}` but renders nothing when it is `{need}`"),
+                        format!("add a node with `when: {{ key: \"{pick}\", is: \"equals\", value: \"{need}\" }}` (ready: the file's name or a preview; rejected.type and rejected.size: say what is accepted)"),
+                        vec![format!("state: {name}"), format!("{pick}: {need}")],
+                    );
+                }
+            }
+        }
+    }
+    for (pick, spec) in &m.files {
+        let mut problem = |msg: String, help: &str| {
+            emit(
+                "SUI0176",
+                Severity::Error,
+                m.offset,
+                msg,
+                help.into(),
+                vec![format!("file: {pick}")],
+            );
+        };
+        match &spec.pick {
+            None => problem(
+                format!("file pick `{pick}` declares no `pick` event, so nothing ever opens the picker"),
+                "write fileInput({ pick: \"choose\", accept: [...], maxKb: 512 }) and handle that event in `on`",
+            ),
+            Some(ev) if !m.states.values().any(|s| s.on.contains_key(ev)) => problem(
+                format!("file pick `{pick}` is started by the event `{ev}`, but no state handles it in `on`"),
+                "add the event to `on` of the state that shows the pick",
+            ),
+            Some(_) => {}
+        }
+        if spec.accept.is_empty()
+            || !spec
+                .accept
+                .iter()
+                .all(|a| crate::model::FileSpec::well_formed(a))
+        {
+            problem(
+                format!("file pick `{pick}` must list the media types it accepts, as `type/subtype` or `type/*`"),
+                "accept: [\"image/png\", \"image/jpeg\"] (accepting everything is not a contract)",
+            );
+        }
+        match spec.max_kb {
+            Some(n) if (1.0..=102400.0).contains(&n) && n.fract() == 0.0 => {}
+            _ => problem(
+                format!("file pick `{pick}` needs `maxKb`, a whole number from 1 to 102400"),
+                "state the largest file the app can handle, for example maxKb: 512",
+            ),
+        }
+    }
     // SUI0170: every state that shows a socket renders every state of its connection (SUI-SPEC-M-SOCKET).
     for (name, s) in &m.states {
         let mut atoms = BTreeSet::new();
