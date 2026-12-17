@@ -902,9 +902,20 @@ pub struct Machine {
     pub states: BTreeMap<String, State>,
 }
 
+/// A request to the host made by a transition, in the order written.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Command {
+    /// Move keyboard focus to the node with this id in the target state.
+    Focus(String),
+    /// Put the text of this context key on the clipboard.
+    Copy(String),
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct State {
     pub offset: u32,
+    /// event -> what the host is asked to do after the transition (SUI-SPEC-M-COMMANDS).
+    pub commands: BTreeMap<String, Vec<Command>>,
     pub on: BTreeMap<String, String>,
     /// event -> (int key -> normalised op) applied when the transition fires.
     pub sets: BTreeMap<String, BTreeMap<String, String>>,
@@ -1831,10 +1842,21 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         let mut sets: BTreeMap<String, BTreeMap<String, String>> = BTreeMap::new();
         let mut guards: BTreeMap<String, Vec<Branch>> = BTreeMap::new();
         let mut updates: BTreeMap<String, UpdateSpec> = BTreeMap::new();
+        let mut commands: BTreeMap<String, Vec<Command>> = BTreeMap::new();
         if let Value::Obj(_, ev) = field(sm, "on", *sat)? {
             for (e, target) in ev {
                 match target {
                     Value::Obj(_, t) => {
+                        let mut cmds = Vec::new();
+                        if let Some(v) = t.get("copy") {
+                            cmds.push(Command::Copy(string(v, *sat)?));
+                        }
+                        if let Some(v) = t.get("focus") {
+                            cmds.push(Command::Focus(string(v, *sat)?));
+                        }
+                        if !cmds.is_empty() {
+                            commands.insert(e.clone(), cmds);
+                        }
                         on.insert(e.clone(), string(field(t, "to", *sat)?, *sat)?);
                         if let Some(Value::Obj(_, set)) = t.get("set") {
                             let ops = parse_set_ops(set, *sat)?;
@@ -1889,6 +1911,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
             name.clone(),
             State {
                 offset: *sat,
+                commands,
                 on,
                 sets,
                 guards,

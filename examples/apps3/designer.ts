@@ -178,6 +178,15 @@ const designer = machine({
       ],
     },
     {
+      name: "rename and copy",
+      steps: [
+        { press: "rename" },
+        { expect: { ctx: { selected: "c" }, focus: "in-ttl", visible: ["in-ttl"] } },
+        { press: "copy-title" },
+        { expect: { copied: "Hello" } },
+      ],
+    },
+    {
       name: "stars and the group",
       steps: [
         { expect: { visible: ["star-0", "star-1", "badge-bar"], hidden: ["star-2"] } },
@@ -229,6 +238,13 @@ const designer = machine({
             ],
           }),
           row({
+            id: "text-tools", gap: space(1),
+            children: [
+              button({ id: "rename", label: "Rename", onPress: "rename", size: "compact" }),
+              button({ id: "copy-title", label: "Copy title", onPress: "copy-title", size: "compact" }),
+            ],
+          }),
+          row({
             id: "view", gap: space(1),
             children: [
               button({ id: "zout", label: "-", onPress: "zout", size: "compact" }),
@@ -250,6 +266,9 @@ const designer = machine({
       },
       on: {
         pick: { to: "edit", set: { selected: "$arg" } },
+        // select the title and put the cursor in its field; copy the title text to the clipboard
+        rename: { to: "edit", set: { selected: "c" }, focus: "in-ttl" },
+        "copy-title": { to: "edit", copy: "ttl" },
         grab: branches((s) => ({ ...record(s), set: { selected: s.id } })).map((b, i) => (i < SHAPES.length ? { ...b, if: { key: "$arg", is: "equals", value: SHAPES[i].id } } : b)),
         moved: "edit",
         edit: "edit",

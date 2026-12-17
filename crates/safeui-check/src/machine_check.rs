@@ -1950,6 +1950,57 @@ pub fn check_machine(file: &str, source: &str, rules: &Rules, m: &Machine) -> Ve
             }
         }
     }
+    // SUI0173 / SUI0174: commands to the host name things that exist (SUI-SPEC-M-COMMANDS).
+    for (name, s) in &m.states {
+        for (event, cmds) in &s.commands {
+            let Some(target) = s.on.get(event).and_then(|to| m.states.get(to)) else {
+                continue;
+            };
+            for c in cmds {
+                match c {
+                    crate::model::Command::Focus(id) => {
+                        let mut nodes = Vec::new();
+                        collect_all_nodes(&target.view, &mut nodes);
+                        let hit = nodes.iter().find(|n| &n.id == id);
+                        let ok = hit.is_some_and(|n| {
+                            matches!(
+                                n.kind,
+                                Kind::Button | Kind::Input | Kind::Select | Kind::Toggle
+                            )
+                        });
+                        if !ok {
+                            emit(
+                                "SUI0173",
+                                Severity::Error,
+                                s.offset,
+                                format!(
+                                    "`{event}` in state `{name}` focuses `{id}`, which is {} in the state it leads to",
+                                    if hit.is_some() { "not something that can take focus" } else { "not there" }
+                                ),
+                                "focus a button, input, select or toggle of the target state, by its id".into(),
+                                vec![format!("state: {name}"), format!("event: {event}")],
+                            );
+                        }
+                    }
+                    crate::model::Command::Copy(key) => {
+                        if !(m.context.contains_key(key)
+                            || m.ints.contains_key(key)
+                            || m.derived.contains_key(key))
+                        {
+                            emit(
+                                "SUI0174",
+                                Severity::Error,
+                                s.offset,
+                                format!("`{event}` in state `{name}` copies `{key}`, which is not declared"),
+                                "copy a key of `context` or `derived`".into(),
+                                vec![format!("state: {name}"), format!("event: {event}")],
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
     // SUI0170: every state that shows a socket renders every state of its connection (SUI-SPEC-M-SOCKET).
     for (name, s) in &m.states {
         let mut atoms = BTreeSet::new();

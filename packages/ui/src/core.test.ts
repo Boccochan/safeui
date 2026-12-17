@@ -1107,3 +1107,20 @@ test("SUI-SPEC-M-SOCKET: a socket connects, reconnects a bounded number of times
   app.dispatch("join");
   assert.equal(app.ctx().feed, "connecting", "a failed socket can be connected again");
 });
+
+test("SUI-SPEC-M-COMMANDS: a transition asks the host to copy text and to focus a node, after the new state is shown", async () => {
+  const { t, createApp } = await import("./index.ts");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { ttl: t.text({ value: "Hi", maxLen: 8 }) },
+    states: {
+      a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { go: { to: "b", focus: "f", copy: "ttl" } } },
+      b: { view: stack({ id: "r", gap: space(0), children: [] }), on: {} },
+    },
+  }) as unknown as Machine<string, string>;
+  const log: string[] = [];
+  const app = createApp(m, { mount: (s: string) => log.push(`mount ${s}`), update: () => {} }, { setTimer: () => 0, clearTimer: () => {}, copy: (x: string) => log.push(`copy ${x}`), focus: (id: string) => log.push(`focus ${id}`) });
+  app.dispatch("go");
+  assert.deepEqual(log, ["mount a", "mount b", "copy Hi", "focus f"]);
+});

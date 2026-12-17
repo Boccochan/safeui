@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-SCENARIO. Runs the scenarios of a machine with the run-time rules (applyEvent, applyAfter,
 // derived keys, resource requests); the checker runs the same scripts in Rust (sim.rs) and a differential test
 // keeps the two engines in agreement.
-import { applyAfter, applyEvent, applyMessage, initialContext, payloadProblem, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
+import { applyAfter, applyEvent, commandsOf, applyMessage, initialContext, payloadProblem, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
 import { whenHolds, type View } from "./view.ts";
 import { normalizeChord } from "./keys.ts";
 import { restore, serialize } from "./storage.ts";
@@ -51,6 +51,8 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
   };
   const fail = (step: number, message: string): ScenarioResult => ({ ok: false, step, message });
   let dirty = false;
+  let focus: string | undefined; // what the last commands asked of the host
+  let copied: string | undefined;
   const attempts: Record<string, number> = {}; // reconnection attempts used since a socket last opened
   for (const [i, s] of sc.steps.entries()) {
     const n = i + 1;
@@ -61,6 +63,7 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
     if ("press" in step) {
       const handled = m.states[state]!.on[step.press] !== undefined;
       if (!handled) return fail(n, `the event \`${step.press}\` is not handled in state \`${state}\``);
+      const from = state;
       const r = applyEvent(m, state, ctx, step.press, step.arg);
       state = r.state;
       ctx = r.ctx;
@@ -73,6 +76,12 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
         }
       }
       ctx = withDerived(m, { ...ctx, ...loading });
+      const cmds = commandsOf(m, from, ctx, step.press);
+      if (cmds.copy !== undefined) copied = cmds.copy;
+      if (cmds.focus !== undefined) {
+        if (!visibleIds(m, state, ctx).has(cmds.focus)) return fail(n, `\`${step.press}\` focuses \`${cmds.focus}\`, but it is hidden in state \`${state}\` under this context`);
+        focus = cmds.focus;
+      }
     } else if ("respond" in step) {
       const spec = m.resources?.[step.respond];
       if (spec === undefined) return fail(n, `\`${step.respond}\` is not a resource of this machine`);
@@ -154,6 +163,8 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
     } else {
       const e = step.expect;
       if (e.state !== undefined && e.state !== state) return fail(n, `expected state \`${e.state}\`, but it is \`${state}\``);
+      if (e.focus !== undefined && e.focus !== focus) return fail(n, `expected focus on \`${e.focus}\`, but it is on \`${focus ?? "nothing"}\``);
+      if (e.copied !== undefined && e.copied !== copied) return fail(n, `expected \`${e.copied}\` on the clipboard, but it holds \`${copied ?? "nothing"}\``);
       for (const [k, v] of Object.entries(e.ctx ?? {})) if ((ctx[k] ?? "") !== String(v)) return fail(n, `expected \`${k}\` to be \`${v}\`, but it is \`${ctx[k] ?? ""}\``);
       const vis = visibleIds(m, state, ctx);
       for (const id of e.visible ?? []) if (!vis.has(id)) return fail(n, `expected \`${id}\` to be shown, but it is hidden`);
