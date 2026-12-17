@@ -51,6 +51,12 @@ pub enum Step {
     },
     /// The user types into inputs or drags int keys to new values (clamped to the declared ranges).
     Input(BTreeMap<String, String>),
+    /// The host reports the file the user picked: its media type and size in kilobytes.
+    File {
+        name: String,
+        mime: String,
+        kb: f64,
+    },
     /// The user presses a keyboard shortcut (a chord such as `ctrl+z`).
     Key(String),
     /// The environment changes (the network drops, the role changes, a flag flips).
@@ -87,6 +93,7 @@ fn describe(s: &Step) -> String {
         Step::Message { socket, kind, .. } => format!("{socket} delivers {kind}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
         Step::Key(k) => format!("key {k}"),
+        Step::File { name, mime, kb } => format!("{name} picks a {mime} of {kb} kB"),
         Step::Input(_) => "input".into(),
         Step::Reload(_) => "the app restarts".into(),
         Step::Environment(_) => "environment changes".into(),
@@ -505,7 +512,10 @@ impl Sim<'_> {
             }
             Step::Environment(vals) => {
                 for (k, v) in vals {
-                    if !self.m.environment.contains(k) || self.m.sockets.contains_key(k) {
+                    if !self.m.environment.contains(k)
+                        || self.m.sockets.contains_key(k)
+                        || self.m.files.contains_key(k)
+                    {
                         return Err(format!("`{k}` is not an environment key of this machine"));
                     }
                     if !self.m.choices[k].options.contains(v) {
@@ -513,6 +523,15 @@ impl Sim<'_> {
                     }
                     self.ctx.insert(k.clone(), v.clone());
                 }
+                self.recompute_derived();
+                Ok(())
+            }
+            Step::File { name, mime, kb } => {
+                let Some(spec) = self.m.files.get(name) else {
+                    return Err(format!("`{name}` is not a file pick of this machine"));
+                };
+                let v = spec.verdict(mime, *kb);
+                self.ctx.insert(name.clone(), v.into());
                 self.recompute_derived();
                 Ok(())
             }
@@ -863,6 +882,15 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     }
                     _ => return unsupported(at, "`reload` is \"stored\", \"empty\", \"corrupt\", \"full\" or { version, values }"),
                 })
+            } else if let Some(f) = so.get("file") {
+                Step::File {
+                    name: text(f).unwrap_or_default(),
+                    mime: so.get("type").and_then(text).unwrap_or_default(),
+                    kb: match so.get("kb") {
+                        Some(Value::Num(n)) => *n,
+                        _ => 0.0,
+                    },
+                }
             } else if let Some(Value::Obj(_, e)) = so.get("input") {
                 let mut vals = BTreeMap::new();
                 for (k, v) in e {

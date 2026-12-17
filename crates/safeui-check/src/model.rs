@@ -520,6 +520,54 @@ impl SocketSpec {
         ["connecting", "open", "reconnecting", "closed", "failed"];
 }
 
+/// A file the user picks, judged by what the host reports about it (SUI-SPEC-M-FILE).
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileSpec {
+    /// The event that asks the host to open the file picker.
+    pub pick: Option<String>,
+    /// Accepted media types: `image/png`, or `image/*`.
+    pub accept: Vec<String>,
+    /// Largest accepted size in kilobytes.
+    pub max_kb: Option<f64>,
+}
+
+impl FileSpec {
+    /// Every value the pick can have.
+    pub const STATES: [&'static str; 4] = ["idle", "ready", "rejected.type", "rejected.size"];
+    /// The values every view that shows the pick must render (`idle` may be blank).
+    pub const RENDERED: [&'static str; 3] = ["ready", "rejected.type", "rejected.size"];
+    /// Is `mime` a media type of the right shape (`type/subtype`, or `type/*`)?
+    pub fn well_formed(mime: &str) -> bool {
+        match mime.split_once('/') {
+            Some((a, b)) => {
+                let ok = |s: &str| {
+                    !s.is_empty()
+                        && s.chars()
+                            .all(|c| c.is_ascii_alphanumeric() || "+-.".contains(c))
+                };
+                ok(a) && (b == "*" || ok(b))
+            }
+            None => false,
+        }
+    }
+    /// What the user's pick becomes: `ready`, or why it is rejected (type is judged before size).
+    pub fn verdict(&self, mime: &str, kb: f64) -> &'static str {
+        let hit = self.accept.iter().any(|a| match a.strip_suffix("/*") {
+            Some(top) => mime
+                .split_once('/')
+                .is_some_and(|(t, s)| t == top && !s.is_empty()),
+            None => a == mime,
+        });
+        if !hit {
+            "rejected.type"
+        } else if kb > self.max_kb.unwrap_or(f64::MAX) {
+            "rejected.size"
+        } else {
+            "ready"
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct StorageSpec {
     pub name: String,
@@ -892,6 +940,8 @@ pub struct Machine {
     pub resources: BTreeMap<String, ResourceSpec>,
     /// Live connections (SUI-SPEC-M-SOCKET): environment-owned choices over `SocketSpec::STATES`.
     pub sockets: BTreeMap<String, SocketSpec>,
+    /// File picks (SUI-SPEC-M-FILE): environment-owned choices over `FileSpec::STATES`.
+    pub files: BTreeMap<String, FileSpec>,
     /// Scripts of what the user and the environment do, with expectations (SUI-SPEC-M-SCENARIO).
     /// Keys the environment owns (connectivity, role, feature flags): choices nothing in the app can set.
     pub environment: std::collections::BTreeSet<String>,
@@ -2268,6 +2318,47 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         Some(_) => return unsupported(at, "`sockets` must be an object of socket({ ... })"),
         None => {}
     }
+    let mut files = BTreeMap::new();
+    match m.get("files") {
+        Some(Value::Obj(_, fs)) => {
+            for (k, fv) in fs {
+                let Value::Obj(_, o) = fv else {
+                    return unsupported(at, "a file pick is fileInput({ pick, accept, maxKb })");
+                };
+                let accept = match o.get("accept") {
+                    Some(Value::Arr(xs)) => {
+                        xs.iter().map(|x| string(x, at)).collect::<Result<_, _>>()?
+                    }
+                    _ => Vec::new(),
+                };
+                files.insert(
+                    k.clone(),
+                    FileSpec {
+                        pick: match o.get("pick") {
+                            Some(v) => Some(string(v, at)?),
+                            None => None,
+                        },
+                        accept,
+                        max_kb: match o.get("maxKb") {
+                            Some(v) => Some(number(v, at)?),
+                            None => None,
+                        },
+                    },
+                );
+                context.insert(k.clone(), "idle".into());
+                choices.insert(
+                    k.clone(),
+                    ChoiceSpec {
+                        initial: "idle".into(),
+                        options: FileSpec::STATES.iter().map(|s| s.to_string()).collect(),
+                    },
+                );
+                socket_keys.push(k.clone());
+            }
+        }
+        Some(_) => return unsupported(at, "`files` must be an object of fileInput({ ... })"),
+        None => {}
+    }
     let mut environment = std::collections::BTreeSet::new();
     environment.extend(socket_keys);
     match m.get("environment") {
@@ -2433,6 +2524,7 @@ pub fn machine_from_value(v: &Value) -> Result<Machine, Unsupported> {
         derived,
         resources,
         sockets,
+        files,
         scenarios,
         storage,
         environment,

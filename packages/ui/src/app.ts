@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-APP. The run time of a compiled app: event wiring, transition execution, timeouts, resource
 // requests and URL sync. Everything outside the pure core is a port the host injects (a driver that shows the
 // state, a timer, a navigator); the app never touches `window`, `Date` or `fetch` itself.
-import { applyAfter, applyEvent, commandsOf, applyInput, applyMessage, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
+import { applyAfter, applyEvent, fileVerdict, commandsOf, applyInput, applyMessage, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
 import { compileView, type Compiled } from "./compile.ts";
 import { defaultTheme, type Theme } from "./render.ts";
 import { matchRoute, printRoute } from "./route.ts";
@@ -26,6 +26,8 @@ export type Ports = {
   setTitle?(title: string): void;
   /** Persisted keys are read at start and written when they change (SUI-SPEC-M-STORAGE). */
   storage?: StoragePort;
+  /** The user should pick a file: the host opens its picker (restricted to `accept`) and later calls `file`. */
+  pickFile?(name: string, accept: readonly string[], maxKb: number): void;
   /** Put `text` on the clipboard (SUI-SPEC-M-COMMANDS). */
   copy?(text: string): void;
   /** Move keyboard focus to the node `id` of the state just shown (SUI-SPEC-M-COMMANDS). */
@@ -53,6 +55,8 @@ export type App = {
   socket(socket: string, what: "open" | "drop" | "close"): void;
   /** A message of `kind` arrived on `socket`: dropped unless the socket is open and the payload is inside its declaration. */
   message(socket: string, kind: string, payload?: string | number): void;
+  /** The user picked a file: its media type and size in kilobytes. The pick becomes ready or says why it was rejected. */
+  file(name: string, type: string, kb: number): void;
   /** A keyboard chord was pressed (`ctrl+z`): runs the current state's shortcut, if it has one. Returns whether one ran. */
   key(chord: string): boolean;
   /** The environment changed `key` (the network dropped, the role changed). */
@@ -69,6 +73,7 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
   let ctx: Context = initialContext(m);
   for (const k of Object.keys(m.resources ?? {})) ctx = { ...ctx, [k]: "idle" };
   for (const k of Object.keys(m.sockets ?? {})) ctx = { ...ctx, [k]: "idle" };
+  for (const k of Object.keys(m.files ?? {})) ctx = { ...ctx, [k]: "idle" };
   const attempts: Record<string, number> = {}; // reconnection attempts used since a socket last opened
   // what the user saved last time (held to the declared domains, migrated if it is old)
   if (m.storage !== undefined && ports.storage !== undefined) ctx = withDerived(m, { ...ctx, ...restore(m, ports.storage.get(m.storage.name)) });
@@ -144,6 +149,7 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
         }
       }
       apply({ state: r.state, ctx: withDerived(m, next) });
+      for (const [k, spec] of Object.entries(m.files ?? {})) if (spec.pick === event) ports.pickFile?.(k, spec.accept, spec.maxKb);
       const cmds = commandsOf(m, from, ctx, event);
       if (cmds.copy !== undefined) ports.copy?.(cmds.copy);
       if (cmds.focus !== undefined) ports.focus?.(cmds.focus);
@@ -166,6 +172,11 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
       } else if (what === "close" && now === "open") next = "closed";
       else return;
       apply({ state, ctx: withDerived(m, { ...ctx, [name]: next }) });
+    },
+    file(name, type, kb) {
+      const spec = m.files?.[name];
+      if (spec === undefined) return;
+      apply({ state, ctx: withDerived(m, { ...ctx, [name]: fileVerdict(spec, type, kb) }) });
     },
     message(name, kind, payload) {
       if (ctx[name] !== "open") return;

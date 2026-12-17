@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-SCENARIO. Runs the scenarios of a machine with the run-time rules (applyEvent, applyAfter,
 // derived keys, resource requests); the checker runs the same scripts in Rust (sim.rs) and a differential test
 // keeps the two engines in agreement.
-import { applyAfter, applyEvent, applyInput, commandsOf, applyMessage, initialContext, payloadProblem, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
+import { applyAfter, applyEvent, fileVerdict, applyInput, commandsOf, applyMessage, initialContext, payloadProblem, withDerived, type Context, type Machine, type ResourceSpec, type Scenario, type ScenarioStep } from "./machine.ts";
 import { whenHolds, type View } from "./view.ts";
 import { normalizeChord } from "./keys.ts";
 import { restore, serialize } from "./storage.ts";
@@ -143,6 +143,10 @@ export function runScenario(m: Machine<string, string>, sc: Scenario): ScenarioR
       const r = applyEvent(m, state, ctx, ev);
       state = r.state;
       ctx = r.ctx;
+    } else if ("file" in step) {
+      const spec = m.files?.[step.file];
+      if (spec === undefined) return fail(n, `\`${step.file}\` is not a file pick of this machine`);
+      ctx = withDerived(m, { ...ctx, [step.file]: fileVerdict(spec, step.type, step.kb) });
     } else if ("input" in step) {
       for (const [k, v] of Object.entries(step.input)) {
         if (m.environment?.[k] !== undefined || m.derived?.[k] !== undefined || m.context?.[k] === undefined) return fail(n, `\`${k}\` is not a key the user can edit`);

@@ -194,6 +194,7 @@ var __call = function (id, args) {
   return s;
 };
 var resource = function (p) { return Object.assign({ kind: "resource" }, p || {}); };
+var fileInput = function (p) { return Object.assign({ kind: "file" }, p || {}); };
 var socket = function (p) { return Object.assign({ kind: "socket" }, p || {}); };
 var list = function (p, at) {
   var max = p.max;

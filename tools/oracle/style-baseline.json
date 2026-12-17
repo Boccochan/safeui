@@ -1,4 +1,12 @@
 {
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=no,photo==rejected.type=no,saved==yes=no]|{\"photo\":\"idle\",\"saved\":\"no\"}": "3b05975f",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=no,photo==rejected.type=no,saved==yes=yes]|{\"photo\":\"idle\",\"saved\":\"yes\"}": "2b6df717",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=no,photo==rejected.type=yes,saved==yes=no]|{\"photo\":\"rejected.type\",\"saved\":\"no\"}": "c81fc011",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=no,photo==rejected.type=yes,saved==yes=yes]|{\"photo\":\"rejected.type\",\"saved\":\"yes\"}": "ec39117d",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=yes,photo==rejected.type=no,saved==yes=no]|{\"photo\":\"rejected.size\",\"saved\":\"no\"}": "2dd3515e",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=no,photo==rejected.size=yes,photo==rejected.type=no,saved==yes=yes]|{\"photo\":\"rejected.size\",\"saved\":\"yes\"}": "11553478",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=yes,photo==rejected.size=no,photo==rejected.type=no,saved==yes=no]|{\"photo\":\"ready\",\"saved\":\"no\"}": "3a293265",
+ "examples/apps3/avatar.ts|avatar|profile[photo==ready=yes,photo==rejected.size=no,photo==rejected.type=no,saved==yes=yes]|{\"photo\":\"ready\",\"saved\":\"yes\"}": "a042d041",
  "examples/apps3/designer.ts|designer|edit[saved==failed=no,selected==a=no,selected==b=no,selected==c=no,selected==g=no,stars>=1=no,stars>=2=no,stars>=3=no,stars>=4=no,va=empty,vb=empty,vc=empty,vg=empty]|{\"saved\":\"ok\",\"selected\":\"none\",\"stars\":\"0\",\"va\":\"\",\"vb\":\"\",\"vc\":\"\",\"vg\":\"\"}": "91c2c813",
  "examples/apps3/designer.ts|designer|edit[saved==failed=no,selected==a=no,selected==b=no,selected==c=no,selected==g=no,stars>=1=no,stars>=2=no,stars>=3=no,stars>=4=no,va=empty,vb=empty,vc=empty,vg=nonempty]|{\"saved\":\"ok\",\"selected\":\"none\",\"stars\":\"0\",\"va\":\"\",\"vb\":\"\",\"vc\":\"\",\"vg\":\"on\"}": "790de6b6",
  "examples/apps3/designer.ts|designer|edit[saved==failed=no,selected==a=no,selected==b=no,selected==c=no,selected==g=no,stars>=1=no,stars>=2=no,stars>=3=no,stars>=4=no,va=empty,vb=empty,vc=nonempty,vg=empty]|{\"saved\":\"ok\",\"selected\":\"none\",\"stars\":\"0\",\"va\":\"\",\"vb\":\"\",\"vc\":\"on\",\"vg\":\"\"}": "4ec8acff",

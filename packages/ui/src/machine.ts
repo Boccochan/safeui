@@ -50,6 +50,17 @@ export type SocketSpec = {
   readonly messages?: Readonly<Record<string, { readonly payload?: IntSpec | ChoiceSpec | StringSpec; readonly update: Update }>>;
 };
 export const socket = (p: Omit<SocketSpec, "kind">): SocketSpec => ({ kind: "socket", ...p });
+/**
+ * A file the user picks (SUI-SPEC-M-FILE): idle | ready | rejected.type | rejected.size. `pick` is the event that opens the
+ * host's file picker; the host reports what was chosen and the library judges it against `accept` and `maxKb`.
+ */
+export type FileSpec = { readonly kind: "file"; readonly pick: string; readonly accept: readonly string[]; readonly maxKb: number };
+export const fileInput = (p: Omit<FileSpec, "kind">): FileSpec => ({ kind: "file", ...p });
+/** What a picked file becomes: `ready`, or why it is rejected (type is judged before size). */
+export function fileVerdict(spec: FileSpec, type: string, kb: number): "ready" | "rejected.type" | "rejected.size" {
+  const hit = spec.accept.some((a) => (a.endsWith("/*") ? type.startsWith(a.slice(0, -1)) && type.length > a.length - 1 : a === type));
+  return !hit ? "rejected.type" : kb > spec.maxKb ? "rejected.size" : "ready";
+}
 export const RESOURCE_STATES = ["idle", "loading", "empty", "ok", "error", "timeout"] as const;
 /** Schema builders: `t.int`, `t.choice`, `t.text` (the same values as `int`, `choice`). */
 export const t = {
@@ -109,6 +120,7 @@ export type ScenarioStep =
   | { readonly socket: string; readonly as?: "open" | "drop" | "close" }
   | { readonly message: string; readonly with?: string | number }
   | { readonly key: string }
+  | { readonly file: string; readonly type: string; readonly kb: number }
   | { readonly input: Readonly<Record<string, string | number>> }
   | { readonly reload: "stored" | "empty" | "corrupt" | "full" | { readonly version: number; readonly values: Readonly<Record<string, string | number>> } }
   | { readonly environment: Readonly<Record<string, string>> }
@@ -138,6 +150,8 @@ export type Machine<S extends string, E extends string> = {
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
   /** Live connections (SUI-SPEC-M-SOCKET): every state that shows one renders every state of its connection. */
   readonly sockets?: Readonly<Record<string, SocketSpec>>;
+  /** File picks (SUI-SPEC-M-FILE): every state that shows one renders every outcome. */
+  readonly files?: Readonly<Record<string, FileSpec>>;
   /** Keys the environment owns (connectivity, role, feature flags): choices nothing in the app sets (SUI-SPEC-M-ENVIRONMENT). */
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
   /** URL patterns that lead to states; `:name` segments are bounded context keys (SUI-SPEC-M-ROUTE). */
@@ -359,6 +373,7 @@ export const initialContext = (m: {
   readonly derived?: Readonly<Record<string, DeriveSpec>>;
   readonly resources?: Readonly<Record<string, ResourceSpec>>;
   readonly sockets?: Readonly<Record<string, SocketSpec>>;
+  readonly files?: Readonly<Record<string, FileSpec>>;
   readonly environment?: Readonly<Record<string, ChoiceSpec>>;
 }): Context =>
   withDerived(
@@ -366,6 +381,7 @@ export const initialContext = (m: {
     Object.fromEntries([
       ...Object.keys(m.resources ?? {}).map((k) => [k, "idle"] as const),
       ...Object.keys(m.sockets ?? {}).map((k) => [k, "idle"] as const),
+      ...Object.keys(m.files ?? {}).map((k) => [k, "idle"] as const),
       ...Object.entries(m.environment ?? {}).map(([k, v]) => [k, v.value] as const),
       ...Object.entries(m.derived ?? {}).map(([k, d]) => [k, d.options !== undefined ? (d.options[0] ?? "") : String(d.min ?? 0)] as const),
       ...Object.entries(m.context ?? {}).map(([k, v]) => [k, typeof v === "string" ? v : String(v.value)] as const),
