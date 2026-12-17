@@ -1150,3 +1150,17 @@ test("SUI-SPEC-M-FILE: the host reports a picked file and the library judges it 
   app.file("photo", "image/png", 50);
   assert.equal(app.ctx().photo, "ready");
 });
+
+test("SUI-SPEC-M-I18N: a message follows the locale, placeholders keep their order, gaps are errors", async () => {
+  const { i18n, val, resolveText } = await import("./index.ts");
+  const L = i18n({ key: "lang", locales: { en: { hi: "Hi {name}, {n} new", bye: "Bye" }, ja: { hi: "{name}さん、{n}件", bye: "さようなら" } } });
+  assert.deepEqual(L.locale, { kind: "choice", value: "en", options: ["en", "ja"] });
+  const parts = L.tr("hi", { name: val({ key: "who" }), n: val({ key: "n" }) });
+  assert.equal(resolveText(parts, { lang: "en", who: "Yu", n: "3" }), "Hi Yu, 3 new");
+  assert.equal(resolveText(parts, { lang: "ja", who: "Yu", n: "3" }), "Yuさん、3件");
+  assert.equal(resolveText(L.tr("bye"), { lang: "ja" }), "さようなら");
+  assert.throws(() => L.tr("hi", { name: val({ key: "who" }) }), /needs the parameter "n"/);
+  assert.throws(() => L.tr("nope"), /unknown message/);
+  assert.throws(() => i18n({ key: "l", locales: { en: { a: "A", b: "B" }, de: { a: "A" } } }), /"b" is missing in the locale "de"/);
+  assert.throws(() => i18n({ key: "l", locales: { en: { a: "{x} {y}" }, de: { a: "{y} {x}" } } }), /same order/);
+});

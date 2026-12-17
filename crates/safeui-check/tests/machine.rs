@@ -3715,3 +3715,46 @@ fn a_file_pick_is_judged_by_its_declaration_and_every_outcome_is_rendered() {
         run_ex(&off)
     );
 }
+
+#[test]
+fn every_language_is_complete_and_fits_its_text_box() {
+    // SUI-SPEC-M-I18N
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/greeter.ts");
+    let run_ex = |s: &str| check_source("greeter.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a message missing in one language is named, with the language
+    let missing = src.replace(", language: \"言語\"", "");
+    let d = run_ex(&missing);
+    assert!(
+        d.iter().any(|d| d.code == "SUI0130"
+            && d.message.contains("\"language\"")
+            && d.message.contains("\"ja\"")),
+        "{d:?}"
+    );
+    // placeholders must agree between languages
+    let skew = src.replace("hello: \"Hallo, {name}!\"", "hello: \"Hallo, {who}!\"");
+    let d = run_ex(&skew);
+    assert!(
+        d.iter()
+            .any(|d| d.code == "SUI0130" && d.message.contains("placeholders")),
+        "{d:?}"
+    );
+    // the widest language decides whether the text fits
+    let narrow = src.replace("cols: 33", "cols: 20");
+    let d = run_ex(&narrow);
+    assert!(
+        d.iter()
+            .any(|d| d.code == "SUI0109" && d.message.contains("`hello`")),
+        "{d:?}"
+    );
+    // a language the select offers but the catalog lacks cannot be chosen
+    let ghost = src.replace(
+        "options: [\"en\", \"ja\", \"de\"]",
+        "options: [\"en\", \"ja\", \"de\", \"fr\"]",
+    );
+    assert!(
+        !run_ex(&ghost).is_empty(),
+        "a language without a catalog must be reported"
+    );
+}
