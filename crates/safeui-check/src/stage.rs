@@ -251,6 +251,46 @@ var reorder = function (p, to) {
   var on = {}; on[p.id + "-grab"] = { to: to, update: grab }; on[p.id + "-moved"] = { to: to, update: move };
   return { context: context, derived: derived, shapes: shapes, height: n * p.rowHeight, positions: positions, grabEvent: p.id + "-grab", movedEvent: p.id + "-moved", on: on };
 };
+var i18n = function (p) {
+  var names = Object.keys(p.locales);
+  if (names.length === 0) throw new Error("i18n: declare at least one locale");
+  var first = names[0];
+  var split = function (s) {
+    var frags = [], found = [], rest = s, re = /\{([A-Za-z][A-Za-z0-9]*)\}/;
+    for (var m = re.exec(rest); m !== null; m = re.exec(rest)) { frags.push(rest.slice(0, m.index)); found.push(m[1]); rest = rest.slice(m.index + m[0].length); }
+    frags.push(rest);
+    return { frags: frags, names: found };
+  };
+  var all = {};
+  names.forEach(function (l) { Object.keys(p.locales[l]).forEach(function (k) { all[k] = true; }); });
+  Object.keys(all).sort().forEach(function (k) {
+    var ref = split(p.locales[first][k] === undefined ? "" : p.locales[first][k]);
+    names.forEach(function (l) {
+      var text = p.locales[l][k];
+      if (text === undefined) throw new Error('i18n: the message "' + k + '" is missing in the locale "' + l + '"');
+      var sp = split(text);
+      if (sp.names.join(",") !== ref.names.join(",")) throw new Error('i18n: the message "' + k + '" has the placeholders [' + sp.names.join(", ") + '] in "' + l + '" but [' + ref.names.join(", ") + '] in "' + first + '"; keep the same placeholders in the same order (split a message whose word order differs into two)');
+    });
+  });
+  return {
+    locale: choice({ value: first, options: names }),
+    tr: function (message, params) {
+      params = params || {};
+      var ref0 = p.locales[first][message];
+      names.forEach(function (l) { if (p.locales[l][message] === undefined) throw new Error('i18n: unknown message "' + message + '"'); });
+      var ref = split(ref0);
+      ref.names.forEach(function (n) { if (params[n] === undefined) throw new Error('i18n: the message "' + message + '" needs the parameter "' + n + '"'); });
+      var parts = [];
+      for (var i = 0; i <= ref.names.length; i++) {
+        var map = {};
+        names.forEach(function (l) { map[l] = split(p.locales[l][message]).frags[i]; });
+        if (Object.keys(map).some(function (l) { return map[l] !== ""; })) parts.push(val({ key: p.key, map: map }));
+        if (ref.names[i] !== undefined) parts.push(params[ref.names[i]]);
+      }
+      return parts;
+    },
+  };
+};
 var each = function (p) {
   var max = p.max;
   if (!(Number.isInteger(max) && max >= 1 && max <= 200)) throw new Error("each: max must be an integer in 1..=200");

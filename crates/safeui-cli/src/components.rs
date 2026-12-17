@@ -26,6 +26,7 @@ pub const SPEC: &str = r#"{
     ]
   },
   "features": [
+    "i18n({ key, locales: { en: {...}, ja: {...} } }) returns { locale, tr }: `locale` is a choice to put in context (bind a select, persist with storage), `tr(\"message\", { name: val(...) })` gives the parts of a text or label per language; every language is checked for width, completeness and matching placeholders",
     "files: { name: fileInput({ pick, accept, maxKb }) } on the machine: the user picks a file through the host; the key becomes ready, rejected.type or rejected.size by the declaration; every state that shows it renders all outcomes (SUI0175) and the declaration must be complete (SUI0176); scenarios script { file, type, kb }",
     "reorder({ id, labels, width, rowHeight }, state): a list of rows the user reorders by dragging; the positions stay a permutation (`distinct: true` on the update that writes them), proved by running the reducer over every drop (exhaustive up to 4 rows); scenarios drag with { input: { key: value } }",
     "commands on a transition: { to, focus: \"node-id\", copy: \"key\" } asks the host to move keyboard focus to a button/input/select/toggle of the target state and to put a context key's text on the clipboard (SUI0173, SUI0174); scenarios expect { focus, copied }",
