@@ -784,6 +784,8 @@ test("SUI-SPEC-M-APP: driving every shipped scenario through the app equals runS
             app = createApp(m, driver, ports);
           } else if ("press" in s) app.dispatch(s.press, s.arg);
           else if ("respond" in s) app.respond(s.respond, s.as ?? "ok", s.with);
+          else if ("socket" in s) app.socket(s.socket, s.as ?? "open");
+          else if ("message" in s) app.message(s.message.split(".")[0]!, s.message.split(".")[1]!, s.with);
           else if ("tick" in s) tm.advance(s.tick);
           else if ("key" in s) app.key(s.key);
           else if ("environment" in s) for (const [k, v] of Object.entries(s.environment)) app.environment(k, v);
@@ -1073,4 +1075,35 @@ test("SUI-SPEC-M-STORAGE: what is stored is migrated, held to the declared domai
   app.dispatch("z");
   assert.equal(app.ctx().saved, "failed", "a failed write is visible");
   assert.equal(createApp(m, { mount: () => {}, update: () => {} }, tm).ctx().zoom, "125", "a new app starts from what was stored");
+});
+
+test("SUI-SPEC-M-SOCKET: a socket connects, reconnects a bounded number of times, and delivers only messages it declares", async () => {
+  const { t, fn, socket, createApp } = await import("./index.ts");
+  const m = machine({
+    id: "m",
+    initial: "a",
+    context: { online: t.int({ value: 0, min: 0, max: 9 }) },
+    sockets: { feed: socket({ open: "join", retry: { max: 1 }, messages: { presence: { payload: t.int({ value: 0, min: 0, max: 9 }), update: { reads: [], writes: ["online"], fn: fn((_c: unknown, n: unknown) => ({ online: n as number })) } } } }) },
+    states: { a: { view: stack({ id: "r", gap: space(0), children: [] }), on: { join: "a" } } },
+  }) as unknown as Machine<string, string>;
+  const connects: string[] = [];
+  const app = createApp(m, { mount: () => {}, update: () => {} }, { setTimer: () => 0, clearTimer: () => {}, connect: (s: string, n: number) => connects.push(`${s}:${n}`) });
+  assert.equal(app.ctx().feed, "idle");
+  app.message("feed", "presence", 3);
+  assert.equal(app.ctx().online, "0", "a message while the socket is not open is dropped");
+  app.dispatch("join");
+  assert.equal(app.ctx().feed, "connecting");
+  app.socket("feed", "open");
+  app.message("feed", "presence", 3);
+  assert.equal(app.ctx().online, "3");
+  app.message("feed", "presence", 30);
+  app.message("feed", "unknown", 1);
+  assert.equal(app.ctx().online, "3", "a payload outside its declaration, or an undeclared kind, is dropped");
+  app.socket("feed", "drop");
+  assert.equal(app.ctx().feed, "reconnecting");
+  app.socket("feed", "drop");
+  assert.equal(app.ctx().feed, "failed", "reconnection is bounded by retry.max");
+  assert.deepEqual(connects, ["feed:0", "feed:1"]);
+  app.dispatch("join");
+  assert.equal(app.ctx().feed, "connecting", "a failed socket can be connected again");
 });

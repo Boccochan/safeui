@@ -35,6 +35,17 @@ pub enum Step {
     Tick(f64),
     /// The app starts again with this in storage.
     Reload(Seed),
+    /// The connection of a socket changes: `open` (connected), `drop` (lost), `close` (the server ended it).
+    Socket {
+        socket: String,
+        outcome: String,
+    },
+    /// A message of `kind` arrives on a socket, carrying `with`.
+    Message {
+        socket: String,
+        kind: String,
+        with: Option<String>,
+    },
     /// The user presses a keyboard shortcut (a chord such as `ctrl+z`).
     Key(String),
     /// The environment changes (the network drops, the role changes, a flag flips).
@@ -67,6 +78,8 @@ fn describe(s: &Step) -> String {
         Step::Respond {
             resource, outcome, ..
         } => format!("{resource} answers {outcome}"),
+        Step::Socket { socket, outcome } => format!("{socket} {outcome}"),
+        Step::Message { socket, kind, .. } => format!("{socket} delivers {kind}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
         Step::Key(k) => format!("key {k}"),
         Step::Reload(_) => "the app restarts".into(),
@@ -85,6 +98,8 @@ struct Sim<'a> {
     stored: Option<(u32, BTreeMap<String, String>)>,
     /// The storage port refuses writes (quota exceeded).
     storage_full: bool,
+    /// Reconnection attempts used since a socket last opened.
+    attempts: BTreeMap<String, u32>,
 }
 
 /// What the host's storage holds when the app starts again (SUI-SPEC-M-STORAGE).
@@ -99,6 +114,25 @@ pub enum Seed {
     Full,
     /// A recorded snapshot of some version.
     Data(u32, BTreeMap<String, String>),
+}
+
+/// Why a message payload is outside its declared domain (`None` when it is inside).
+fn payload_problem(p: Option<&crate::model::Payload>, v: Option<&str>) -> Option<String> {
+    use crate::model::Payload;
+    match (p, v) {
+        (None, None) => None,
+        (None, Some(_)) => Some("the message carries no payload".into()),
+        (Some(_), None) => Some("the message needs a payload".into()),
+        (Some(Payload::Int(lo, hi)), Some(s)) => match s.parse::<f64>() {
+            Ok(n) if n.fract() == 0.0 && n >= *lo && n <= *hi => None,
+            _ => Some(format!("`{s}` is not an integer in {lo}..{hi}")),
+        },
+        (Some(Payload::Choice(opts)), Some(s)) => (!opts.iter().any(|o| o == s))
+            .then(|| format!("`{s}` is not one of: {}", opts.join(", "))),
+        (Some(Payload::Text(max)), Some(s)) => {
+            (s.chars().count() as f64 > *max).then(|| format!("longer than maxLen {max}"))
+        }
+    }
 }
 
 fn json_str(s: &str) -> String {
@@ -227,6 +261,51 @@ impl Sim<'_> {
         self.ctx.insert(key.to_string(), value);
     }
 
+    /// Run a whole-store reducer on the context `before` and the argument, applying what it returns that it may write.
+    fn run_update(
+        &mut self,
+        u: &crate::model::UpdateSpec,
+        before: &BTreeMap<String, String>,
+        arg: Option<&str>,
+    ) {
+        let Some(session) = self.session else { return };
+        let parts: Vec<String> = u
+            .reads
+            .iter()
+            .map(|k| {
+                let v = before.get(k).cloned().unwrap_or_default();
+                if self.m.ints.contains_key(k) {
+                    format!("{}:{}", json_str(k), v)
+                } else {
+                    format!("{}:{}", json_str(k), json_str(&v))
+                }
+            })
+            .collect();
+        let a = arg.map_or("null".to_string(), |a| {
+            if a.parse::<f64>().is_ok() {
+                a.to_string()
+            } else {
+                json_str(a)
+            }
+        });
+        if let Ok(o) = session.call(u.fn_id, &format!("[{{{}}},{a}]", parts.join(","))) {
+            if let Ok(serde_json::Value::Object(patch)) =
+                serde_json::from_str::<serde_json::Value>(&o)
+            {
+                for (k, v) in patch {
+                    if !u.writes.contains(&k) {
+                        continue;
+                    }
+                    let text = match &v {
+                        serde_json::Value::String(s) => s.clone(),
+                        other => other.to_string(),
+                    };
+                    self.apply_set(&k, &format!("={text}"), None);
+                }
+            }
+        }
+    }
+
     /// Fire `event` (a button, or `$after`) in the current state.
     fn fire(&mut self, event: &str, arg: Option<&str>) -> Result<(), String> {
         let s = &self.m.states[&self.state];
@@ -267,47 +346,25 @@ impl Sim<'_> {
                 .and_then(|b| b.update.clone()),
             None => s.updates.get(event).cloned(),
         };
-        if let (Some(u), Some(session)) = (upd, self.session) {
-            let parts: Vec<String> = u
-                .reads
-                .iter()
-                .map(|k| {
-                    let v = before.get(k).cloned().unwrap_or_default();
-                    if self.m.ints.contains_key(k) {
-                        format!("{}:{}", json_str(k), v)
-                    } else {
-                        format!("{}:{}", json_str(k), json_str(&v))
-                    }
-                })
-                .collect();
-            let a = arg.map_or("null".to_string(), |a| {
-                if a.parse::<f64>().is_ok() {
-                    a.to_string()
-                } else {
-                    json_str(a)
-                }
-            });
-            if let Ok(o) = session.call(u.fn_id, &format!("[{{{}}},{a}]", parts.join(","))) {
-                if let Ok(serde_json::Value::Object(patch)) =
-                    serde_json::from_str::<serde_json::Value>(&o)
-                {
-                    for (k, v) in patch {
-                        if !u.writes.contains(&k) {
-                            continue;
-                        }
-                        let text = match &v {
-                            serde_json::Value::String(s) => s.clone(),
-                            other => other.to_string(),
-                        };
-                        self.apply_set(&k, &format!("={text}"), None);
-                    }
-                }
-            }
+        if let Some(u) = upd {
+            self.run_update(&u, &before, arg);
         }
         if to != self.state {
             self.elapsed = 0.0;
         }
         self.state = to;
+        // pressing the event that opens a socket starts connecting (a socket that is already up ignores it)
+        for (sock, spec) in &self.m.sockets {
+            if spec.open.as_deref() == Some(event)
+                && matches!(
+                    self.ctx.get(sock).map(String::as_str),
+                    Some("idle" | "closed" | "failed") | None
+                )
+            {
+                self.ctx.insert(sock.clone(), "connecting".into());
+                self.attempts.insert(sock.clone(), 0);
+            }
+        }
         // pressing the event that loads a resource puts it in flight
         for (res, spec) in &self.m.resources {
             if spec.load.as_deref() == Some(event) {
@@ -355,9 +412,67 @@ impl Sim<'_> {
                 self.recompute_derived();
                 Ok(())
             }
+            Step::Socket { socket, outcome } => {
+                let Some(spec) = self.m.sockets.get(socket) else {
+                    return Err(format!("`{socket}` is not a socket of this machine"));
+                };
+                let now = self.ctx.get(socket).cloned().unwrap_or_default();
+                let used = self.attempts.get(socket).copied().unwrap_or(0);
+                let next = match (outcome.as_str(), now.as_str()) {
+                    ("open", "connecting" | "reconnecting") => {
+                        self.attempts.insert(socket.clone(), 0);
+                        "open"
+                    }
+                    ("drop", "connecting" | "open" | "reconnecting") => {
+                        if f64::from(used) < spec.retry_max.unwrap_or(0.0) {
+                            self.attempts.insert(socket.clone(), used + 1);
+                            "reconnecting"
+                        } else {
+                            "failed"
+                        }
+                    }
+                    ("close", "open") => "closed",
+                    ("open" | "drop" | "close", _) => {
+                        return Err(format!("`{socket}` cannot {outcome} while it is `{now}`"))
+                    }
+                    _ => {
+                        return Err(format!(
+                            "`{outcome}` is not something a socket does (open, drop or close)"
+                        ))
+                    }
+                };
+                self.ctx.insert(socket.clone(), next.into());
+                self.recompute_derived();
+                Ok(())
+            }
+            Step::Message { socket, kind, with } => {
+                let Some(spec) = self.m.sockets.get(socket) else {
+                    return Err(format!("`{socket}` is not a socket of this machine"));
+                };
+                let now = self.ctx.get(socket).cloned().unwrap_or_default();
+                if now != "open" {
+                    return Err(format!(
+                        "protocol error: `{kind}` arrived on `{socket}` while it is `{now}`, not open"
+                    ));
+                }
+                let Some(msg) = spec.messages.get(kind) else {
+                    return Err(format!(
+                        "`{socket}` declares no message `{kind}` (it has: {})",
+                        spec.messages.keys().cloned().collect::<Vec<_>>().join(", ")
+                    ));
+                };
+                if let Some(why) = payload_problem(msg.payload.as_ref(), with.as_deref()) {
+                    return Err(format!("the payload of `{kind}` is rejected: {why}"));
+                }
+                let before = self.ctx.clone();
+                self.run_update(&msg.update, &before, with.as_deref());
+                self.recompute_derived();
+                self.persist();
+                Ok(())
+            }
             Step::Environment(vals) => {
                 for (k, v) in vals {
-                    if !self.m.environment.contains(k) {
+                    if !self.m.environment.contains(k) || self.m.sockets.contains_key(k) {
                         return Err(format!("`{k}` is not an environment key of this machine"));
                     }
                     if !self.m.choices[k].options.contains(v) {
@@ -431,6 +546,7 @@ impl Sim<'_> {
         for k in m.resources.keys() {
             self.ctx.insert(k.clone(), "idle".into());
         }
+        self.attempts.clear();
         for (k, i) in &m.ints {
             self.ctx.insert(k.clone(), format!("{}", i.initial));
         }
@@ -556,6 +672,7 @@ pub fn run(m: &Machine, session: Option<&Session>, sc: &Scenario) -> Result<Outc
         elapsed: 0.0,
         stored: None,
         storage_full: false,
+        attempts: BTreeMap::new(),
     };
     for k in m.resources.keys() {
         sim.ctx.insert(k.clone(), "idle".into());
@@ -643,6 +760,21 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     }
                 }
                 Step::Environment(vals)
+            } else if let Some(s) = so.get("socket") {
+                Step::Socket {
+                    socket: text(s).unwrap_or_default(),
+                    outcome: so.get("as").and_then(text).unwrap_or_else(|| "open".into()),
+                }
+            } else if let Some(s) = so.get("message") {
+                let name = text(s).unwrap_or_default();
+                let Some((socket, kind)) = name.split_once('.') else {
+                    return unsupported(at, "`message` is \"socket.kind\"");
+                };
+                Step::Message {
+                    socket: socket.to_string(),
+                    kind: kind.to_string(),
+                    with: so.get("with").and_then(text),
+                }
             } else if let Some(r) = so.get("reload") {
                 Step::Reload(match r {
                     Value::Str(s) if s == "stored" => Seed::Stored,

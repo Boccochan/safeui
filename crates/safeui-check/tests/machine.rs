@@ -3454,3 +3454,100 @@ fn persisted_keys_are_declared_migrated_and_held_to_their_domains() {
         run_ex(&off)
     );
 }
+
+#[test]
+fn a_socket_is_rendered_in_every_state_bounded_and_its_messages_are_verified() {
+    // SUI-SPEC-M-SOCKET
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/room.ts");
+    let run_ex = |s: &str| check_source("room.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // a screen that shows the connection must render every state of it
+    let no_reconnecting = src.replace(
+        "is: \"equals\", value: \"reconnecting\" } }),",
+        "is: \"equals\", value: \"idle\" } }),",
+    );
+    assert!(
+        run_ex(&no_reconnecting)
+            .iter()
+            .any(|d| d.code == "SUI0170" && d.message.contains("reconnecting")),
+        "{:?}",
+        run_ex(&no_reconnecting)
+    );
+    // reconnection must be bounded
+    let endless = src.replace("retry: { max: 2 },", "retry: { max: 50 },");
+    assert!(
+        run_ex(&endless).iter().any(|d| d.code == "SUI0172"),
+        "{:?}",
+        run_ex(&endless)
+    );
+    // something must connect it
+    let idle = src.replace("on: { join: \"live\" },", "on: {},");
+    assert!(
+        run_ex(&idle).iter().any(|d| d.code == "SUI0171"),
+        "{:?}",
+        run_ex(&idle)
+    );
+    // a reducer that can leave the declared range, found on the payload that does it
+    let wild = src.replace("({ price: n, trend:", "({ price: n + 1, trend:");
+    assert!(
+        run_ex(&wild)
+            .iter()
+            .any(|d| d.code == "SUI0131" && d.message.contains("price")),
+        "{:?}",
+        run_ex(&wild)
+    );
+    // the connection state belongs to the environment: neither a transition nor a message may write it
+    let writes = src.replace("writes: [\"online\"],", "writes: [\"feed\"],");
+    assert!(
+        run_ex(&writes)
+            .iter()
+            .any(|d| d.code == "SUI0123" && d.message.contains("feed")),
+        "{:?}",
+        run_ex(&writes)
+    );
+    let sets = src.replace(
+        "on: { join: \"live\" },",
+        "on: { join: { to: \"live\", set: { feed: \"open\" } } },",
+    );
+    assert!(
+        run_ex(&sets)
+            .iter()
+            .any(|d| d.code == "SUI0123" && d.message.contains("feed")),
+        "{:?}",
+        run_ex(&sets)
+    );
+    // a message that arrives while the connection is not open is a protocol error
+    let early = src.replace(
+        "{ socket: \"feed\", as: \"open\" },\n        { message: \"feed.presence\", with: 3 },",
+        "{ message: \"feed.presence\", with: 3 },\n        { socket: \"feed\", as: \"open\" },",
+    );
+    assert!(
+        run_ex(&early)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("protocol error")),
+        "{:?}",
+        run_ex(&early)
+    );
+    // a payload outside what the kind declares is rejected
+    let big = src.replace("with: 3 }", "with: 30 }");
+    assert!(
+        run_ex(&big)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("rejected")),
+        "{:?}",
+        run_ex(&big)
+    );
+    // giving up is real: one drop fewer and the socket is still trying
+    let hopeful = src.replace(
+        "{ socket: \"feed\", as: \"drop\" },\n        { socket: \"feed\", as: \"drop\" },\n        { socket: \"feed\", as: \"drop\" },\n        { expect: { ctx: { feed: \"failed\" }",
+        "{ socket: \"feed\", as: \"drop\" },\n        { socket: \"feed\", as: \"drop\" },\n        { expect: { ctx: { feed: \"failed\" }",
+    );
+    assert!(
+        run_ex(&hopeful)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("but it is `reconnecting`")),
+        "{:?}",
+        run_ex(&hopeful)
+    );
+}

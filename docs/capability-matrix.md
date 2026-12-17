@@ -51,7 +51,7 @@ ADR 0003).
 | Images/fonts optimisation (Next) | Asset allow-list with size and alt | allow-list, alt, dimensions | now (images) |
 | Code splitting, lazy routes | Route-level chunks listed in the IR | chunk graph covers all routes | M5 |
 | Auth, middleware, server components | Guards (pure TS) and server-side effects as ports with fixtures | guards total, all branches rendered | M3/M5 |
-| Real-time (websocket, SSE) | Subscriptions with typed messages | all message variants handled | M3 |
+| Real-time (websocket, SSE) | `sockets`: connection states, bounded reconnection, typed messages with verified reducers | every connection state rendered, every payload run (SUI-SPEC-M-SOCKET) | done |
 | Third-party widgets (maps, editors, charts) | **Islands** with contracts | trust report, contract tests | M7 |
 | Devtools, hot reload | Not a goal for correctness; viewer from `safeui review` | n/a | n/a |
 | Arbitrary JS at run time, raw CSS/HTML, eval | **no** | n/a | never |
