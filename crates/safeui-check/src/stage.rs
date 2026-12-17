@@ -220,6 +220,36 @@ var nest = function (prefix, routes, shared) {
     return Object.assign({}, shared, r, { path: path });
   });
 };
+var reorder = function (p, to) {
+  var n = p.labels.length;
+  if (!(Number.isInteger(n) && n >= 2 && n <= 8)) throw new Error("reorder: 2..=8 labels");
+  var pos = function (i) { return p.id + "-" + i; };
+  var gKey = p.id + "-g";
+  var px = function (i) { return p.id + "-y" + i; };
+  var positions = p.labels.map(function (_, i) { return pos(i); });
+  var context = {}; context[gKey] = int({ value: 0, min: 0, max: n - 1 });
+  var derived = {};
+  var shapes = [];
+  p.labels.forEach(function (label, i) {
+    context[pos(i)] = int({ value: i, min: 0, max: n - 1 });
+    derived[px(i)] = derive({ from: [pos(i)], min: 0, max: (n - 1) * p.rowHeight, fn: fn(function (c) { return c[pos(i)] * p.rowHeight; }) });
+    shapes.push(shape({ id: p.id + "-row-" + i, form: "rect", x: 0, y: { key: px(i) }, w: p.width, h: p.rowHeight - 4, fill: "primary", label: label, arg: String(i), draggable: { y: pos(i), unit: p.rowHeight }, onGrab: p.id + "-grab", onMoved: p.id + "-moved" }));
+  });
+  var move = {
+    reads: positions.concat([gKey]), writes: positions, distinct: true,
+    fn: fn(function (c) {
+      var g = c[gKey];
+      var others = positions.map(function (_, i) { return i; }).filter(function (i) { return i !== g; }).sort(function (a, b) { return (c[pos(a)] - c[pos(b)]) || (a - b); });
+      others.splice(c[pos(g)], 0, g);
+      var out = {};
+      others.forEach(function (item, slot) { out[pos(item)] = slot; });
+      return out;
+    }),
+  };
+  var grab = { reads: [], writes: [gKey], fn: fn(function (_c, a) { var o = {}; o[gKey] = Number(a); return o; }) };
+  var on = {}; on[p.id + "-grab"] = { to: to, update: grab }; on[p.id + "-moved"] = { to: to, update: move };
+  return { context: context, derived: derived, shapes: shapes, height: n * p.rowHeight, positions: positions, grabEvent: p.id + "-grab", movedEvent: p.id + "-moved", on: on };
+};
 var each = function (p) {
   var max = p.max;
   if (!(Number.isInteger(max) && max >= 1 && max <= 200)) throw new Error("each: max must be an integer in 1..=200");

@@ -49,6 +49,8 @@ pub enum Step {
         kind: String,
         with: Option<String>,
     },
+    /// The user types into inputs or drags int keys to new values (clamped to the declared ranges).
+    Input(BTreeMap<String, String>),
     /// The user presses a keyboard shortcut (a chord such as `ctrl+z`).
     Key(String),
     /// The environment changes (the network drops, the role changes, a flag flips).
@@ -85,6 +87,7 @@ fn describe(s: &Step) -> String {
         Step::Message { socket, kind, .. } => format!("{socket} delivers {kind}"),
         Step::Tick(ms) => format!("{ms} ms pass"),
         Step::Key(k) => format!("key {k}"),
+        Step::Input(_) => "input".into(),
         Step::Reload(_) => "the app restarts".into(),
         Step::Environment(_) => "environment changes".into(),
         Step::Expect(_) => "expect".into(),
@@ -298,6 +301,12 @@ impl Sim<'_> {
             if let Ok(serde_json::Value::Object(patch)) =
                 serde_json::from_str::<serde_json::Value>(&o)
             {
+                if u.distinct {
+                    let vals: Vec<&serde_json::Value> = patch.values().collect();
+                    if vals.iter().enumerate().any(|(i, v)| vals[..i].contains(v)) {
+                        return;
+                    }
+                }
                 for (k, v) in patch {
                     if !u.writes.contains(&k) {
                         continue;
@@ -505,6 +514,20 @@ impl Sim<'_> {
                     self.ctx.insert(k.clone(), v.clone());
                 }
                 self.recompute_derived();
+                Ok(())
+            }
+            Step::Input(vals) => {
+                for (k, v) in vals {
+                    if !(self.m.ints.contains_key(k) || self.m.context.contains_key(k))
+                        || self.m.environment.contains(k)
+                        || self.m.derived.contains_key(k)
+                    {
+                        return Err(format!("`{k}` is not a key the user can edit"));
+                    }
+                    self.apply_set(k, &format!("={v}"), None);
+                }
+                self.recompute_derived();
+                self.persist();
                 Ok(())
             }
             Step::Reload(seed) => {
@@ -840,6 +863,14 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     }
                     _ => return unsupported(at, "`reload` is \"stored\", \"empty\", \"corrupt\", \"full\" or { version, values }"),
                 })
+            } else if let Some(Value::Obj(_, e)) = so.get("input") {
+                let mut vals = BTreeMap::new();
+                for (k, v) in e {
+                    if let Some(t) = text(v) {
+                        vals.insert(k.clone(), t);
+                    }
+                }
+                Step::Input(vals)
             } else if let Some(k) = so.get("key") {
                 Step::Key(text(k).unwrap_or_default())
             } else if let Some(t) = so.get("tick") {
