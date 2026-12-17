@@ -1,7 +1,7 @@
 // Spec: SUI-SPEC-M-APP. The run time of a compiled app: event wiring, transition execution, timeouts, resource
 // requests and URL sync. Everything outside the pure core is a port the host injects (a driver that shows the
 // state, a timer, a navigator); the app never touches `window`, `Date` or `fetch` itself.
-import { applyAfter, applyEvent, applyInput, applyMessage, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
+import { applyAfter, applyEvent, commandsOf, applyInput, applyMessage, applyToggle, initialContext, withDerived, type Context, type Machine } from "./machine.ts";
 import { compileView, type Compiled } from "./compile.ts";
 import { defaultTheme, type Theme } from "./render.ts";
 import { matchRoute, printRoute } from "./route.ts";
@@ -26,6 +26,10 @@ export type Ports = {
   setTitle?(title: string): void;
   /** Persisted keys are read at start and written when they change (SUI-SPEC-M-STORAGE). */
   storage?: StoragePort;
+  /** Put `text` on the clipboard (SUI-SPEC-M-COMMANDS). */
+  copy?(text: string): void;
+  /** Move keyboard focus to the node `id` of the state just shown (SUI-SPEC-M-COMMANDS). */
+  focus?(id: string): void;
   /** A socket should connect (attempt 0) or reconnect (attempt n): the host opens it and reports `socket`. */
   connect?(socket: string, attempt: number): void;
   /** A resource's request started: the host performs it and later calls `respond`. */
@@ -114,6 +118,7 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
     ctx: () => ctx,
     dispatch(event, arg) {
       if (m.states[state]!.on[event] === undefined) return;
+      const from = state;
       const r = applyEvent(m, state, ctx, event, arg);
       let next = r.ctx;
       for (const [k, spec] of Object.entries(m.resources ?? {})) {
@@ -139,6 +144,9 @@ export function createApp(m: Machine<string, string>, driver: Driver, ports: Por
         }
       }
       apply({ state: r.state, ctx: withDerived(m, next) });
+      const cmds = commandsOf(m, from, ctx, event);
+      if (cmds.copy !== undefined) ports.copy?.(cmds.copy);
+      if (cmds.focus !== undefined) ports.focus?.(cmds.focus);
     },
     socket(name, what) {
       const spec = m.sockets?.[name];

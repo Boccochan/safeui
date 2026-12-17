@@ -101,6 +101,20 @@ pub const ALL: &[Explanation] = &[
         good: "narrow the range (or `with` on the state) so it can be checked exhaustively, or record a review",
     },
     Explanation {
+        code: "SUI0173",
+        title: "a focus command names something that cannot take focus",
+        why: "`focus` moves the keyboard cursor in the state the transition leads to. The node must exist there and be a button, input, select or toggle; otherwise the cursor goes nowhere and keyboard and screen-reader users are lost.",
+        bad: "rename: { to: \"edit\", focus: \"in-missing\" }",
+        good: "rename: { to: \"edit\", focus: \"in-ttl\" } where `in-ttl` is an input of `edit`",
+    },
+    Explanation {
+        code: "SUI0174",
+        title: "a copy command names an undeclared key",
+        why: "`copy` puts the text of a context key on the clipboard, so the key must be declared in `context` or `derived`.",
+        bad: "copy: \"nope\"",
+        good: "copy: \"ttl\"",
+    },
+    Explanation {
         code: "SUI0170",
         title: "a screen that shows a live connection does not render all of its states",
         why: "A socket is connecting, open, reconnecting, closed or failed, whatever the network does. A screen that shows it must say something in every one of them; the dropped connection is where users lose trust.",
@@ -541,11 +555,11 @@ mod tests {
             "SUI0135", "SUI0136", "SUI0137", "SUI0138", "SUI0139", "SUI0140", "SUI0152", "SUI0153",
             "SUI0154", "SUI0150", "SUI0151", "SUI0141", "SUI0142", "SUI0143", "SUI0144", "SUI0145",
             "SUI0146", "SUI0147", "SUI0148", "SUI0149", "SUI0156", "SUI0157", "SUI0163", "SUI0164",
-            "SUI0165", "SUI0166", "SUI0167", "SUI0170", "SUI0171", "SUI0172", "SUI0160", "SUI0161",
-            "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0119",
-            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0118", "SUI0114",
-            "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117", "SUI0114", "SUI0115",
-            "SUI0111", "SUI0112", "SUI0113",
+            "SUI0165", "SUI0166", "SUI0167", "SUI0170", "SUI0171", "SUI0172", "SUI0173", "SUI0174",
+            "SUI0160", "SUI0161", "SUI0162", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
+            "SUI0116", "SUI0119", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116",
+            "SUI0118", "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113", "SUI0116", "SUI0117",
+            "SUI0114", "SUI0115", "SUI0111", "SUI0112", "SUI0113",
         ] {
             assert!(explain(c).is_some(), "{c}");
         }

@@ -15,6 +15,9 @@ pub struct Expect {
     /// Node ids that must be shown / hidden in the current state under the current context.
     pub visible: Vec<String>,
     pub hidden: Vec<String>,
+    /// The node that must hold focus / the text that must be on the clipboard (SUI-SPEC-M-COMMANDS).
+    pub focus: Option<String>,
+    pub copied: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -100,6 +103,9 @@ struct Sim<'a> {
     storage_full: bool,
     /// Reconnection attempts used since a socket last opened.
     attempts: BTreeMap<String, u32>,
+    /// What the last commands asked of the host.
+    focus: Option<String>,
+    copied: Option<String>,
 }
 
 /// What the host's storage holds when the app starts again (SUI-SPEC-M-STORAGE).
@@ -320,6 +326,7 @@ impl Sim<'_> {
             ));
         };
         let before = self.ctx.clone();
+        let cmds = s.commands.get(event).cloned().unwrap_or_default();
         let (to, set) = match s.guards.get(event) {
             Some(bs) => {
                 let hit = bs
@@ -353,6 +360,23 @@ impl Sim<'_> {
             self.elapsed = 0.0;
         }
         self.state = to;
+        for c in cmds {
+            match c {
+                crate::model::Command::Copy(k) => {
+                    self.copied = Some(self.ctx.get(&k).cloned().unwrap_or_default());
+                }
+                crate::model::Command::Focus(id) => {
+                    self.recompute_derived();
+                    if !self.visible_ids().contains(&id) {
+                        return Err(format!(
+                            "`{event}` focuses `{id}`, but it is hidden in state `{}` under this context",
+                            self.state
+                        ));
+                    }
+                    self.focus = Some(id);
+                }
+            }
+        }
         // pressing the event that opens a socket starts connecting (a socket that is already up ignores it)
         for (sock, spec) in &self.m.sockets {
             if spec.open.as_deref() == Some(event)
@@ -634,6 +658,22 @@ impl Sim<'_> {
                 return Err(format!("expected `{k}` to be `{v}`, but it is `{got}`"));
             }
         }
+        if let Some(f) = &e.focus {
+            if self.focus.as_ref() != Some(f) {
+                return Err(format!(
+                    "expected focus on `{f}`, but it is on `{}`",
+                    self.focus.clone().unwrap_or_else(|| "nothing".into())
+                ));
+            }
+        }
+        if let Some(c) = &e.copied {
+            if self.copied.as_ref() != Some(c) {
+                return Err(format!(
+                    "expected `{c}` on the clipboard, but it holds `{}`",
+                    self.copied.clone().unwrap_or_else(|| "nothing".into())
+                ));
+            }
+        }
         let vis = self.visible_ids();
         for id in &e.visible {
             if !vis.contains(id) {
@@ -673,6 +713,8 @@ pub fn run(m: &Machine, session: Option<&Session>, sc: &Scenario) -> Result<Outc
         stored: None,
         storage_full: false,
         attempts: BTreeMap::new(),
+        focus: None,
+        copied: None,
     };
     for k in m.resources.keys() {
         sim.ctx.insert(k.clone(), "idle".into());
@@ -825,6 +867,8 @@ pub fn parse(v: &crate::value::Value, at: u32) -> Result<Vec<Scenario>, crate::v
                     ctx,
                     visible: list("visible"),
                     hidden: list("hidden"),
+                    focus: e.get("focus").and_then(text),
+                    copied: e.get("copied").and_then(text),
                 })
             } else {
                 return unsupported(

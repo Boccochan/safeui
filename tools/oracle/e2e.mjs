@@ -125,7 +125,12 @@ ${body}
   root.innerHTML = "";
   let app;
   const driver = ui.domDriver(registry[0], root, () => app);
-  app = ui.createApp(registry[0], driver, { setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h) });
+  app = ui.createApp(registry[0], driver, {
+    setTimer: (fn, ms) => setTimeout(fn, ms),
+    clearTimer: (h) => clearTimeout(h),
+    focus: (id) => root.querySelector(`[data-safeui-id="${id}"]`)?.focus(),
+    copy: (text) => { window.__copied = text; },
+  });
   window.__design = app;
 }, designBody);
 const ctxOf = () => page.evaluate(() => window.__design.ctx());
@@ -184,6 +189,11 @@ await page.locator('#app [data-safeui-id="more-stars"]').click();
 check(await shown("star-2"), "design: the dynamic row of stars grows");
 await page.keyboard.press("Delete");
 check(!(await shown("shape-b")), "design: Delete hides the selected shape");
+// commands: the host moves the cursor and fills the clipboard
+await page.locator('#app [data-safeui-id="rename"]').click();
+check(await page.evaluate(() => document.activeElement?.closest("[data-safeui-id]")?.getAttribute("data-safeui-id") === "in-ttl" || document.activeElement?.getAttribute("data-safeui-id") === "in-ttl"), "design: Rename puts keyboard focus in the title field");
+await page.locator('#app [data-safeui-id="copy-title"]').click();
+check((await page.evaluate(() => window.__copied)) === "Hello", "design: Copy title puts the title on the clipboard");
 
 await browser.close();
 if (failures.length) {

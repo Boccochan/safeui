@@ -3551,3 +3551,61 @@ fn a_socket_is_rendered_in_every_state_bounded_and_its_messages_are_verified() {
         run_ex(&hopeful)
     );
 }
+
+#[test]
+fn focus_and_clipboard_commands_name_things_that_exist_and_are_visible() {
+    // SUI-SPEC-M-COMMANDS
+    let rules = safeui_rules::parse(&read("examples/rules.yaml")).unwrap();
+    let src = read("examples/apps3/designer.ts");
+    let run_ex = |s: &str| check_source("designer.ts", s, &rules);
+    assert!(run_ex(&src).is_empty(), "{:?}", run_ex(&src));
+    // focusing something that is not there
+    let ghost = src.replace("focus: \"in-ttl\"", "focus: \"in-nothing\"");
+    assert!(
+        run_ex(&ghost)
+            .iter()
+            .any(|d| d.code == "SUI0173" && d.message.contains("in-nothing")),
+        "{:?}",
+        run_ex(&ghost)
+    );
+    // or something that cannot take focus
+    let text = src.replace("focus: \"in-ttl\"", "focus: \"title\"");
+    assert!(
+        run_ex(&text)
+            .iter()
+            .any(|d| d.code == "SUI0173" && d.message.contains("not something")),
+        "{:?}",
+        run_ex(&text)
+    );
+    // copying a key nobody declared
+    let key = src.replace("copy: \"ttl\"", "copy: \"nope\"");
+    assert!(
+        run_ex(&key).iter().any(|d| d.code == "SUI0174"),
+        "{:?}",
+        run_ex(&key)
+    );
+    // the field is only shown when the title is selected: focusing it without selecting it is caught by the scenario
+    let hidden = src.replace(
+        "set: { selected: \"c\" }, focus: \"in-ttl\"",
+        "set: { selected: \"a\" }, focus: \"in-ttl\"",
+    );
+    assert!(
+        run_ex(&hidden)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("hidden")),
+        "{:?}",
+        run_ex(&hidden)
+    );
+    // a wrong expectation about the clipboard is named
+    let wrong = src.replace(
+        "{ expect: { copied: \"Hello\" } }",
+        "{ expect: { copied: \"Bye\" } }",
+    );
+    assert!(
+        run_ex(&wrong)
+            .iter()
+            .any(|d| d.code == "SUI0140" && d.message.contains("clipboard")),
+        "{:?}",
+        run_ex(&wrong)
+    );
+}

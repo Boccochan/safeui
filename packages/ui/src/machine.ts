@@ -70,6 +70,10 @@ export type Update = {
 };
 export type Transition<S extends string> = {
   readonly to: S;
+  /** Move keyboard focus to this node of the target state (SUI-SPEC-M-COMMANDS). */
+  readonly focus?: string;
+  /** Put the text of this context key on the clipboard (SUI-SPEC-M-COMMANDS). */
+  readonly copy?: string;
   readonly set?: Readonly<Record<string, string | number | Fn<[number, string | undefined], number>>>;
   readonly update?: Update;
 };
@@ -111,6 +115,8 @@ export type ScenarioStep =
         readonly ctx?: Readonly<Record<string, string | number>>;
         readonly visible?: readonly string[];
         readonly hidden?: readonly string[];
+        readonly focus?: string;
+        readonly copied?: string;
       };
     };
 export type Scenario = { readonly name: string; readonly steps: readonly ScenarioStep[] };
@@ -237,6 +243,14 @@ export function payloadProblem(p: IntSpec | ChoiceSpec | StringSpec | undefined,
 
 /** The values of a socket's connection (SUI-SPEC-M-SOCKET). */
 export const SOCKET_STATES = ["idle", "connecting", "open", "reconnecting", "closed", "failed"] as const;
+
+/** What the transition of `event` asks of the host once it has happened: the clipboard text, then the node to focus. */
+export function commandsOf<S extends string, E extends string>(m: Machine<S, E>, state: S, ctxAfter: Context, event: E): { readonly copy?: string; readonly focus?: string } {
+  const raw = m.states[state].on[event] as TransitionValue<S> | undefined;
+  if (raw === undefined || typeof raw === "string" || Array.isArray(raw)) return {};
+  const tr = raw as Transition<S>;
+  return { ...(tr.copy !== undefined ? { copy: ctxAfter[tr.copy] ?? "" } : {}), ...(tr.focus !== undefined ? { focus: tr.focus } : {}) };
+}
 
 /** Pure transition that also applies `set` to the int context, clamped to each int's range. */
 export function applyEvent<S extends string, E extends string>(

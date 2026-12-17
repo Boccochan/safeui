@@ -62,6 +62,8 @@ const PAGE = `<!doctype html>
     setTimer: (fn, ms) => setTimeout(fn, ms), clearTimer: (h) => clearTimeout(h),
     navigate: (u) => { if (location.pathname !== u) history.pushState({}, "", u); show(); },
     setTitle: (t) => { document.title = t + " · SafeUI demo"; },
+    focus: (id) => { const el = document.querySelector('[data-safeui-id="' + id + '"]'); if (el) el.focus(); },
+    copy: (text) => { navigator.clipboard?.writeText(text).catch(() => {}); log("copied: " + text); },
     request: (resource, event, seq) => {
       const outcome = $("answer").value;
       log("request " + resource + " #" + seq + " -> will answer " + outcome);
